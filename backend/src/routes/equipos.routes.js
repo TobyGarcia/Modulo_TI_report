@@ -247,6 +247,37 @@ router.get('/mis-asignados', authenticateToken, authorizeRoles('cliente'), async
   }
 });
 
+// Recursos que un cliente puede seleccionar al levantar un ticket. Se limita
+// por tipo y área para no exponer el inventario completo a la PWA cliente.
+router.get('/recursos-soporte', authenticateToken, authorizeRoles('cliente'), async (req, res) => {
+  try {
+    const recurso = String(req.query.recurso || '').toLowerCase();
+    const employeeId = parseInt(req.user.empleado_id, 10);
+    const employee = await pool.query('SELECT area FROM empleados WHERE id = $1', [employeeId]);
+    if (!employee.rows.length) return res.status(403).json({ error: 'Cliente no vinculado a un empleado activo' });
+    const typeTerms = {
+      impresora: ['%impres%'],
+      periferico: ['%perif%', '%teclad%', '%mouse%', '%pantall%', '%monitor%', '%escan%'],
+      access_point: ['%access point%', '%access%', '%ap%']
+    };
+    if (!typeTerms[recurso]) return res.status(400).json({ error: 'Tipo de recurso no válido' });
+    const terms = typeTerms[recurso];
+    const conditions = terms.map((_, index) => `LOWER(COALESCE(te.nombre, '')) LIKE LOWER($${index + 2})`).join(' OR ');
+    const result = await pool.query(`
+      SELECT e.id, e.hostname, e.marca, e.modelo, e.serial, e.area, te.nombre AS tipo_equipo_nombre
+      FROM equipos e LEFT JOIN tipos_equipo te ON te.id = e.tipo_equipo_id
+      WHERE (e.estado_id IS NULL OR e.estado_id != 4)
+        AND (e.area = $1 OR e.area IS NULL)
+        AND (${conditions})
+      ORDER BY e.area, e.hostname, e.marca, e.modelo
+    `, [employee.rows[0].area || 'General', ...terms]);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error al consultar recursos de soporte:', err);
+    res.status(500).json({ error: 'No fue posible consultar los recursos disponibles' });
+  }
+});
+
 // Obtener un equipo por ID o Serial (Protegido: Requiere login de TI)
 router.get('/:identifier', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {

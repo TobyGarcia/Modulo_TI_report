@@ -123,10 +123,16 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
     // corregirse para reflejar la solicitud sin permitir suplantación.
     let eqEmpId = parseInt(req.user.empleado_id, 10);
     let resolvedEquipmentId = equipo_id ? parseInt(equipo_id, 10) : null;
+    const clientAreaResult = await pool.query('SELECT area FROM empleados WHERE id = $1', [eqEmpId]);
+    const clientArea = clientAreaResult.rows[0]?.area || null;
 
     if (resolvedEquipmentId) {
       const eqCheck = await pool.query('SELECT area, empresa, empleado_id FROM equipos WHERE id = $1', [resolvedEquipmentId]);
       if (eqCheck.rows.length > 0) {
+        const equipment = eqCheck.rows[0];
+        if (equipment.empleado_id !== eqEmpId && (!clientArea || equipment.area !== clientArea)) {
+          return res.status(403).json({ error: 'Sólo puedes reportar tus equipos asignados o recursos de tu área' });
+        }
         if (!eqArea) eqArea = eqCheck.rows[0].area;
         if (!eqEmpresa) eqEmpresa = eqCheck.rows[0].empresa;
       } else {
