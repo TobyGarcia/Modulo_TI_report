@@ -255,6 +255,11 @@ router.get('/recursos-soporte', authenticateToken, authorizeRoles('cliente'), as
     const employeeId = parseInt(req.user.empleado_id, 10);
     const employee = await pool.query('SELECT area FROM empleados WHERE id = $1', [employeeId]);
     if (!employee.rows.length) return res.status(403).json({ error: 'Cliente no vinculado a un empleado activo' });
+    const catalogArea = await pool.query(
+      `SELECT nombre FROM catalogos_areas WHERE UPPER(TRIM(nombre)) = UPPER(TRIM($1)) LIMIT 1`,
+      [employee.rows[0].area || '']
+    );
+    if (!catalogArea.rows.length) return res.status(400).json({ error: 'El área del cliente no está registrada en el catálogo de Áreas/Departamentos' });
     const typeTerms = {
       impresora: ['%impres%'],
       periferico: ['%perif%', '%teclad%', '%mouse%', '%pantall%', '%monitor%', '%escan%'],
@@ -267,10 +272,11 @@ router.get('/recursos-soporte', authenticateToken, authorizeRoles('cliente'), as
       SELECT e.id, e.hostname, e.marca, e.modelo, e.serial, e.area, te.nombre AS tipo_equipo_nombre
       FROM equipos e LEFT JOIN tipos_equipo te ON te.id = e.tipo_equipo_id
       WHERE (e.estado_id IS NULL OR e.estado_id != 4)
-        AND (e.area = $1 OR e.area IS NULL)
+        -- PROCURA, Procura y valores con espacios se consideran la misma área.
+        AND (UPPER(TRIM(COALESCE(e.area, ''))) = UPPER(TRIM($1)) OR e.area IS NULL)
         AND (${conditions})
       ORDER BY e.area, e.hostname, e.marca, e.modelo
-    `, [employee.rows[0].area || 'General', ...terms]);
+    `, [catalogArea.rows[0].nombre, ...terms]);
     res.json(result.rows);
   } catch (err) {
     console.error('Error al consultar recursos de soporte:', err);
