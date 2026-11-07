@@ -331,7 +331,9 @@ export default function App() {
   // ruta dedicada. El panel web normal no se sustituye al iniciar sesión.
   const isSupervisorPortal = isNativeApp || window.location.pathname.toLowerCase().startsWith('/supervisor');
   if (user?.role === 'admin' && isSupervisorPortal) {
-    return <SupervisorPortal token={token} currentUser={user} onLogout={handleLogout} onLoginSuccess={handleLoginSuccess} />;
+    // Teams carga /supervisor. Comparte el mismo tablero operativo que el
+    // panel administrativo para que los tiempos no dependan de otra vista.
+    return <TicketsManagementView token={token} currentUser={user} />;
   }
 
   // Vista de Impresión de Etiquetas
