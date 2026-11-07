@@ -5,6 +5,7 @@ import Pagination from './Pagination';
 export default function EmployeeManagement({ token }) {
   const [employees, setEmployees] = useState([]);
   const [companies, setCompanies] = useState([]);
+  const [areas, setAreas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -52,8 +53,11 @@ export default function EmployeeManagement({ token }) {
     fetchEmployees();
     fetch('/api/catalogos', { headers: { Authorization: `Bearer ${token}` } })
       .then(res => res.ok ? res.json() : null)
-      .then(data => setCompanies(Array.isArray(data?.empresas) ? data.empresas : []))
-      .catch(err => console.error('Error al cargar empresas:', err));
+      .then(data => {
+        setCompanies(Array.isArray(data?.empresas) ? data.empresas : []);
+        setAreas(Array.isArray(data?.areas) ? data.areas : []);
+      })
+      .catch(err => console.error('Error al cargar catálogos:', err));
   }, [token]);
 
   const handleSearchChange = (e) => {
@@ -433,28 +437,28 @@ export default function EmployeeManagement({ token }) {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="font-bold text-gray-700 block mb-1">Área / Departamento</label>
-                  <input
-                    type="text"
+                  <select
+                    required
                     value={formData.area}
                     onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                    placeholder="Ej. Operaciones"
                     className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
+                  >
+                    <option value="">Selecciona un área...</option>
+                    {areas.map(area => <option key={area.id} value={area.nombre}>{area.nombre}</option>)}
+                  </select>
                 </div>
 
                 <div>
                   <label className="font-bold text-gray-700 block mb-1">Empresa (nombre completo)</label>
-                  <input
-                    type="text"
-                    list="employee-companies-list"
+                  <select
+                    required
                     value={formData.empresa}
                     onChange={(e) => setFormData({ ...formData, empresa: e.target.value })}
-                    placeholder="Ej. ITZ OIL & GAS"
                     className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500"
-                  />
-                  <datalist id="employee-companies-list">
-                    {companies.map(company => <option key={company.id} value={company.nombre} />)}
-                  </datalist>
+                  >
+                    <option value="">Selecciona una empresa...</option>
+                    {companies.map(company => <option key={company.id} value={company.nombre}>{company.nombre}</option>)}
+                  </select>
                 </div>
               </div>
 
