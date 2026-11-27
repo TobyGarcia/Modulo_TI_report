@@ -125,7 +125,7 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, staffLoginRo
             )}
           </button>
 
-          <div className="pt-1 border-t border-gray-100 text-center">
+          {!isScanAccess && <div className="pt-1 border-t border-gray-100 text-center">
             <p className="text-[11px] text-gray-500 mb-2">¿Eres cliente y quieres reportar una falla?</p>
             <button
               type="button"
@@ -138,7 +138,7 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, staffLoginRo
             >
               Entrar con PIN de cliente
             </button>
-          </div>
+          </div>}
         </form>
       </div>
     </div>

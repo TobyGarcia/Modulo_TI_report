@@ -532,6 +532,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
         }}
         onSave={handleSaveReport}
         equipment={equipo}
+        currentUser={currentUser}
         existingMaintenance={selectedMaintenance}
       />
 

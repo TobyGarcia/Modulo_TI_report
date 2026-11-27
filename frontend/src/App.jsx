@@ -246,16 +246,10 @@ export default function App() {
     }
 
     // Si el usuario presiona "Acceso Técnico", mostrar login
-    if (showScanLogin) {
+    if (!token) {
       return (
         <div className="relative">
-          <button
-            onClick={() => setShowScanLogin(false)}
-            className="fixed top-4 left-4 z-50 px-3 py-1.5 bg-black/70 text-white rounded-xl text-xs font-semibold backdrop-blur"
-          >
-            ← Volver
-          </button>
-          <LoginPage onLoginSuccess={handleLoginSuccess} onClientAccess={() => setShowClientPortal(true)} isScanAccess={true} />
+          <LoginPage onLoginSuccess={handleLoginSuccess} isScanAccess={true} />
         </div>
       );
     }

@@ -129,6 +129,7 @@ export default function MaintenanceReportModal({
       setFormData(prev => ({
         ...prev,
         ...savedDraft,
+        tecnico_nombre: currentUser?.nombre || savedDraft.tecnico_nombre || '',
         id: existingMaintenance?.id || savedDraft.id || null,
         equipo_id: activeEq.id,
         imagenes_evidencia: existingMaintenance?.imagenes_evidencia
@@ -170,28 +171,12 @@ export default function MaintenanceReportModal({
 
   // Auto-cargar la receta predefinida (ej. "Preventivo Basíco") cuando no hay insumos cargados aún
   useEffect(() => {
-    if (!isOpen || !catalogRecetas.length) return;
-    const tipo = formData.tipo_mantenimiento || 'preventivo';
-    if (!formData.insumos_usados || formData.insumos_usados.length === 0) {
-      const rec = catalogRecetas.find(
-        r => r.tipo_mantenimiento === tipo || (tipo === 'preventivo' && r.nombre.toLowerCase().includes('preventivo'))
-      );
-      if (rec && rec.insumos && rec.insumos.length > 0) {
-        const formatted = rec.insumos.map(item => ({
-          insumo_id: item.insumo_id,
-          cantidad: item.cantidad
-        }));
-        const textoMateriales = rec.insumos
-          .map(i => `${i.insumo_nombre} (${i.cantidad} ${i.unidad_medida})`)
-          .join(', ');
-        setFormData(prev => ({
-          ...prev,
-          insumos_usados: formatted,
-          material_utilizado: prev.material_utilizado || textoMateriales
-        }));
-      }
-    }
-  }, [isOpen, catalogRecetas, formData.tipo_mantenimiento]);
+    if (!isOpen || !catalogInsumos.length) return;
+    setFormData(prev => ({ ...prev, material_utilizado: (prev.insumos_usados || []).map(item => {
+      const insumo = catalogInsumos.find(i => Number(i.id) === Number(item.insumo_id));
+      return insumo ? `${insumo.nombre} (${item.cantidad} ${insumo.unidad_medida})` : '';
+    }).filter(Boolean).join(', ') }));
+  }, [isOpen, catalogInsumos, formData.insumos_usados]);
 
   // Memorización de la lista de equipos filtrados
   const filteredEquipments = useMemo(() => {
@@ -600,7 +585,6 @@ export default function MaintenanceReportModal({
                   const preset = WORK_TYPES_PRESETS.find(p => p.id === selectedId);
                   if (preset && preset.id !== 'otros') {
                     updateFormField('trabajo_realizado', preset.acciones);
-                    updateFormField('material_utilizado', preset.materiales);
                   }
                 }}
                 className="w-full text-xs p-2.5 rounded-xl border border-indigo-300 font-bold bg-white text-indigo-950 focus:ring-2 focus:ring-indigo-500 outline-none"
@@ -679,7 +663,7 @@ export default function MaintenanceReportModal({
                   {(formData.insumos_usados || []).map((item, idx) => {
                     const insumoObj = catalogInsumos.find(i => i.id === parseInt(item.insumo_id, 10));
                     return (
-                      <div key={idx} className="flex items-center gap-2 bg-white p-2 rounded-lg border border-indigo-200">
+                      <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white p-2 rounded-lg border border-indigo-200 min-w-0">
                         <select
                           value={item.insumo_id}
                           onChange={(e) => {
@@ -687,7 +671,7 @@ export default function MaintenanceReportModal({
                             newInsumos[idx].insumo_id = parseInt(e.target.value, 10);
                             updateFormField('insumos_usados', newInsumos);
                           }}
-                          className="flex-1 text-xs p-1.5 rounded-lg border border-gray-300 font-medium"
+                          className="w-full sm:w-auto sm:flex-1 min-w-0 text-xs p-1.5 rounded-lg border border-gray-300 font-medium"
                         >
                           {catalogInsumos.map(ins => (
                             <option key={ins.id} value={ins.id}>
@@ -722,7 +706,7 @@ export default function MaintenanceReportModal({
                           }}
                           className="p-1 text-red-500 hover:text-red-700 font-bold"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <span aria-label="Quitar insumo">−</span>
                         </button>
                       </div>
                     );
@@ -750,7 +734,7 @@ export default function MaintenanceReportModal({
               <input
                 type="text"
                 value={formData.material_utilizado}
-                onChange={(e) => updateFormField('material_utilizado', e.target.value)}
+                readOnly
                 placeholder="Ej: Alcohol Isopropílico, Pasta térmica, toallitas húmedas, hisopos..."
                 className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 font-mono"
               />
@@ -846,14 +830,6 @@ export default function MaintenanceReportModal({
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <span className="block text-xs font-semibold text-gray-700 mb-1">Firma del Usuario / Responsable</span>
-                <SignatureCanvas
-                  savedSignature={formData.firma_responsable}
-                  onSave={(sigData) => updateFormField('firma_responsable', sigData)}
-                />
-              </div>
-
               <div>
                 <span className="block text-xs font-semibold text-gray-700 mb-1">Firma del Técnico de TI</span>
                 <SignatureCanvas

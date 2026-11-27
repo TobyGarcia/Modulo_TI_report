@@ -276,24 +276,14 @@ export function generarReportePDF(mantenimiento, equipo) {
   const firmaHeight = 28;
   doc.rect(margin, currentY, contentWidth, firmaHeight);
   doc.line(margin, currentY + 5, margin + contentWidth, currentY + 5);
-  doc.line(margin + (contentWidth / 2), currentY, margin + (contentWidth / 2), currentY + firmaHeight);
 
   doc.setFont('helvetica', 'bold');
-  doc.text('Por el área donde se encuentra el equipo', margin + (contentWidth / 4), currentY + 3.5, { align: 'center' });
-  doc.text('Por el área de TI', margin + (contentWidth * 3 / 4), currentY + 3.5, { align: 'center' });
+  doc.text('Por el área de TI', margin + (contentWidth / 2), currentY + 3.5, { align: 'center' });
 
   // Renderizar imágenes de firmas si existen
-  if (mantenimiento.firma_responsable) {
-    try {
-      doc.addImage(mantenimiento.firma_responsable, 'PNG', margin + 15, currentY + 6, 55, 14);
-    } catch (e) {
-      console.error('Error rendering responsable signature:', e);
-    }
-  }
-
   if (mantenimiento.firma_tecnico) {
     try {
-      doc.addImage(mantenimiento.firma_tecnico, 'PNG', margin + (contentWidth / 2) + 15, currentY + 6, 55, 14);
+      doc.addImage(mantenimiento.firma_tecnico, 'PNG', margin + (contentWidth - 55) / 2, currentY + 6, 55, 14);
     } catch (e) {
       console.error('Error rendering tecnico signature:', e);
     }
@@ -302,8 +292,7 @@ export function generarReportePDF(mantenimiento, equipo) {
   // Nombres debajo de la firma
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
-  doc.text(mantenimiento.empleado_responsable || equipo.personal_asignado || 'Responsable del área', margin + (contentWidth / 4), currentY + 25, { align: 'center' });
-  doc.text(mantenimiento.tecnico_nombre || 'Técnico de mantenimiento', margin + (contentWidth * 3 / 4), currentY + 25, { align: 'center' });
+  doc.text(mantenimiento.tecnico_nombre || 'Técnico de mantenimiento', margin + (contentWidth / 2), currentY + 25, { align: 'center' });
 
   currentY += firmaHeight + 5;
 

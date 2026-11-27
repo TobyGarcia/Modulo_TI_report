@@ -314,7 +314,7 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
           firma_responsable = $16,
           firma_tecnico = $17,
           updated_at = CURRENT_TIMESTAMP
-        WHERE id = $18
+        WHERE id = $18 AND estado = 'programado' AND equipo_id = $19
         RETURNING *;
       `;
 
@@ -336,11 +336,13 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         imgsJson,
         firma_responsable || null,
         firma_tecnico || null,
-        parseInt(id, 10)
+        parseInt(id, 10),
+        parseInt(equipo_id, 10)
       ];
 
       const result = await pool.query(updateQuery, values);
       reportRecord = result.rows[0];
+      if (!reportRecord) return res.status(409).json({ error: 'El mantenimiento no está programado para este equipo o ya fue completado' });
     } else {
       // Crear un nuevo reporte directo
       const insertQuery = `
@@ -474,7 +476,9 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
 
 // Editar un mantenimiento por ID
 router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     const { id } = req.params;
     const {
       tipo_mantenimiento,
@@ -502,6 +506,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
     const esProgramacionPreventiva = estado === 'programado' && fecha_programada;
     const horaAgenda = esProgramacionPreventiva ? normalizarHoraAgenda(hora_programada) : hora_programada;
     if (esProgramacionPreventiva && (tipo_mantenimiento !== 'preventivo' || !horaAgenda)) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Las programaciones preventivas deben usar una hora entre las 09:00 y las 16:00' });
     }
 
@@ -556,57 +561,42 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
       parseInt(id, 10)
     ];
 
-    const result = await pool.query(query, values);
+    const result = await client.query(query, values);
     if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Mantenimiento no encontrado' });
     }
 
     const updatedMaint = result.rows[0];
     const { insumos_usados } = req.body;
 
-    if (Array.isArray(insumos_usados) && insumos_usados.length > 0) {
+    if (Array.isArray(insumos_usados)) {
       const centroStockId = await getStockCenterForEquipment(updatedMaint.equipo_id);
-      await pool.query('DELETE FROM mantenimiento_insumos WHERE mantenimiento_id = $1', [updatedMaint.id]);
-
+      const previous = await client.query('SELECT insumo_id, SUM(cantidad) AS cantidad FROM mantenimiento_insumos WHERE mantenimiento_id = $1 GROUP BY insumo_id', [updatedMaint.id]);
+      const changes = new Map(previous.rows.map(item => [item.insumo_id, -Number(item.cantidad)]));
       for (const item of insumos_usados) {
-        const insumoId = parseInt(item.insumo_id, 10);
-        const cant = parseFloat(item.cantidad);
-        if (insumoId && !isNaN(cant) && cant > 0) {
-          try {
-            await pool.query(`
-              INSERT INTO mantenimiento_insumos (mantenimiento_id, insumo_id, cantidad)
-              VALUES ($1, $2, $3)
-            `, [updatedMaint.id, insumoId, cant]);
-
-            await pool.query(`
-              UPDATE stock_insumos_centros
-              SET stock_actual = GREATEST(0, stock_actual - $1),
-                  updated_at = CURRENT_TIMESTAMP
-              WHERE insumo_id = $2 AND centro_stock_id = $3
-            `, [cant, insumoId, centroStockId]);
-
-            await pool.query(`
-              INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, mantenimiento_id, usuario_id, motivo)
-              VALUES ($1, $2, 'salida_mantenimiento', $3, $4, $5, $6)
-            `, [
-              insumoId,
-              centroStockId,
-              cant,
-              updatedMaint.id,
-              req.user ? req.user.id : null,
-              `Consumo en Mantenimiento #${updatedMaint.id} (${tipo_mantenimiento || 'preventivo'})`
-            ]);
-          } catch (eInsumo) {
-            console.error('Error al actualizar insumo ' + insumoId + ':', eInsumo);
-          }
-        }
+        const insumoId = Number(item.insumo_id), cantidad = Number(item.cantidad);
+        if (!Number.isInteger(insumoId) || insumoId <= 0 || !Number.isFinite(cantidad) || cantidad <= 0) throw new Error('Insumo o cantidad inválidos');
+        changes.set(insumoId, (changes.get(insumoId) || 0) + cantidad);
       }
+      for (const [insumoId, delta] of [...changes.entries()].sort((a, b) => a[0] - b[0])) {
+        if (Math.abs(delta) < 0.000001) continue;
+        const stock = await client.query('UPDATE stock_insumos_centros SET stock_actual = stock_actual - $1, updated_at = CURRENT_TIMESTAMP WHERE insumo_id = $2 AND centro_stock_id = $3 AND stock_actual - $1 >= 0 RETURNING stock_actual', [delta, insumoId, centroStockId]);
+        if (!stock.rowCount) throw new Error('Stock insuficiente o insumo sin centro de stock');
+        await client.query('INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, mantenimiento_id, usuario_id, motivo) VALUES ($1, $2, $3, $4, $5, $6, $7)', [insumoId, centroStockId, delta > 0 ? 'salida_mantenimiento' : 'entrada', Math.abs(delta), updatedMaint.id, req.user.id, `Ajuste de mantenimiento #${updatedMaint.id}`]);
+      }
+      await client.query('DELETE FROM mantenimiento_insumos WHERE mantenimiento_id = $1', [updatedMaint.id]);
+      for (const item of insumos_usados) await client.query('INSERT INTO mantenimiento_insumos (mantenimiento_id, insumo_id, cantidad) VALUES ($1, $2, $3)', [updatedMaint.id, item.insumo_id, item.cantidad]);
     }
 
+    await client.query('COMMIT');
     res.json(updatedMaint);
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error('Error al actualizar mantenimiento:', err);
-    res.status(500).json({ error: 'Error al actualizar registro de mantenimiento' });
+    res.status(500).json({ error: 'Error al actualizar registro de mantenimiento: ' + err.message });
+  } finally {
+    client.release();
   }
 });
 
