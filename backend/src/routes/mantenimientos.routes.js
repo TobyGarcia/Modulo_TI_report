@@ -313,6 +313,7 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
           imagenes_evidencia = $15,
           firma_responsable = $16,
           firma_tecnico = $17,
+          checklist_estado = $20,
           updated_at = CURRENT_TIMESTAMP
         WHERE id = $18 AND estado = 'programado' AND equipo_id = $19
         RETURNING *;
@@ -337,7 +338,8 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         firma_responsable || null,
         firma_tecnico || null,
         parseInt(id, 10),
-        parseInt(equipo_id, 10)
+        parseInt(equipo_id, 10),
+        req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
       ];
 
       const result = await pool.query(updateQuery, values);
@@ -351,13 +353,13 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
           turno, empleado_responsable, area_responsable, tecnico_nombre, tecnico_no_empleado,
           obs_procesador, obs_ram, obs_storage, obs_cargador,
           observaciones_equipo, trabajo_realizado, material_utilizado,
-          imagenes_evidencia, firma_responsable, firma_tecnico
+          imagenes_evidencia, firma_responsable, firma_tecnico, checklist_estado
         ) VALUES (
           $1, $2, 'completado', $3,
           $4, $5, $6, $7, $8,
           $9, $10, $11, $12,
           $13, $14, $15,
-          $16, $17, $18
+          $16, $17, $18, $19
         )
         RETURNING *;
       `;
@@ -380,7 +382,8 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         material_utilizado || '',
         imgsJson,
         firma_responsable || null,
-        firma_tecnico || null
+        firma_tecnico || null,
+        req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
       ];
 
       const result = await pool.query(insertQuery, values);
@@ -532,6 +535,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
         imagenes_evidencia = $18,
         firma_responsable = $19,
         firma_tecnico = $20,
+        checklist_estado = COALESCE($22::jsonb, checklist_estado),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $21
       RETURNING *;
@@ -558,7 +562,8 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
       JSON.stringify(imagenes_evidencia || []),
       firma_responsable,
       firma_tecnico,
-      parseInt(id, 10)
+      parseInt(id, 10),
+      req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
     ];
 
     const result = await client.query(query, values);

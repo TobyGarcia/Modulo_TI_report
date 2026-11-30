@@ -190,6 +190,11 @@ export function generarReportePDF(mantenimiento, equipo) {
     { desc: 'Cargador', marca: equipo.marca || 'N/A', modelo: 'Original', estado: 'Bueno', obs: mantenimiento.obs_cargador || 'Funcional' }
   ];
 
+  const checklist = mantenimiento.checklist_estado || {};
+  ['procesador', 'ram', 'storage', 'cargador'].forEach((key, index) => {
+    componentes[index].estado = checklist[key] || 'Sin evaluar';
+  });
+
   doc.setFont('helvetica', 'normal');
   componentes.forEach(c => {
     doc.rect(margin, currentY, contentWidth, 5);
@@ -201,7 +206,10 @@ export function generarReportePDF(mantenimiento, equipo) {
     doc.text(c.desc, margin + 2, currentY + 3.5);
     doc.text(c.marca, margin + 37, currentY + 3.5);
     doc.text(c.modelo, margin + 67, currentY + 3.5);
+    const fontSizeEstado = doc.getFontSize();
+    if (doc.getTextWidth(c.estado) > 26) doc.setFontSize(fontSizeEstado * 26 / doc.getTextWidth(c.estado));
     doc.text(c.estado, margin + 97, currentY + 3.5);
+    doc.setFontSize(fontSizeEstado);
     doc.text(c.obs, margin + 127, currentY + 3.5);
 
     currentY += 5;
@@ -326,6 +334,27 @@ export function generarReportePDF(mantenimiento, equipo) {
 
   // Guardar archivo PDF
   const filename = `Reporte_Mantenimiento_${equipo.hostname || equipo.serial}_${dia}-${mes}-${anio}.pdf`;
+  if (Object.keys(checklist).length) {
+    doc.addPage();
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Estado físico del equipo', margin, margin + 6);
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    let yFisico = margin + 15;
+    ['Teclado', 'Pantalla', 'Carcasa', 'Puertos', 'Batería'].forEach(label => {
+      doc.text(`${label}: ${checklist[label] || 'Sin evaluar'}`, margin, yFisico);
+      yFisico += 7;
+    });
+    doc.text('Observaciones del estado físico:', margin, yFisico + 3);
+    const lineas = doc.splitTextToSize(checklist.observaciones_fisicas || 'Sin observaciones.', contentWidth);
+    yFisico += 10;
+    lineas.forEach(linea => {
+      if (yFisico > doc.internal.pageSize.getHeight() - margin) { doc.addPage(); yFisico = margin; }
+      doc.text(linea, margin, yFisico);
+      yFisico += 5;
+    });
+  }
   doc.save(filename);
 }
 

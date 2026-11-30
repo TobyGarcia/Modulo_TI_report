@@ -377,6 +377,7 @@ async function initDatabase() {
 
     await pool.query(`
       ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS hora_programada VARCHAR(20) DEFAULT 'Pendiente';
+      ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS checklist_estado JSONB;
     `);
 
     // 6. Crear tabla asignaciones y tabla historial_asignaciones

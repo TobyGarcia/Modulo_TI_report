@@ -82,6 +82,7 @@ export default function MaintenanceReportModal({
     obs_ram: 'Sin fallas',
     obs_storage: 'Salud OK',
     obs_cargador: 'Funcional',
+    checklist_estado: {},
     observaciones_equipo: '',
     trabajo_realizado: '',
     material_utilizado: '',
@@ -152,6 +153,7 @@ export default function MaintenanceReportModal({
         obs_ram: existingMaintenance?.obs_ram || 'Sin fallas',
         obs_storage: existingMaintenance?.obs_storage || 'Salud OK',
         obs_cargador: existingMaintenance?.obs_cargador || 'Funcional',
+        checklist_estado: existingMaintenance?.checklist_estado || {},
         observaciones_equipo: existingMaintenance?.observaciones_equipo || '',
         trabajo_realizado: existingMaintenance?.trabajo_realizado || '',
         material_utilizado: existingMaintenance?.material_utilizado || '',
@@ -533,6 +535,18 @@ export default function MaintenanceReportModal({
             <span className="text-xs font-bold text-gray-700 block uppercase tracking-wider">
               Checklist de Estado Físico y Operativo
             </span>
+            <p className="text-xs font-semibold text-gray-600">Estado operativo</p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {['Procesador', 'Memoria RAM', 'Almacenamiento', 'Cargador / Adaptador'].map((label, index) => {
+                const key = ['procesador', 'ram', 'storage', 'cargador'][index];
+                return <label key={key} className="text-[11px] font-semibold text-gray-600">{label}
+                  <select value={formData.checklist_estado?.[key] || ''} onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [key]: e.target.value })} className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white">
+                    <option value="">Sin evaluar</option><option>OK</option><option>Regular</option><option>Requiere reemplazo</option><option>No aplica</option>
+                  </select>
+                </label>;
+              })}
+            </div>
+            <p className="text-xs font-semibold text-gray-600">Observaciones de componentes</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Procesador</label>
@@ -571,6 +585,17 @@ export default function MaintenanceReportModal({
                 />
               </div>
             </div>
+            <p className="text-xs font-semibold text-gray-600 pt-2">Estado físico</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {['Teclado', 'Pantalla', 'Carcasa', 'Puertos', 'Batería'].map(label => <label key={label} className="text-[11px] font-semibold text-gray-600">{label}
+                <select value={formData.checklist_estado?.[label] || ''} onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [label]: e.target.value })} className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white">
+                  <option value="">Sin evaluar</option><option>OK</option><option>Regular</option><option>Requiere reemplazo</option><option>No aplica</option>
+                </select>
+              </label>)}
+            </div>
+            <label className="block text-[11px] font-semibold text-gray-600">Observaciones del estado físico
+              <textarea rows="3" value={formData.checklist_estado?.observaciones_fisicas || ''} onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, observaciones_fisicas: e.target.value })} placeholder="Ej. tecla floja, pantalla rayada o golpe en la carcasa" className="w-full text-xs p-2 rounded-lg border border-gray-300" />
+            </label>
           </div>
 
           {/* Trabajo Realizado y Repuestos con Plantillas Predefinidas SGI */}
