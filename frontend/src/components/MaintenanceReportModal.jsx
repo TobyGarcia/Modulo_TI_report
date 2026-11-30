@@ -455,7 +455,7 @@ export default function MaintenanceReportModal({
           )}
 
           {/* Configuración Mantenimiento */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo Mantenimiento</label>
               <select
@@ -465,19 +465,6 @@ export default function MaintenanceReportModal({
               >
                 <option value="preventivo">Preventivo</option>
                 <option value="correctivo">Correctivo</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Turno</label>
-              <select
-                value={formData.turno}
-                onChange={(e) => updateFormField('turno', e.target.value)}
-                className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 bg-white"
-              >
-                <option value="Matutino">Matutino</option>
-                <option value="Vespertino">Vespertino</option>
-                <option value="Nocturno">Nocturno</option>
               </select>
             </div>
 
