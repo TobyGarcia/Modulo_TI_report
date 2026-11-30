@@ -4,8 +4,8 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth.middle
 
 const router = express.Router();
 
-async function getStockCenterForEquipment(equipoId) {
-  const result = await pool.query('SELECT ciudad FROM equipos WHERE id = $1', [equipoId]);
+async function getStockCenterForEquipment(equipoId, db = pool) {
+  const result = await db.query('SELECT ciudad FROM equipos WHERE id = $1', [equipoId]);
   const ciudad = String(result.rows[0]?.ciudad || '').toUpperCase();
   return ciudad.includes('YL') ? 'YL' : 'PERU';
 }
@@ -259,6 +259,7 @@ router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor
 
 // Levantar reporte de mantenimiento completado (Estado: 'completado')
 router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  let client;
   try {
     const {
       id, // Opcional: Si se está completando una programación existente
@@ -280,11 +281,35 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
       imagenes_evidencia,
       firma_responsable,
       firma_tecnico,
+      ticket_id,
       auto_programar_siguiente = true // Habilitado por defecto según requerimiento 3
     } = req.body;
 
     if (!equipo_id || !tipo_mantenimiento) {
       return res.status(400).json({ error: 'Equipo y tipo de mantenimiento son obligatorios' });
+    }
+
+    const ticketId = ticket_id == null ? null : Number(ticket_id);
+    if (ticketId !== null && (!Number.isInteger(ticketId) || ticketId <= 0)) {
+      return res.status(400).json({ error: 'Ticket inválido' });
+    }
+    client = await pool.connect();
+    await client.query('BEGIN');
+    if (ticketId !== null) {
+      const ticketResult = await client.query('SELECT id, equipo_id, tecnico_id, estado, mantenimiento_id FROM tickets_mantenimiento WHERE id = $1 FOR UPDATE', [ticketId]);
+      const ticket = ticketResult.rows[0];
+      if (!ticket) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ error: 'Ticket no encontrado' });
+      }
+      if (req.user.role === 'tecnico' && ticket.tecnico_id !== req.user.id) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'Sólo el técnico asignado puede registrar el reporte' });
+      }
+      if (ticket.estado !== 'en_proceso' || ticket.mantenimiento_id || Number(ticket.equipo_id) !== Number(equipo_id)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'El ticket debe estar en proceso, sin reporte y corresponder al equipo' });
+      }
     }
 
     const fechaReal = fecha_realizado || new Date();
@@ -342,9 +367,12 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
       ];
 
-      const result = await pool.query(updateQuery, values);
+      const result = await client.query(updateQuery, values);
       reportRecord = result.rows[0];
-      if (!reportRecord) return res.status(409).json({ error: 'El mantenimiento no está programado para este equipo o ya fue completado' });
+      if (!reportRecord) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'El mantenimiento no está programado para este equipo o ya fue completado' });
+      }
     } else {
       // Crear un nuevo reporte directo
       const insertQuery = `
@@ -386,35 +414,47 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
       ];
 
-      const result = await pool.query(insertQuery, values);
+      const result = await client.query(insertQuery, values);
       reportRecord = result.rows[0];
+    }
+
+    if (ticketId !== null) {
+      await client.query('UPDATE tickets_mantenimiento SET mantenimiento_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [reportRecord.id, ticketId]);
     }
 
     // --- Procesar insumos_usados y descontar inventario ---
     const { insumos_usados } = req.body;
     if (Array.isArray(insumos_usados) && insumos_usados.length > 0) {
-      const centroStockId = await getStockCenterForEquipment(equipo_id);
+      const centroStockId = await getStockCenterForEquipment(equipo_id, client);
       for (const item of insumos_usados) {
         const insumoId = parseInt(item.insumo_id, 10);
         const cant = parseFloat(item.cantidad);
-        if (insumoId && !isNaN(cant) && cant > 0) {
-          try {
-            // Guardar el registro de insumo consumido
-            await pool.query(`
+        if (!Number.isInteger(insumoId) || insumoId <= 0 || !Number.isFinite(cant) || cant <= 0) {
+          const error = new Error('Insumo o cantidad inválidos');
+          error.status = 400;
+          throw error;
+        }
+            await client.query(`
               INSERT INTO mantenimiento_insumos (mantenimiento_id, insumo_id, cantidad)
               VALUES ($1, $2, $3)
             `, [reportRecord.id, insumoId, cant]);
 
             // Descontar exclusivamente del centro correspondiente al equipo.
-            await pool.query(`
+            const stock = await client.query(`
               UPDATE stock_insumos_centros
-              SET stock_actual = GREATEST(0, stock_actual - $1),
+              SET stock_actual = stock_actual - $1,
                   updated_at = CURRENT_TIMESTAMP
-              WHERE insumo_id = $2 AND centro_stock_id = $3
+              WHERE insumo_id = $2 AND centro_stock_id = $3 AND stock_actual >= $1
+              RETURNING stock_actual
             `, [cant, insumoId, centroStockId]);
+            if (!stock.rowCount) {
+              const error = new Error('Stock insuficiente o insumo sin centro de stock');
+              error.status = 409;
+              throw error;
+            }
 
             // Registrar movimiento de inventario
-            await pool.query(`
+            await client.query(`
               INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, mantenimiento_id, usuario_id, motivo)
               VALUES ($1, $2, 'salida_mantenimiento', $3, $4, $5, $6)
             `, [
@@ -425,25 +465,17 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
               req.user ? req.user.id : null,
               `Consumo en Mantenimiento #${reportRecord.id} (${tipo_mantenimiento})`
             ]);
-          } catch (eInsumo) {
-            console.error('Error al descontar insumo ' + insumoId + ':', eInsumo);
-          }
-        }
       }
     }
 
     // Garantizar que cualquier cita/mantenimiento programado previo de este equipo cambie a 'completado'
-    try {
-      await pool.query(`
+    await client.query(`
         UPDATE mantenimientos
         SET estado = 'completado',
             fecha_realizado = COALESCE(fecha_realizado, $1),
             updated_at = CURRENT_TIMESTAMP
         WHERE equipo_id = $2 AND estado = 'programado' AND id != $3;
       `, [fechaReal, parseInt(equipo_id, 10), reportRecord.id]);
-    } catch (e) {
-      console.error('Error al actualizar estados programados a completado:', e);
-    }
 
     // --- REQUERIMIENTO 3: Ciclo de vida automático a 6 meses (Lunes a Sábado, hora pendiente) ---
     let siguienteMantenimiento = null;
@@ -463,17 +495,21 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         tecnico_nombre || req.user.nombre,
         'Ciclo automático programado a 6 meses (Lunes a Sábado).'
       ];
-      const resCiclo = await pool.query(queryCiclo, valuesCiclo);
+      const resCiclo = await client.query(queryCiclo, valuesCiclo);
       siguienteMantenimiento = resCiclo.rows[0];
     }
 
+    await client.query('COMMIT');
     return res.status(201).json({
       reporte: reportRecord,
       siguiente_ciclo: siguienteMantenimiento
     });
   } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Error al guardar reporte de mantenimiento:', err);
-    res.status(500).json({ error: 'Error al registrar el reporte de mantenimiento' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Error al registrar el reporte de mantenimiento' });
+  } finally {
+    if (client) client.release();
   }
 });
 

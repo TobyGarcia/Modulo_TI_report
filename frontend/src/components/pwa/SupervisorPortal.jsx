@@ -7,9 +7,11 @@ import {
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
 import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
+import TicketsManagementView from '../TicketsManagementView';
 
 export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess }) {
-  const [activeTab, setActiveTab] = useState('aprobaciones'); // 'aprobaciones' | 'gestion' | 'metricas'
+  const [activeTab, setActiveTab] = useState('tablero');
+  const [actionError, setActionError] = useState('');
   const [gestionTab, setGestionTab] = useState('tickets'); // 'tickets' | 'preventivos'
   const [pendientes, setPendientes] = useState([]);
   const [todosLosTickets, setTodosLosTickets] = useState([]);
@@ -52,13 +54,11 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
     setLoading(true);
     try {
       // 1. Tickets pendientes
-      const resPend = await fetch('/api/tickets/supervisor/pendientes', {
+      const resPend = await fetch('/api/tickets/tecnico/pool', {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (resPend.ok) {
-        const dataPend = await resPend.json();
-        setPendientes(dataPend);
-      }
+      if (!resPend.ok) throw new Error('No fue posible cargar los tickets nuevos');
+      setPendientes(await resPend.json());
 
       // 2. Todos los tickets para agenda
       const resAll = await fetch('/api/tickets', {
@@ -98,6 +98,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
       if (employeesRes.ok) setEmployees(await employeesRes.json());
     } catch (err) {
       console.error('Error al cargar datos del supervisor:', err);
+      setActionError(err.message || 'No fue posible actualizar la supervisión');
     } finally {
       setLoading(false);
     }
@@ -179,6 +180,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
 
   // Confirmar Aprobación y Asignación
   const handleConfirmAssign = async () => {
+    setActionError('');
     if (!selectedTecnicoId) {
       alert('Por favor selecciona un técnico responsable');
       return;
@@ -203,13 +205,17 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         body: JSON.stringify(payload)
       });
 
-      if (!res.ok) throw new Error('Error al asignar ticket');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409) { setTicketToAssign(null); await fetchDashboardData(); }
+        throw new Error(data.error || 'Error al asignar ticket');
+      }
 
       alert('¡Ticket aprobado y asignado correctamente!');
       setTicketToAssign(null);
       fetchDashboardData();
     } catch (err) {
-      alert(err.message);
+      setActionError(err.message);
     } finally {
       setAssigning(false);
     }
@@ -217,6 +223,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
 
   // Confirmar Rechazo
   const handleConfirmReject = async () => {
+    setActionError('');
     if (!motivoRechazo.trim()) {
       alert('Por favor escribe el motivo del rechazo');
       return;
@@ -232,14 +239,18 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         body: JSON.stringify({ motivo_rechazo: motivoRechazo.trim() })
       });
 
-      if (!res.ok) throw new Error('Error al rechazar ticket');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409) { setTicketToReject(null); await fetchDashboardData(); }
+        throw new Error(data.error || 'Error al rechazar ticket');
+      }
 
       alert('El ticket ha sido marcado como Rechazado.');
       setTicketToReject(null);
       setMotivoRechazo('');
       fetchDashboardData();
     } catch (err) {
-      alert(err.message);
+      setActionError(err.message);
     } finally {
       setRejecting(false);
     }
@@ -349,6 +360,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
 
         {/* Pestañas */}
         <div className="max-w-3xl mx-auto px-4 flex border-t border-emerald-600/40">
+          <button onClick={() => setActiveTab('tablero')} className={`flex-1 py-2 text-xs font-bold border-b-2 ${activeTab === 'tablero' ? 'border-white text-white' : 'border-transparent text-emerald-200'}`}>Tablero</button>
           <button
             onClick={() => setActiveTab('aprobaciones')}
             className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition ${
@@ -383,6 +395,8 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
       </header>
 
       <main className="max-w-3xl mx-auto p-4 space-y-4">
+        {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
+        {activeTab === 'tablero' && <TicketsManagementView token={token} />}
         {activeTab === 'gestion' && (
           <div className="flex rounded-xl border border-emerald-200 bg-white p-1 shadow-sm">
             <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-emerald-50'}`}>

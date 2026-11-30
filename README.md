@@ -41,7 +41,7 @@ Antes de comenzar, asegúrate de tener instalado:
 
 - [Git](https://git-scm.com/)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Recomendado para la ejecución completa)
-- *Opcional*: [Node.js v18+](https://nodejs.org/) y [PostgreSQL 16+](https://www.postgresql.org/) si deseas ejecutarlo sin Docker.
+- *Opcional*: [Node.js 22](https://nodejs.org/) y [PostgreSQL 16+](https://www.postgresql.org/) si deseas ejecutarlo sin Docker. Node 22 también es necesario para las herramientas de Capacitor.
 
 ---
 

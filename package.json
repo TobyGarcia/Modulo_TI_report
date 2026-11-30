@@ -7,7 +7,7 @@
     "install:backend": "npm install --prefix backend",
     "install:frontend": "npm install --prefix frontend",
     "postinstall": "npm run install:backend && npm run install:frontend",
-    "build": "npm run build --prefix frontend",
+    "build": "cd frontend && npm run build",
     "start": "npm start --prefix backend",
     "dev": "docker-compose up --build"
   }

@@ -335,7 +335,7 @@ router.post('/cliente/:id/calificar', authenticateToken, authorizeRoles('cliente
     const result = await pool.query(`
       UPDATE tickets_mantenimiento
       SET calificacion_servicio = $1, comentarios_cierre = $2, estado = 'cerrado', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3 AND empleado_id = $4
+      WHERE id = $3 AND empleado_id = $4 AND estado = 'resuelto'
       RETURNING *
     `, [califNum, req.body.comentarios_cierre ? req.body.comentarios_cierre.trim() : null, parseInt(req.params.id, 10), employeeId]);
 
@@ -457,6 +457,26 @@ router.get('/tecnico/mis-tickets', authenticateToken, authorizeRoles('admin', 's
 
 // Vincula un ticket al equipo seleccionado por el técnico antes de atenderlo.
 // Si el reporte pertenece a un empleado, el equipo debe estar bajo su resguardo.
+router.put('/:id/vincular-reporte', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), requireAssignedTechnician, async (req, res) => {
+  try {
+    const reportId = Number(req.body?.mantenimiento_id);
+    if (!Number.isInteger(reportId) || reportId <= 0) return res.status(400).json({ error: 'Reporte inválido' });
+    const result = await pool.query(`
+      UPDATE tickets_mantenimiento t SET mantenimiento_id = m.id, updated_at = CURRENT_TIMESTAMP
+      FROM mantenimientos m
+      WHERE t.id = $1 AND m.id = $2 AND t.equipo_id = m.equipo_id
+        AND t.estado = 'en_proceso' AND m.estado = 'completado'
+        AND (t.mantenimiento_id IS NULL OR t.mantenimiento_id = m.id)
+      RETURNING t.id, t.mantenimiento_id
+    `, [parseInt(req.params.id, 10), reportId]);
+    if (!result.rowCount) return res.status(409).json({ error: 'El reporte no corresponde al equipo, el ticket no está en proceso o ya tiene un reporte vinculado' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error('Error al vincular reporte:', err);
+    res.status(500).json({ error: 'No fue posible vincular el reporte' });
+  }
+});
+
 router.put('/:id/vincular-equipo', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), requireAssignedTechnician, async (req, res) => {
   try {
     const ticketId = parseInt(req.params.id, 10);
@@ -620,7 +640,7 @@ router.put('/:id/aprobar-asignar', authenticateToken, authorizeRoles('admin', 's
         tipo_servicio = COALESCE($6, tipo_servicio),
         fecha_programada_atencion = COALESCE($7, fecha_programada_atencion, CURRENT_TIMESTAMP),
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $8
+      WHERE id = $8 AND estado = 'nuevo'
       RETURNING *;
     `;
 
@@ -637,7 +657,7 @@ router.put('/:id/aprobar-asignar', authenticateToken, authorizeRoles('admin', 's
 
     const result = await pool.query(query, values);
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Ticket no encontrado' });
+      return res.status(409).json({ error: 'El ticket ya no está disponible para asignación' });
     }
 
     // El técnico recibe el aviso cuando la tarea ya le fue asignada. Avisar a
@@ -677,7 +697,7 @@ router.put('/:id/rechazar', authenticateToken, authorizeRoles('admin', 'supervis
         supervisor_nombre = $2,
         motivo_rechazo = $3,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $4
+      WHERE id = $4 AND estado = 'nuevo'
       RETURNING *;
     `;
 
@@ -689,7 +709,7 @@ router.put('/:id/rechazar', authenticateToken, authorizeRoles('admin', 'supervis
     ]);
 
     if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Ticket no encontrado' });
+      return res.status(409).json({ error: 'El ticket ya no está disponible para rechazo' });
     }
 
     res.json({
@@ -800,12 +820,16 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
     } = req.body;
 
     // 1. Obtener ticket existente
-    const tckRes = await client.query('SELECT * FROM tickets_mantenimiento WHERE id = $1', [parseInt(id, 10)]);
+    const tckRes = await client.query('SELECT * FROM tickets_mantenimiento WHERE id = $1 FOR UPDATE', [parseInt(id, 10)]);
     if (tckRes.rows.length === 0) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
     const ticket = tckRes.rows[0];
+    if (ticket.estado !== 'en_proceso') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'El ticket debe estar en proceso' });
+    }
 
     // Un ticket sólo puede cerrarse con su reporte de mantenimiento y el
     // equipo intervenido identificado. Esto conserva la trazabilidad SGI.
@@ -944,7 +968,7 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
         comentarios_cierre = $2,
         estado = 'cerrado',
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3 AND cliente_token_hash = $4
+      WHERE id = $3 AND cliente_token_hash = $4 AND estado = 'resuelto'
       RETURNING *;
     `;
 

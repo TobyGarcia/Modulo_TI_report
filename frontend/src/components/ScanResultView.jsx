@@ -11,7 +11,7 @@ import UnassignmentModal from './UnassignmentModal';
 import BajaModal from './BajaModal';
 import { generarReportePDF, generarFormatoAsignacionPDF, generarFormatoDesasignacionPDF, generarFormatoBajaPDF } from '../utils/pdfGenerator';
 
-export default function ScanResultView({ equipmentId, token, onLogout, currentUser, onBack, onResolveTicket, ticketFolio }) {
+export default function ScanResultView({ equipmentId, token, onLogout, currentUser, onBack, onResolveTicket, ticketFolio, ticketId }) {
   const [equipo, setEquipo] = useState(null);
   const [historialMantenimientos, setHistorialMantenimientos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -93,9 +93,12 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify(reportData)
+        body: JSON.stringify({ ...reportData, ...(ticketId ? { ticket_id: ticketId } : {}) })
       });
-      if (!res.ok) throw new Error('Error al registrar reporte de mantenimiento');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Error al registrar reporte de mantenimiento');
+      }
       setIsReportModalOpen(false);
       setSelectedMaintenance(null);
       fetchEquipoYHistorial();
