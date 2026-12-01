@@ -35,6 +35,7 @@ export default function Modal({
   const modalId = useId();
   const panelRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const mouseDownOnBackdropRef = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -113,14 +114,24 @@ export default function Modal({
 
   if (!isOpen) return null;
 
+  const handleBackdropMouseDown = (event) => {
+    mouseDownOnBackdropRef.current = event.target === event.currentTarget;
+  };
+
   const handleBackdropClick = (event) => {
-    if (closeOnBackdrop && event.target === event.currentTarget) {
+    const startedOnBackdrop = mouseDownOnBackdropRef.current;
+    mouseDownOnBackdropRef.current = false;
+    if (closeOnBackdrop && startedOnBackdrop && event.target === event.currentTarget) {
       onClose?.();
     }
   };
 
   return (
-    <div className={overlayClassName} onClick={handleBackdropClick}>
+    <div
+      className={overlayClassName}
+      onMouseDown={handleBackdropMouseDown}
+      onClick={handleBackdropClick}
+    >
       <div
         ref={panelRef}
         role="dialog"

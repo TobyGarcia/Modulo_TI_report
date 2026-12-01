@@ -92,6 +92,19 @@ const saveLightDraft = (key, data) => {
   }
 };
 
+const parseImagesEvidence = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
 export default function MaintenanceReportModal({
   isOpen,
   onClose,
@@ -184,10 +197,8 @@ export default function MaintenanceReportModal({
         id: existingMaintenance?.id || savedDraft.id || null,
         equipo_id: activeEq.id,
         imagenes_evidencia: existingMaintenance?.imagenes_evidencia
-          ? (typeof existingMaintenance.imagenes_evidencia === 'string'
-            ? JSON.parse(existingMaintenance.imagenes_evidencia)
-            : existingMaintenance.imagenes_evidencia)
-          : (prev.imagenes_evidencia || [])
+          ? parseImagesEvidence(existingMaintenance.imagenes_evidencia)
+          : (Array.isArray(prev.imagenes_evidencia) ? prev.imagenes_evidencia : [])
       }));
     } else {
       setFormData({
@@ -210,11 +221,7 @@ export default function MaintenanceReportModal({
         material_utilizado: existingMaintenance?.material_utilizado || '',
         insumos_usados: existingMaintenance?.insumos_usados || [],
         centro_stock_id: existingMaintenance?.centro_stock_id || '',
-        imagenes_evidencia: existingMaintenance?.imagenes_evidencia
-          ? (typeof existingMaintenance.imagenes_evidencia === 'string'
-            ? JSON.parse(existingMaintenance.imagenes_evidencia)
-            : existingMaintenance.imagenes_evidencia)
-          : [],
+        imagenes_evidencia: parseImagesEvidence(existingMaintenance?.imagenes_evidencia),
         firma_responsable: existingMaintenance?.firma_responsable || null,
         firma_tecnico: existingMaintenance?.firma_tecnico || null,
         auto_programar_siguiente: true
@@ -387,6 +394,11 @@ export default function MaintenanceReportModal({
             let width = img.width;
             let height = img.height;
 
+            if (!width || !height) {
+              resolve(dataUrl);
+              return;
+            }
+
             if (width > height && width > maxDim) {
               height = Math.round((height * maxDim) / width);
               width = maxDim;
@@ -435,7 +447,8 @@ export default function MaintenanceReportModal({
 
       if (compressedResults.length > 0) {
         setFormData((prev) => {
-          const nextImgs = [...prev.imagenes_evidencia, ...compressedResults];
+          const currentImgs = Array.isArray(prev.imagenes_evidencia) ? prev.imagenes_evidencia : [];
+          const nextImgs = [...currentImgs, ...compressedResults];
           const updated = { ...prev, imagenes_evidencia: nextImgs };
           if (DRAFT_KEY) {
             saveLightDraft(DRAFT_KEY, updated);
@@ -506,7 +519,8 @@ export default function MaintenanceReportModal({
     setMaxVisitedStep(prev => Math.max(prev, targetStep));
   };
 
-  const handleNext = () => {
+  const handleNext = (e) => {
+    if (e?.preventDefault) e.preventDefault();
     const err = validateStep(currentStep);
     if (err) {
       setStepError(err);
@@ -531,6 +545,10 @@ export default function MaintenanceReportModal({
     // Si se presiona Enter en un paso intermedio, avanzar en lugar de enviar incompleto
     if (currentStep < WIZARD_STEPS.length - 1) {
       handleNext();
+      return;
+    }
+
+    if (uploadingImage) {
       return;
     }
 
@@ -1300,6 +1318,7 @@ export default function MaintenanceReportModal({
 
             {!isLastStep ? (
               <button
+                key="wizard-next-btn"
                 type="button"
                 onClick={handleNext}
                 className="px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm flex items-center gap-1 transition-colors"
@@ -1309,11 +1328,13 @@ export default function MaintenanceReportModal({
               </button>
             ) : (
               <button
+                key="wizard-submit-btn"
                 type="submit"
-                className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md flex items-center space-x-1.5 transition-colors"
+                disabled={uploadingImage}
+                className="px-5 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shadow-md flex items-center space-x-1.5 transition-colors"
               >
                 <Check className="w-4 h-4" />
-                <span>Guardar Reporte y Finalizar</span>
+                <span>{uploadingImage ? 'Procesando imagen...' : 'Guardar Reporte y Finalizar'}</span>
               </button>
             )}
           </div>
