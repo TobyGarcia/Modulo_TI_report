@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle, Clock, KeyRound, LogOut, Menu, Send, Star, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { BellRing, CheckCircle, Clock, KeyRound, LogOut, Menu, Send, Star, Volume2, X } from 'lucide-react';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import Modal from '../ui/Modal';
+import { speakMessage } from '../../utils/voiceNotifier';
 
 const MENUS = {
   'Soporte Técnico': ['No prende / no inicia', 'Se reinicia', 'Malware (virus)', 'Archivos perdidos', 'Internet', 'Contraseñas', 'Bloqueo / lentitud', 'Mensaje de error', 'Conexión de red', 'Configuración de impresora / escáner', 'Otros'],
@@ -15,6 +16,24 @@ const KEY = 'helpdesk_tickets';
 const saved = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
 const stamp = (value) => value ? new Date(value).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'Pendiente';
 
+const triggerClientWebNotification = async (title, body) => {
+  if (typeof window !== 'undefined' && window.SistemaQrAndroid?.notifyNewTicket) {
+    window.SistemaQrAndroid.notifyNewTicket(title, body);
+    return;
+  }
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration?.();
+    if (reg?.showNotification) {
+      await reg.showNotification(title, { body, tag: 'cliente-ticket-estado', renotify: true });
+      return;
+    }
+    new Notification(title, { body, tag: 'cliente-ticket-estado' });
+  } catch {
+    // Ignorar si el navegador restringe Notification() fuera de Service Worker.
+  }
+};
+
 export default function ClientPortal({ onStaffAccess }) {
   const [session, setSession] = useState(() => { try { return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null'); } catch { return null; } });
   const [pin, setPin] = useState(''); const [loginError, setLoginError] = useState('');
@@ -23,6 +42,12 @@ export default function ClientPortal({ onStaffAccess }) {
   const [loading, setLoading] = useState(false); const [error, setError] = useState(''); const [rateTicket, setRateTicket] = useState(null); const [rating, setRating] = useState(0); const [comments, setComments] = useState(''); const [clock, setClock] = useState(Date.now());
   const [form, setForm] = useState({ nombre: '', area: '', puesto: '', email: '', proyecto: '', telefono: '', equipo: 'personal', equipo_id: '', menu: '', submenu: '', observaciones: '', prioridad: 'media' });
   const [equipmentOptions, setEquipmentOptions] = useState([]); const [equipmentLoading, setEquipmentLoading] = useState(false);
+  const [statusBanner, setStatusBanner] = useState(null);
+  const [notifPermission, setNotifPermission] = useState(() => (typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'));
+  const [voiceActivated, setVoiceActivated] = useState(false);
+  const prevStatusesRef = useRef(new Map());
+  const hasInitializedStatusesRef = useRef(false);
+  const notifiedAcceptedRef = useRef(new Set());
   const set = (key, value) => setForm((old) => ({ ...old, [key]: value }));
   useEffect(() => { if (session?.user) setForm((old) => ({ ...old, nombre: session.user.nombre || old.nombre, area: session.user.area || old.area, puesto: session.user.puesto || old.puesto, email: session.user.email || old.email })); }, [session]);
   useEffect(() => { if (rateTicket) setRating(0); }, [rateTicket]);
@@ -37,13 +62,104 @@ export default function ClientPortal({ onStaffAccess }) {
       .catch(() => setEquipmentOptions([]))
       .finally(() => setEquipmentLoading(false));
   }, [session?.token, form.equipo]);
-  const load = async () => { setLoading(true); try { const res = await fetch('/api/tickets/cliente/mis-tickets', { headers: { Authorization: `Bearer ${session.token}` } }); setTickets(res.ok ? await res.json() : []); } finally { setLoading(false); } };
-  useEffect(() => { if (page === 'tickets') load(); }, [page]);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!session?.token) return;
+    if (!silent) setLoading(true);
+    try {
+      const res = await fetch('/api/tickets/cliente/mis-tickets', { headers: { Authorization: `Bearer ${session.token}` } });
+      if (!res.ok) {
+        if (!silent) setTickets([]);
+        return;
+      }
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : [];
+      setTickets(list);
+
+      if (!hasInitializedStatusesRef.current) {
+        const initialMap = new Map();
+        list.forEach((t) => initialMap.set(t.id, t.estado));
+        prevStatusesRef.current = initialMap;
+        hasInitializedStatusesRef.current = true;
+        return;
+      }
+
+      list.forEach((t) => {
+        const prevEstado = prevStatusesRef.current.get(t.id);
+        if (prevEstado && prevEstado !== t.estado) {
+          if (t.estado === 'resuelto') {
+            setStatusBanner({ type: 'resolved', folio: t.folio, ticket: t });
+            triggerClientWebNotification(
+              'Tu orden ha sido resuelta',
+              `Ticket ${t.folio}: favor de cerrar ticket y calificar el servicio.`
+            );
+            speakMessage('Tu orden ha sido resuelta, favor de cerrar ticket');
+          } else if (
+            ((['pendiente_aprobacion', 'nuevo', 'abierto'].includes(prevEstado) && ['asignado', 'en_proceso'].includes(t.estado)) ||
+              (['pendiente_aprobacion', 'nuevo'].includes(prevEstado) && t.estado === 'abierto')) &&
+            !notifiedAcceptedRef.current.has(t.id)
+          ) {
+            notifiedAcceptedRef.current.add(t.id);
+            setStatusBanner({ type: 'accepted', folio: t.folio, ticket: t });
+            triggerClientWebNotification(
+              'Tu orden ha sido aceptada',
+              `Ticket ${t.folio} ya está siendo atendido por soporte técnico.`
+            );
+            speakMessage('Tu orden ha sido aceptada');
+          }
+        }
+        prevStatusesRef.current.set(t.id, t.estado);
+      });
+    } catch {
+      // Ignorar fallos temporales de red en sondeo en segundo plano.
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [session?.token]);
+
+  useEffect(() => {
+    prevStatusesRef.current = new Map();
+    hasInitializedStatusesRef.current = false;
+    notifiedAcceptedRef.current = new Set();
+    setStatusBanner(null);
+    if (!session?.token) return undefined;
+
+    load({ silent: true });
+    const pollId = window.setInterval(() => load({ silent: true }), 15000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        load({ silent: true });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      window.clearInterval(pollId);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [session?.token, load]);
+
+  useEffect(() => { if (page === 'tickets' && session?.token) load(); }, [page, session?.token, load]);
+
+  const enableVoiceAlerts = async () => {
+    if (typeof window !== 'undefined' && window.SistemaQrAndroid?.requestNotificationPermission) {
+      window.SistemaQrAndroid.requestNotificationPermission();
+    }
+    if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+      try {
+        const perm = await Notification.requestPermission();
+        setNotifPermission(perm);
+      } catch {
+        // Ignorar si el navegador bloquea la solicitud.
+      }
+    }
+    speakMessage('Avisos de voz activados');
+    setVoiceActivated(true);
+  };
   const login = async (event) => { event.preventDefault(); setLoginError(''); setLoading(true); try { const res = await fetch('/api/auth/cliente-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'No fue posible iniciar sesión'); const next = { token: data.token, user: data.user }; localStorage.setItem('cliente_pin_session', JSON.stringify(next)); setSession(next); setPin(''); } catch (e) { setLoginError(e.message); } finally { setLoading(false); } };
   const logout = () => { localStorage.removeItem('cliente_pin_session'); setSession(null); setPage('inicio'); setCreated(null); };
   const submit = async (event) => { event.preventDefault(); setError(''); setLoading(true); try { const res = await fetch('/api/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ equipo_id: form.equipo_id || null, solicitante_nombre: form.nombre, solicitante_email: form.email, solicitante_telefono: form.telefono, solicitante_puesto: form.puesto, area_solicitante: form.area, proyecto_nombre: form.proyecto, numero_orden: `ORD-${Date.now().toString().slice(-6)}`, categoria_falla: `${form.menu} · ${form.submenu || 'Otro'}`, descripcion_problema: form.observaciones, tipo_servicio: 'correctivo', prioridad: form.prioridad, fotos_evidencia: [] }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'No se pudo crear el ticket'); const next = [{ folio: data.ticket.folio, token: data.access_token }, ...records]; localStorage.setItem(KEY, JSON.stringify(next)); setRecords(next); setCreated(data.ticket); setStep(1); } catch (e) { setError(e.message); } finally { setLoading(false); } };
   const rate = async () => { if (!rating) { setError('Selecciona una calificación antes de finalizar.'); return; } const res = await fetch(`/api/tickets/cliente/${rateTicket.id}/calificar`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ calificacion: rating, comentarios_cierre: comments }) }); if (res.ok) { setRateTicket(null); load(); } else setError('No fue posible guardar la evaluación.'); };
-  const states = { nuevo: 'Nuevo', abierto: 'Abierto', en_proceso: 'En Progreso', resuelto: 'Resuelto', cerrado: 'Cerrado' };
+  const states = { nuevo: 'Nuevo', pendiente_aprobacion: 'Pendiente', abierto: 'Abierto', asignado: 'Asignado', en_proceso: 'En Progreso', resuelto: 'Resuelto', cerrado: 'Cerrado' };
   const ticketTime = (ticket) => {
     // Al resolverlo se detiene la medición. La calificación sólo cambia el
     // estado a "cerrado", por lo que también debe conservarse detenido.
@@ -56,7 +172,58 @@ export default function ClientPortal({ onStaffAccess }) {
   // input en cada pulsación y conserva el foco al escribir.
   const field = (id, label, required = true) => <label className="block text-xs font-bold text-slate-600">{label}<input required={required} value={form[id]} onChange={(e) => set(id, e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 font-normal focus:ring-2 focus:ring-blue-500 outline-none" /></label>;
   if (!session?.token) return <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4"><form onSubmit={login} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4"><div className="text-center"><img src={logoITZ} alt="ITZ" className="w-14 h-14 bg-slate-50 rounded-xl p-1 mx-auto mb-3" /><h1 className="font-black text-lg">Mesa de Ayuda TI</h1><p className="text-xs text-slate-500 mt-1">Ingresa tu PIN para consultar y levantar tickets.</p></div>{loginError && <p role="alert" className="text-xs bg-red-50 text-red-700 p-3 rounded-xl">{loginError}</p>}<label className="block text-xs font-bold text-slate-600">PIN DE CLIENTE<div className="relative mt-1"><KeyRound className="absolute left-3 top-3 w-4 h-4 text-blue-600" /><input required autoFocus type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="w-full border rounded-xl py-2.5 pl-9 text-center tracking-[0.4em] focus:ring-2 focus:ring-blue-500 outline-none" placeholder="••••••" /></div></label><button disabled={loading} className="w-full py-3 bg-blue-700 text-white rounded-xl text-sm font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none">{loading ? 'Validando…' : 'Entrar'}</button>{onStaffAccess && <button type="button" onClick={() => onStaffAccess('tecnico')} className="w-full py-2 border border-amber-300 text-amber-800 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-500 outline-none">Acceso técnico</button>}</form></div>;
-  return <div className="min-h-screen bg-slate-50 text-slate-900 pb-12"><header className="sticky top-0 z-30 bg-gradient-to-r from-blue-700 to-indigo-900 text-white shadow-lg"><div className="max-w-2xl mx-auto p-4 flex items-center justify-between"><div className="flex items-center gap-3"><img src={logoITZ} alt="ITZ" className="w-10 h-10 rounded-lg bg-white object-contain p-1" /><div><h1 className="font-black">Mesa de Ayuda TI</h1><p className="text-xs text-blue-100">Reporta y da seguimiento a tu solicitud</p></div></div><div className="flex gap-2"><button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-white/15 focus-visible:ring-2 focus-visible:ring-white outline-none" title="Menú" aria-label="Menú"><Menu className="w-5 h-5" /></button><button onClick={logout} className="p-2 rounded-lg bg-red-500/80 focus-visible:ring-2 focus-visible:ring-white outline-none" title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut className="w-5 h-5" /></button></div></div>{menuOpen && <div className="max-w-2xl mx-auto px-4 pb-3 flex gap-2"><button onClick={() => { setPage('inicio'); setMenuOpen(false); }} className="text-xs font-bold bg-white/15 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Inicio</button><button onClick={() => { setPage('tickets'); setMenuOpen(false); }} className="text-xs font-bold bg-white/15 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Mis tickets</button>{onStaffAccess && <button onClick={() => onStaffAccess('tecnico')} className="text-xs font-bold bg-amber-400 text-slate-900 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Acceso técnico</button>}</div>}</header><main className="max-w-2xl mx-auto p-4">
+  return <div className="min-h-screen bg-slate-50 text-slate-900 pb-12"><header className="sticky top-0 z-30 bg-gradient-to-r from-blue-700 to-indigo-900 text-white shadow-lg"><div className="max-w-2xl mx-auto p-4 flex items-center justify-between gap-2"><div className="flex items-center gap-3 min-w-0"><img src={logoITZ} alt="ITZ" className="w-10 h-10 rounded-lg bg-white object-contain p-1 shrink-0" /><div className="min-w-0"><h1 className="font-black truncate">Mesa de Ayuda TI</h1><p className="text-xs text-blue-100 truncate">Reporta y da seguimiento a tu solicitud</p></div></div><div className="flex items-center gap-2 shrink-0">{(!voiceActivated || notifPermission === 'default') && <button type="button" onClick={enableVoiceAlerts} className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white text-blue-900 text-xs font-black hover:bg-blue-50 transition focus-visible:ring-2 focus-visible:ring-white outline-none"><Volume2 className="w-4 h-4" /><span className="hidden sm:inline">Activar avisos de voz</span><span className="sm:hidden">Voz</span></button>}<button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-white/15 focus-visible:ring-2 focus-visible:ring-white outline-none" title="Menú" aria-label="Menú"><Menu className="w-5 h-5" /></button><button onClick={logout} className="p-2 rounded-lg bg-red-500/80 focus-visible:ring-2 focus-visible:ring-white outline-none" title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut className="w-5 h-5" /></button></div></div>{menuOpen && <div className="max-w-2xl mx-auto px-4 pb-3 flex gap-2"><button onClick={() => { setPage('inicio'); setMenuOpen(false); }} className="text-xs font-bold bg-white/15 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Inicio</button><button onClick={() => { setPage('tickets'); setMenuOpen(false); }} className="text-xs font-bold bg-white/15 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Mis tickets</button>{onStaffAccess && <button onClick={() => onStaffAccess('tecnico')} className="text-xs font-bold bg-amber-400 text-slate-900 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Acceso técnico</button>}</div>}</header><main className="max-w-2xl mx-auto p-4 space-y-4">
+    {statusBanner && (
+      <div
+        role={statusBanner.type === 'resolved' ? 'alert' : 'status'}
+        className={`rounded-2xl border-2 p-4 shadow-md flex items-center justify-between gap-3 ${
+          statusBanner.type === 'resolved'
+            ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+            : 'border-blue-400 bg-blue-50 text-blue-950'
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <div className={`p-2 rounded-xl shrink-0 ${statusBanner.type === 'resolved' ? 'bg-emerald-500 text-white' : 'bg-blue-600 text-white'}`}>
+            <BellRing className="w-4 h-4" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-black">
+              {statusBanner.type === 'resolved'
+                ? 'Tu orden ha sido resuelta, favor de cerrar ticket'
+                : 'Tu orden ha sido aceptada'}
+            </p>
+            <p className="text-[11px] opacity-80 truncate">Folio: {statusBanner.folio}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (statusBanner.type === 'resolved' && statusBanner.ticket) {
+                setPage('tickets');
+                setRateTicket(statusBanner.ticket);
+              } else {
+                setPage('tickets');
+              }
+              setStatusBanner(null);
+            }}
+            className={`px-3 py-2 rounded-xl text-xs font-black text-white transition ${
+              statusBanner.type === 'resolved' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-blue-600 hover:bg-blue-700'
+            }`}
+          >
+            {statusBanner.type === 'resolved' ? 'Cerrar y calificar' : 'Ver ticket'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusBanner(null)}
+            aria-label="Cerrar notificación"
+            className="p-1.5 rounded-lg text-slate-500 hover:bg-black/5"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    )}
     {page === 'inicio' && !created && <section className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm"><p className="text-sm text-slate-500">Hola,</p><h2 className="text-xl font-black">{session.user?.nombre || 'cliente'}</h2><p className="text-base font-bold mt-1">¿Qué quieres hacer hoy?</p><div className="grid sm:grid-cols-2 gap-3 mt-5"><button onClick={() => { setPage('nuevo'); setStep(1); }} className="p-5 text-left rounded-2xl bg-blue-600 text-white font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"><Send className="mb-2" />Levantar un ticket<p className="text-xs font-normal text-blue-100 mt-1">Te guiaremos paso a paso.</p></button><button onClick={() => setPage('tickets')} className="p-5 text-left rounded-2xl bg-slate-100 text-slate-800 font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"><Clock className="mb-2" />Revisar mis tickets<p className="text-xs font-normal text-slate-500 mt-1">Consulta avance y solución.</p></button></div></section>}
     {created && (
       <Modal

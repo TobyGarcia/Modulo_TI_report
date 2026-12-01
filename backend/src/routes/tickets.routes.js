@@ -42,6 +42,31 @@ async function sendTeamsNotification(payload) {
   }
 }
 
+function notifyTeamsTicketStatus(ticket, { event, message, recipient = {}, extraTicket = {} }) {
+  if (!ticket) return;
+  const details = [ticket.folio, ticket.categoria_falla].filter(Boolean).join(' · ');
+  void sendTeamsNotification({
+    event,
+    audience: 'cliente',
+    message: details ? `${message} (${details})` : message,
+    recipient: {
+      empleado_id: ticket.empleado_id || null,
+      solicitante_nombre: ticket.solicitante_nombre || null,
+      solicitante_email: ticket.solicitante_email || null,
+      ...recipient
+    },
+    ticket: {
+      id: ticket.id,
+      folio: ticket.folio,
+      estado: ticket.estado,
+      equipo_id: ticket.equipo_id || null,
+      categoria: ticket.categoria_falla || null,
+      tecnico_nombre: ticket.tecnico_nombre || null,
+      ...extraTicket
+    }
+  });
+}
+
 function validatePublicTicket({ solicitante_nombre, solicitante_email, descripcion_problema, fotos_evidencia }) {
   if (!solicitante_nombre || solicitante_nombre.trim().length > 150) return 'El nombre del solicitante es obligatorio y debe tener máximo 150 caracteres';
   if (!descripcion_problema || descripcion_problema.trim().length > 4000) return 'La descripción es obligatoria y debe tener máximo 4,000 caracteres';
@@ -372,7 +397,12 @@ router.put('/:id/tomar', authenticateToken, authorizeRoles('admin', 'supervisor'
       RETURNING *
     `, [req.user.id, req.user.nombre, parseInt(req.params.id, 10)]);
     if (!result.rows.length) return res.status(409).json({ error: 'Este ticket ya fue tomado por otro técnico' });
-    res.json({ message: 'Ticket abierto y asignado a tu bandeja', ticket: result.rows[0] });
+    const ticket = result.rows[0];
+    notifyTeamsTicketStatus(ticket, {
+      event: 'ticket_aceptado',
+      message: 'Tu orden ha sido aceptada'
+    });
+    res.json({ message: 'Ticket abierto y asignado a tu bandeja', ticket });
   } catch (err) {
     console.error('Error al tomar ticket:', err);
     res.status(500).json({ error: 'No fue posible tomar el ticket' });
@@ -667,6 +697,11 @@ router.put('/:id/aprobar-asignar', authenticateToken, authorizeRoles('admin', 's
       [finalTecnicoId, result.rows[0].id]
     );
 
+    notifyTeamsTicketStatus(result.rows[0], {
+      event: 'ticket_aceptado',
+      message: 'Tu orden ha sido aceptada'
+    });
+
     res.json({
       message: 'Ticket aprobado y asignado correctamente',
       ticket: result.rows[0]
@@ -740,6 +775,11 @@ router.put('/:id/iniciar', authenticateToken, authorizeRoles('admin', 'superviso
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
 
+    notifyTeamsTicketStatus(result.rows[0], {
+      event: 'ticket_en_proceso',
+      message: 'Tu orden ha sido aceptada'
+    });
+
     res.json({ message: 'Ticket en proceso de atención', ticket: result.rows[0] });
   } catch (err) {
     console.error('Error al iniciar atención del ticket:', err);
@@ -776,9 +816,11 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
         if (recipient.rows[0]) {
           await pool.query(`INSERT INTO notificaciones_tickets (usuario_id, ticket_id, tipo) VALUES ($1, $2, 'ticket_resuelto')`, [recipient.rows[0].id, ticket.id]);
         }
-        await sendTeamsNotification({
-          event: 'ticket_resuelto', audience: 'cliente', recipient: { empleado_id: ticket.empleado_id, usuario_id: recipient.rows[0]?.id || null },
-          ticket: { id: ticket.id, folio: ticket.folio, diagnostico, solucion }
+        notifyTeamsTicketStatus(ticket, {
+          event: 'ticket_resuelto',
+          message: 'Tu orden ha sido resuelta, favor de cerrar ticket',
+          recipient: { usuario_id: recipient.rows[0]?.id || null },
+          extraTicket: { diagnostico, solucion }
         });
       } catch (notificationErr) { console.warn('Ticket finalizado, pero no se envió la notificación:', notificationErr.message); }
     })();
@@ -789,6 +831,11 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
       try {
         const result = await pool.query(`UPDATE tickets_mantenimiento SET estado = 'resuelto', diagnostico_tecnico = $1, fecha_resolucion = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND estado = 'en_proceso' RETURNING *`, [diagnostico + '\n\nSolución: ' + solucion + (observaciones ? '\n\nObservaciones: ' + observaciones : ''), parseInt(req.params.id, 10)]);
         if (!result.rows.length) return res.status(409).json({ error: 'El ticket debe estar en proceso antes de finalizarlo' });
+        notifyTeamsTicketStatus(result.rows[0], {
+          event: 'ticket_resuelto',
+          message: 'Tu orden ha sido resuelta, favor de cerrar ticket',
+          extraTicket: { diagnostico, solucion }
+        });
         return res.json({ message: 'Ticket finalizado y enviado al cliente para su confirmación', ticket: result.rows[0] });
       } catch (fallbackErr) { console.error('Error al finalizar ticket:', fallbackErr); }
     }
@@ -920,6 +967,10 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
     ]);
 
     await client.query('COMMIT');
+    notifyTeamsTicketStatus(updRes.rows[0], {
+      event: 'ticket_resuelto',
+      message: 'Tu orden ha sido resuelta, favor de cerrar ticket'
+    });
     res.json({
       message: 'Ticket resuelto y reporte de mantenimiento SGI generado con éxito',
       ticket: updRes.rows[0],

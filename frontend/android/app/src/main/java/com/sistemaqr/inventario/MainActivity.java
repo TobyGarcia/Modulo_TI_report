@@ -11,6 +11,7 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import androidx.activity.result.ActivityResultLauncher;
@@ -21,6 +22,7 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
 import java.util.Arrays;
+import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
 
@@ -29,12 +31,24 @@ public class MainActivity extends BridgeActivity {
     private PermissionRequest pendingVideoPermissionRequest;
     private ActivityResultLauncher<String> cameraPermissionLauncher;
     private ActivityResultLauncher<String> notificationPermissionLauncher;
+    private TextToSpeech textToSpeech;
+    private volatile boolean ttsReady = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         createTicketNotificationChannel();
+
+        textToSpeech = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
+                int langResult = textToSpeech.setLanguage(new Locale("es", "MX"));
+                if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    langResult = textToSpeech.setLanguage(new Locale("es", "ES"));
+                }
+                ttsReady = langResult != TextToSpeech.LANG_MISSING_DATA && langResult != TextToSpeech.LANG_NOT_SUPPORTED;
+            }
+        });
 
         notificationPermissionLauncher = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(),
@@ -171,10 +185,33 @@ public class MainActivity extends BridgeActivity {
             NotificationManagerCompat.from(MainActivity.this)
                 .notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
         }
+
+        @JavascriptInterface
+        public void speak(String text) {
+            if (text == null || text.trim().isEmpty() || textToSpeech == null || !ttsReady) {
+                return;
+            }
+            final String message = text.trim();
+            runOnUiThread(() -> {
+                if (textToSpeech != null && ttsReady) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                        textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null, "sistema_qr_tts");
+                    } else {
+                        textToSpeech.speak(message, TextToSpeech.QUEUE_FLUSH, null);
+                    }
+                }
+            });
+        }
     }
 
     @Override
     public void onDestroy() {
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+            textToSpeech = null;
+            ttsReady = false;
+        }
         if (pendingVideoPermissionRequest != null) {
             pendingVideoPermissionRequest.deny();
             pendingVideoPermissionRequest = null;

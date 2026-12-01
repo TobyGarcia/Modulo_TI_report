@@ -67,11 +67,15 @@ export default function PwaUpdatePrompt() {
       const timer = window.setInterval(checkApkRelease, 15 * 60 * 1000);
       const onVisible = () => document.visibilityState === 'visible' && checkApkRelease();
       document.addEventListener('visibilitychange', onVisible);
+      window.addEventListener('focus', checkApkRelease);
+      window.addEventListener('sistemaqr:check-update', checkApkRelease);
 
       return () => {
         cancelled = true;
         window.clearInterval(timer);
         document.removeEventListener('visibilitychange', onVisible);
+        window.removeEventListener('focus', checkApkRelease);
+        window.removeEventListener('sistemaqr:check-update', checkApkRelease);
       };
     }
 
