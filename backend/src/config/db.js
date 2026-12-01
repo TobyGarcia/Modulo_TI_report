@@ -74,7 +74,12 @@ const disableSSL = process.env.DB_SSL === 'false';
 const isRemoteHost = Boolean(connectionConfig.host && connectionConfig.host !== 'localhost' && connectionConfig.host !== '127.0.0.1');
 
 if (forceSSL || (!disableSSL && (isProduction || isRemoteHost))) {
-  connectionConfig.ssl = { rejectUnauthorized: false };
+  connectionConfig.ssl = { rejectUnauthorized: true };
+  // Permite configurar la CA del proveedor como PEM (los saltos de línea
+  // pueden representarse como \\n en variables de entorno).
+  if (process.env.DB_SSL_CA) {
+    connectionConfig.ssl.ca = process.env.DB_SSL_CA.replace(/\\n/g, '\n');
+  }
 }
 
 const pool = new Pool(connectionConfig);

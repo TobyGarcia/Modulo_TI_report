@@ -127,9 +127,9 @@ router.get('/export', authenticateToken, authorizeRoles('admin', 'supervisor'), 
   }
 });
 
-// Datos mínimos para que un empleado pueda reportar una falla al escanear
-// una etiqueta QR. No expone responsable, ubicación detallada ni inventario.
-router.get('/public/:id', async (req, res) => {
+// La consulta de datos de inventario requiere una sesión de personal de TI.
+// Los QR existentes siguen apuntando a /scan/:id y no usan este endpoint.
+router.get('/public/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   const equipmentId = parseInt(req.params.id, 10);
   if (!Number.isInteger(equipmentId) || equipmentId <= 0) {
     return res.status(400).json({ error: 'Identificador de equipo inválido' });
@@ -405,7 +405,7 @@ router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async
     res.status(201).json(await attachCategoryAttributes(pool, result.rows[0]));
   } catch (err) {
     console.error('Error al crear equipo:', err);
-    res.status(500).json({ error: err.message || 'Error al guardar el equipo' });
+    res.status(500).json({ error: 'Error al guardar el equipo' });
   }
 });
 

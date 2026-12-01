@@ -1,8 +1,10 @@
 const express = require('express');
 const pool = require('../config/db');
-const { authenticateToken } = require('../middleware/auth.middleware');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
+// El inventario y sus movimientos son de uso interno del personal de TI.
+router.use(authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'));
 const STOCK_CENTERS = new Set(['PERU', 'YL']);
 const normalizeCenter = (value) => STOCK_CENTERS.has(String(value || '').toUpperCase()) ? String(value).toUpperCase() : 'PERU';
 

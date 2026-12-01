@@ -636,6 +636,7 @@ router.put('/:id/aprobar-asignar', authenticateToken, authorizeRoles('admin', 's
         supervisor_nombre = $2,
         tecnico_id = $3,
         tecnico_nombre = $4,
+        fecha_asignado = CURRENT_TIMESTAMP,
         prioridad = COALESCE($5, prioridad),
         tipo_servicio = COALESCE($6, tipo_servicio),
         fecha_programada_atencion = COALESCE($7, fecha_programada_atencion, CURRENT_TIMESTAMP),

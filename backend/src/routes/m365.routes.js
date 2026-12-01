@@ -1,8 +1,10 @@
 const express = require('express');
 const pool = require('../config/db');
-const { authenticateToken } = require('../middleware/auth.middleware');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
+// Las solicitudes contienen datos personales y permiten modificar el directorio.
+router.use(authenticateToken, authorizeRoles('admin', 'supervisor'));
 
 // Listar solicitudes de cuentas M365 (Protegido)
 router.get('/', authenticateToken, async (req, res) => {
@@ -153,7 +155,7 @@ router.post('/', authenticateToken, async (req, res) => {
     res.status(201).json(newRecord);
   } catch (err) {
     console.error('Error al crear solicitud M365:', err);
-    res.status(500).json({ error: err.message || 'Error al guardar la solicitud M365' });
+    res.status(500).json({ error: 'Error al guardar la solicitud M365' });
   }
 });
 

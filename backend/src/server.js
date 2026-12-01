@@ -712,6 +712,7 @@ async function initDatabase() {
         tecnico_nombre VARCHAR(150),
         fecha_programada_atencion TIMESTAMP,
         fecha_abierto TIMESTAMP,
+        fecha_asignado TIMESTAMP,
         fecha_inicio_atencion TIMESTAMP,
         fecha_resolucion TIMESTAMP,
         motivo_rechazo TEXT,
@@ -736,6 +737,7 @@ async function initDatabase() {
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS proyecto_nombre VARCHAR(150);
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS numero_orden VARCHAR(30);
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS fecha_abierto TIMESTAMP;
+      ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS fecha_asignado TIMESTAMP;
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS solucion_tecnico TEXT;
     `);
 
@@ -783,10 +785,18 @@ async function initDatabase() {
     }
   } catch (err) {
     console.error('Error al inicializar las tablas de la base de datos:', err);
+    throw err;
   }
 }
 
-app.listen(PORT, '0.0.0.0', async () => {
+async function start() {
   await initDatabase();
-  console.log(`Servidor Backend ejecutándose en http://localhost:${PORT}`);
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Servidor Backend ejecutándose en http://localhost:${PORT}`);
+  });
+}
+
+start().catch(async () => {
+  await pool.end().catch(() => {});
+  process.exitCode = 1;
 });

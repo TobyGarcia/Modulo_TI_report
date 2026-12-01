@@ -1,5 +1,13 @@
 function createRateLimiter({ windowMs, max, keyGenerator = (req) => req.ip, message }) {
   const hits = new Map();
+  // Eliminar ventanas vencidas incluso cuando una IP no vuelve a consultar.
+  const cleanup = setInterval(() => {
+    const now = Date.now();
+    for (const [key, record] of hits) {
+      if (now >= record.resetAt) hits.delete(key);
+    }
+  }, windowMs);
+  cleanup.unref();
 
   return (req, res, next) => {
     const now = Date.now();

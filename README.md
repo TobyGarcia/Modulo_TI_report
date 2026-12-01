@@ -101,6 +101,8 @@ El proyecto está 100% preparado para ser desplegado en la nube utilizando **Ren
      - **Start Command:** `npm start`
   3. En **Environment Variables**, establece `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD`.
 
+Las conexiones PostgreSQL remotas y de producción usan TLS con validación del certificado por defecto. Si el proveedor utiliza una CA privada, configura `DB_SSL_CA` con el certificado PEM (puedes representar sus saltos de línea como `\n`). `DB_SSL=false` desactiva TLS y debe reservarse para redes locales de desarrollo. El backend no comienza a escuchar hasta completar la inicialización de la base de datos; si falla, termina con código de error.
+
 ---
 
 ## 📁 Estructura del Proyecto
