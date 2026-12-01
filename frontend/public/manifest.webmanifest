@@ -17,5 +17,20 @@
       "purpose": "any maskable"
     }
   ],
+  "shortcuts": [
+    {
+      "name": "Escanear QR",
+      "short_name": "Escanear",
+      "description": "Escanear etiqueta QR de un equipo para ver su ficha y mantenimiento",
+      "url": "/tecnico?action=scan",
+      "icons": [
+        {
+          "src": "/icons/icon-tecnico.svg",
+          "sizes": "192x192",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ],
   "categories": ["business", "productivity", "utilities"]
 }

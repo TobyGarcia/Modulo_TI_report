@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   ShieldCheck, CheckCircle, Clock, AlertTriangle, UserCheck,
   Calendar, CheckSquare, XCircle, ChevronRight, Search,
-  LogOut, Star, BarChart3, Filter, X, Inbox
+  LogOut, Star, BarChart3, Filter, X, Inbox, QrCode
 } from 'lucide-react';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
@@ -11,7 +11,7 @@ import TicketsManagementView from '../TicketsManagementView';
 import Modal from '../ui/Modal';
 import { useDialog } from '../ui/DialogProvider';
 
-export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess }) {
+export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess, onOpenQrScanner }) {
   const dialog = useDialog();
   const [activeTab, setActiveTab] = useState('tablero');
   const [actionError, setActionError] = useState('');
@@ -344,6 +344,17 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
           </div>
 
           <div className="flex items-center gap-2">
+            {onOpenQrScanner && (
+              <button
+                type="button"
+                onClick={onOpenQrScanner}
+                className="px-2.5 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"
+                title="Escanear QR"
+              >
+                <QrCode className="w-4 h-4" />
+                <span className="hidden sm:inline">Escanear QR</span>
+              </button>
+            )}
             <button
               onClick={fetchDashboardData}
               className="p-1.5 bg-white/15 hover:bg-white/25 rounded-lg transition"

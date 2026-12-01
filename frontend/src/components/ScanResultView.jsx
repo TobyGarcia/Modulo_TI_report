@@ -217,7 +217,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                 onClick={onBack}
                 className="px-2.5 py-1 bg-white text-indigo-700 hover:text-indigo-900 rounded-lg border font-semibold shadow-sm"
               >
-                ← Volver al ticket
+                ← {ticketId ? 'Volver al ticket' : 'Volver'}
               </button>
             )}
             <span className="text-gray-500 font-semibold uppercase tracking-wider">Acceso Técnico TI</span>

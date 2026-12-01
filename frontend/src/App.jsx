@@ -19,6 +19,7 @@ import TicketsManagementView from './components/TicketsManagementView';
 import ClientPortal from './components/pwa/ClientPortal';
 import TechnicianPortal from './components/pwa/TechnicianPortal';
 import SupervisorPortal from './components/pwa/SupervisorPortal';
+import QrScannerModal from './components/pwa/QrScannerModal';
 
 // Assets
 import logoITZ from './assets/logotiposQR/ITZ.png';
@@ -124,30 +125,82 @@ export default function App() {
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [equipmentToEdit, setEquipmentToEdit] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('action') === 'scan';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
+    const syncFromLocation = () => {
+      try {
+        const path = window.location.pathname.toLowerCase();
+        if (isNativeApp) {
+          // La navegación interna del APK permanece en la PWA de supervisión.
+          setStaffLoginRole('admin');
+        }
+        if (path.startsWith('/scan/')) {
+          const id = window.location.pathname.replace(/^\/scan\//i, '').replace(/\/+$/, '');
+          if (id) {
+            setScanId(id);
+            setPortalMode('scan');
+            return;
+          }
+        }
+        setScanId(null);
+        setPortalMode('admin');
+        if (!isNativeApp && /^\/(aplicacion|tecnico|supervisor)(\/|$)/.test(path)) {
+          // Accesos con contexto: siguen siendo una sola PWA (mismo manifest y
+          // service worker), pero la URL deja claro el tipo de inicio de sesión.
+          if (path.startsWith('/aplicacion')) setShowClientPortal(true);
+          if (path.startsWith('/tecnico')) setStaffLoginRole('tecnico');
+          if (path.startsWith('/supervisor')) setStaffLoginRole('admin');
+        }
+      } catch (e) {
+        console.error('Error al detectar ruta:', e);
+      }
+    };
+
+    syncFromLocation();
+    window.addEventListener('popstate', syncFromLocation);
+    return () => window.removeEventListener('popstate', syncFromLocation);
+  }, []);
+
+  const openScannedEquipment = (equipmentId) => {
+    if (!equipmentId) return;
+    const normalizedId = String(equipmentId).trim();
+    if (!normalizedId) return;
+    setIsQrScannerOpen(false);
+    setShowClientPortal(false);
+    setScanId(normalizedId);
+    setPortalMode('scan');
+    try {
+      window.history.pushState({ scanId: normalizedId }, '', `/scan/${normalizedId}`);
+    } catch (e) {
+      console.error('Error al actualizar historial:', e);
+    }
+  };
+
+  const handleExitScanView = () => {
+    setScanId(null);
+    setPortalMode('admin');
     try {
       const path = window.location.pathname.toLowerCase();
-      if (isNativeApp) {
-        // La navegación interna del APK permanece en la PWA de supervisión.
-        setStaffLoginRole('admin');
-      } else if (path.startsWith('/scan/')) {
-        const id = window.location.pathname.replace(/^\/scan\//i, '');
-        if (id) {
-          setScanId(id);
-          setPortalMode('scan');
-        }
-      } else if (/^\/(aplicacion|tecnico|supervisor)(\/|$)/.test(path)) {
-        // Accesos con contexto: siguen siendo una sola PWA (mismo manifest y
-        // service worker), pero la URL deja claro el tipo de inicio de sesión.
-        if (path.startsWith('/aplicacion')) setShowClientPortal(true);
-        if (path.startsWith('/tecnico')) setStaffLoginRole('tecnico');
-        if (path.startsWith('/supervisor')) setStaffLoginRole('admin');
+      if (path.startsWith('/scan/')) {
+        const fallbackPath = user?.role === 'tecnico'
+          ? '/tecnico'
+          : (['admin', 'supervisor'].includes(user?.role) && isNativeApp)
+            ? '/supervisor'
+            : '/';
+        window.history.pushState({}, '', fallbackPath);
       }
     } catch (e) {
-      console.error('Error al detectar ruta:', e);
+      console.error('Error al salir de vista de escaneo:', e);
     }
-  }, []);
+  };
 
   const handleLoginSuccess = (newToken, newUser) => {
     setToken(newToken);
@@ -239,12 +292,20 @@ export default function App() {
     // Si ya está autenticado con credenciales de TI, mostrar consola técnica directa
     if (token) {
       return (
-        <ScanResultView
-          equipmentId={scanId}
-          token={token}
-          onLogout={handleLogout}
-          currentUser={user}
-        />
+        <>
+          <ScanResultView
+            equipmentId={scanId}
+            token={token}
+            onLogout={handleLogout}
+            currentUser={user}
+            onBack={handleExitScanView}
+          />
+          <QrScannerModal
+            isOpen={isQrScannerOpen}
+            onClose={() => setIsQrScannerOpen(false)}
+            onScanSuccess={openScannedEquipment}
+          />
+        </>
       );
     }
 
@@ -321,7 +382,23 @@ export default function App() {
   // La instalación única de la PWA inicia aquí. El rol decide la experiencia
   // disponible sin requerir dominios ni aplicaciones separadas.
   if (user?.role === 'tecnico') {
-    return <TechnicianPortal token={token} currentUser={user} onLogout={handleLogout} onLoginSuccess={handleLoginSuccess} />;
+    return (
+      <>
+        <TechnicianPortal
+          token={token}
+          currentUser={user}
+          onLogout={handleLogout}
+          onLoginSuccess={handleLoginSuccess}
+          onOpenQrScanner={() => setIsQrScannerOpen(true)}
+          onNavigateEquipment={openScannedEquipment}
+        />
+        <QrScannerModal
+          isOpen={isQrScannerOpen}
+          onClose={() => setIsQrScannerOpen(false)}
+          onScanSuccess={openScannedEquipment}
+        />
+      </>
+    );
   }
 
   // La PWA de supervisión permanece disponible para administradores en su
@@ -330,7 +407,21 @@ export default function App() {
   if (['admin', 'supervisor'].includes(user?.role) && isSupervisorPortal) {
     // Teams carga /supervisor. Comparte el mismo tablero operativo que el
     // panel administrativo para que los tiempos no dependan de otra vista.
-    return <SupervisorPortal token={token} currentUser={user} onLogout={handleLogout} />;
+    return (
+      <>
+        <SupervisorPortal
+          token={token}
+          currentUser={user}
+          onLogout={handleLogout}
+          onOpenQrScanner={() => setIsQrScannerOpen(true)}
+        />
+        <QrScannerModal
+          isOpen={isQrScannerOpen}
+          onClose={() => setIsQrScannerOpen(false)}
+          onScanSuccess={openScannedEquipment}
+        />
+      </>
+    );
   }
 
   // Vista de Impresión de Etiquetas
@@ -347,6 +438,7 @@ export default function App() {
           onLogout={handleLogout}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+          onOpenQrScanner={() => setIsQrScannerOpen(true)}
         />
         <div className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300`}>
           <LabelPrintView
@@ -355,6 +447,11 @@ export default function App() {
             onBack={() => setCurrentView('main')}
           />
         </div>
+        <QrScannerModal
+          isOpen={isQrScannerOpen}
+          onClose={() => setIsQrScannerOpen(false)}
+          onScanSuccess={openScannedEquipment}
+        />
       </div>
     );
   }
@@ -368,6 +465,7 @@ export default function App() {
         onLogout={handleLogout}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
+        onOpenQrScanner={() => setIsQrScannerOpen(true)}
       />
 
       <main className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300 min-w-0`}>
@@ -424,6 +522,12 @@ export default function App() {
           setIsImportModalOpen(false);
           window.location.reload();
         }}
+      />
+
+      <QrScannerModal
+        isOpen={isQrScannerOpen}
+        onClose={() => setIsQrScannerOpen(false)}
+        onScanSuccess={openScannedEquipment}
       />
     </div>
   );
