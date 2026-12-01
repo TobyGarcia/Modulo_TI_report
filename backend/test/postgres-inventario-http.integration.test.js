@@ -26,7 +26,7 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
       CREATE TABLE insumos (id serial PRIMARY KEY, codigo varchar(50) UNIQUE NOT NULL, nombre varchar(150) NOT NULL, descripcion text, categoria varchar(100), unidad_medida varchar(50), presentacion numeric(10,2), stock_actual numeric(10,2), stock_minimo numeric(10,2), estado varchar(20) DEFAULT 'activo', created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
       CREATE TABLE centros_stock (id varchar(10) PRIMARY KEY, nombre text, activo boolean DEFAULT true);
       INSERT INTO centros_stock VALUES ('PERU', 'Perú', true), ('YL', 'YL', true);
-      CREATE TABLE equipos (id serial PRIMARY KEY, ciudad text);
+      CREATE TABLE equipos (id serial PRIMARY KEY, ciudad text, area text, empresa text);
       INSERT INTO equipos (ciudad) VALUES ('PERU'), ('YL'), ('Sin base');
       CREATE TABLE stock_insumos_centros (insumo_id int REFERENCES insumos(id), centro_stock_id varchar(10) REFERENCES centros_stock(id), stock_actual numeric(10,2) CHECK(stock_actual >= 0), stock_minimo numeric(10,2), updated_at timestamp DEFAULT now(), PRIMARY KEY (insumo_id, centro_stock_id));
       CREATE TABLE mantenimientos (id serial PRIMARY KEY, equipo_id int, tipo_mantenimiento text, estado text, fecha_realizado timestamp, fecha_programada timestamp, hora_programada text, turno text, empleado_responsable text, area_responsable text, tecnico_nombre text, tecnico_no_empleado text, obs_procesador text, obs_ram text, obs_storage text, obs_cargador text, observaciones_equipo text, trabajo_realizado text, material_utilizado text, imagenes_evidencia jsonb, firma_responsable text, firma_tecnico text, checklist_estado jsonb, codigo_formato text, updated_at timestamp DEFAULT now());
@@ -106,6 +106,22 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     await pool.query("INSERT INTO tickets_mantenimiento (equipo_id,tipo_servicio,solicitante_nombre,area_solicitante,estado) VALUES (3,'correctivo','Ana','TI','en_proceso')");
     assert.equal((await request('POST', 'tickets/3/resolver', { ...ticketBody, insumos_consumidos: [{ insumo_id: id, cantidad: 1 }] })).status, 409);
     assert.equal(await stock('PERU'), 20); assert.equal(await stock('YL'), 1);
+    // Consumo antiguo sin centro: debe aparecer como desconocido, no atribuirse al equipo actual.
+    const historic = await pool.query("INSERT INTO mantenimientos(equipo_id, tipo_mantenimiento, estado, area_responsable) VALUES (1, 'preventivo', 'completado', 'TI') RETURNING id");
+    await pool.query('INSERT INTO mantenimiento_insumos(mantenimiento_id, insumo_id, cantidad) VALUES ($1, $2, 7)', [historic.rows[0].id, id]);
+    const allReport = await request('GET', 'insumos/reportes/consumo');
+    assert.equal(allReport.status, 200, JSON.stringify(allReport.body));
+    const areas = allReport.body.consumo_por_area;
+    assert.deepEqual(areas.map(row => row.centro_stock_id), ['PERU', 'YL', null]);
+    for (const [centro, cantidad] of [['PERU', 4], ['YL', 4], ['SIN_IDENTIFICAR', 7]]) {
+      const result = await request('GET', `insumos/reportes/consumo?centro_reporte=${centro}`);
+      assert.equal(result.status, 200, JSON.stringify(result.body));
+      assert.equal(result.body.consumo_por_area.length, 1);
+      assert.equal(Number(result.body.consumo_por_area[0].unidades_consumidas), cantidad);
+      assert.equal(result.body.consumo_por_area[0].insumo_nombre, 'Piezas');
+      assert.equal(result.body.top_insumos[0].centro_stock_id, centro === 'SIN_IDENTIFICAR' ? null : centro);
+    }
+    assert.equal((await request('GET', 'insumos/reportes/consumo?centro_reporte=OTRO')).status, 400);
     const balance = await pool.query('SELECT s.centro_stock_id, s.stock_actual, COALESCE(SUM(l.cantidad_disponible),0) AS lotes FROM stock_insumos_centros s LEFT JOIN lotes_insumos l ON l.insumo_id=s.insumo_id AND l.centro_stock_id=s.centro_stock_id WHERE s.insumo_id=$1 GROUP BY s.centro_stock_id,s.stock_actual', [id]);
     for (const row of balance.rows) assert.equal(Number(row.stock_actual), Number(row.lotes));
   } finally {

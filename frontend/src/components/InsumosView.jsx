@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Package,
   Plus,
@@ -99,12 +99,16 @@ export default function InsumosView({ token: tokenProp, user }) {
   // Estados del Reporte de Consumo / Control por Área
   const [reporteData, setReporteData] = useState(null);
   const [loadingReporte, setLoadingReporte] = useState(false);
+  const [errorReporte, setErrorReporte] = useState('');
+  const reporteRequest = useRef(null);
+  useEffect(() => () => reporteRequest.current?.abort(), []);
   const [filtrosReporte, setFiltrosReporte] = useState({
     fecha_inicio: '',
     fecha_fin: '',
     area: '',
     empresa: '',
-    tipo_mantenimiento: ''
+    tipo_mantenimiento: '',
+    centro_reporte: ''
   });
 
   // Estados del Historial de Movimientos
@@ -165,26 +169,33 @@ export default function InsumosView({ token: tokenProp, user }) {
   };
 
   const fetchReporteConsumo = async () => {
+    reporteRequest.current?.abort();
+    const controller = new AbortController();
+    reporteRequest.current = controller;
     try {
       setLoadingReporte(true);
+      setErrorReporte('');
       const queryParams = new URLSearchParams();
       if (filtrosReporte.fecha_inicio) queryParams.append('fecha_inicio', filtrosReporte.fecha_inicio);
       if (filtrosReporte.fecha_fin) queryParams.append('fecha_fin', filtrosReporte.fecha_fin);
       if (filtrosReporte.area) queryParams.append('area', filtrosReporte.area);
       if (filtrosReporte.empresa) queryParams.append('empresa', filtrosReporte.empresa);
       if (filtrosReporte.tipo_mantenimiento) queryParams.append('tipo_mantenimiento', filtrosReporte.tipo_mantenimiento);
+      if (filtrosReporte.centro_reporte) queryParams.append('centro_reporte', filtrosReporte.centro_reporte);
 
       const res = await fetch(`/api/insumos/reportes/consumo?${queryParams.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` }
+        headers: { Authorization: `Bearer ${token}` }, signal: controller.signal
       });
-      if (res.ok) {
-        const data = await res.json();
-        setReporteData(data);
-      }
+      if (!res.ok) throw new Error('No fue posible generar el reporte de consumo.');
+      const data = await res.json();
+      if (!controller.signal.aborted) setReporteData(data);
     } catch (err) {
+      if (controller.signal.aborted) return;
+      setReporteData(null);
+      setErrorReporte('No fue posible generar el reporte de consumo.');
       console.error('Error al cargar reporte:', err);
     } finally {
-      setLoadingReporte(false);
+      if (reporteRequest.current === controller) setLoadingReporte(false);
     }
   };
 
@@ -825,7 +836,16 @@ export default function InsumosView({ token: tokenProp, user }) {
               </select>
             </div>
 
-            <div className="flex items-end col-span-1 sm:col-span-2 lg:col-span-2">
+            <div>
+              <label htmlFor="centro-reporte" className="block text-[11px] font-bold text-neutral-400 uppercase font-mono mb-1">Almacén:</label>
+              <select id="centro-reporte" value={filtrosReporte.centro_reporte} onChange={(e) => { reporteRequest.current?.abort(); reporteRequest.current = null; setLoadingReporte(false); setReporteData(null); setErrorReporte(''); setFiltrosReporte({ ...filtrosReporte, centro_reporte: e.target.value }); }} className="w-full bg-neutral-950 text-neutral-300 text-xs px-3 py-2 rounded-lg border border-neutral-800">
+                <option value="">Todos los almacenes</option>
+                <option value="PERU">Base Perú</option>
+                <option value="YL">Base YL</option>
+                <option value="SIN_IDENTIFICAR">Sin identificar</option>
+              </select>
+            </div>
+            <div className="flex items-end col-span-1">
               <button
                 onClick={fetchReporteConsumo}
                 className="w-full flex items-center justify-center space-x-2 bg-[#e6b520] hover:bg-amber-400 text-black text-xs font-bold px-4 py-2.5 rounded-lg transition shadow"
@@ -835,6 +855,8 @@ export default function InsumosView({ token: tokenProp, user }) {
               </button>
             </div>
           </div>
+
+          {errorReporte && <p role="alert" className="text-sm text-red-400">{errorReporte}</p>}
 
           {/* Tarjetas resumen */}
           {reporteData && (
@@ -879,6 +901,8 @@ export default function InsumosView({ token: tokenProp, user }) {
                   <thead className="bg-neutral-950 text-neutral-400 uppercase font-mono border-b border-neutral-800">
                     <tr>
                       <th className="px-3 py-2.5">Área</th>
+                      <th className="px-3 py-2.5">Almacén</th>
+                      <th className="px-3 py-2.5">Insumo</th>
                       <th className="px-3 py-2.5 text-center">Mantenimientos</th>
                       <th className="px-3 py-2.5 text-right">Unidades Consumidas</th>
                     </tr>
@@ -886,20 +910,22 @@ export default function InsumosView({ token: tokenProp, user }) {
                   <tbody className="divide-y divide-neutral-800">
                     {loadingReporte ? (
                       <tr>
-                        <td colSpan="3" className="text-center py-6 text-neutral-500">
+                        <td colSpan="5" className="text-center py-6 text-neutral-500">
                           Cargando consumos por área...
                         </td>
                       </tr>
                     ) : !reporteData?.consumo_por_area || reporteData.consumo_por_area.length === 0 ? (
                       <tr>
-                        <td colSpan="3" className="text-center py-6 text-neutral-500">
-                          No hay consumos registrados en el periodo seleccionado.
+                        <td colSpan="5" className="text-center py-6 text-neutral-500">
+                          {reporteData ? 'No hay consumos registrados con estos filtros.' : 'Selecciona los filtros y genera el reporte.'}
                         </td>
                       </tr>
                     ) : (
                       reporteData.consumo_por_area.map((row, idx) => (
                         <tr key={idx} className="hover:bg-neutral-800/40">
                           <td className="px-3 py-2.5 font-bold text-white">{row.area}</td>
+                          <td className="px-3 py-2.5">{row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}</td>
+                          <td className="px-3 py-2.5">{row.insumo_nombre}</td>
                           <td className="px-3 py-2.5 text-center font-mono">{row.mantenimientos_count}</td>
                           <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-400">
                             {parseFloat(row.unidades_consumidas)} {row.unidad_medida}
@@ -924,6 +950,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                   <thead className="bg-neutral-950 text-neutral-400 uppercase font-mono border-b border-neutral-800">
                     <tr>
                       <th className="px-3 py-2.5">Código</th>
+                      <th className="px-3 py-2.5">Almacén</th>
                       <th className="px-3 py-2.5">Insumo</th>
                       <th className="px-3 py-2.5 text-center">Unidad</th>
                       <th className="px-3 py-2.5 text-right">Cant. Consumida</th>
@@ -932,20 +959,21 @@ export default function InsumosView({ token: tokenProp, user }) {
                   <tbody className="divide-y divide-neutral-800">
                     {loadingReporte ? (
                       <tr>
-                        <td colSpan="4" className="text-center py-6 text-neutral-500">
+                        <td colSpan="5" className="text-center py-6 text-neutral-500">
                           Cargando top insumos...
                         </td>
                       </tr>
                     ) : !reporteData?.top_insumos || reporteData.top_insumos.length === 0 ? (
                       <tr>
-                        <td colSpan="4" className="text-center py-6 text-neutral-500">
-                          No hay consumos registrados.
+                        <td colSpan="5" className="text-center py-6 text-neutral-500">
+                          {reporteData ? 'No hay consumos registrados con estos filtros.' : 'Selecciona los filtros y genera el reporte.'}
                         </td>
                       </tr>
                     ) : (
                       reporteData.top_insumos.map((row) => (
-                        <tr key={row.insumo_id} className="hover:bg-neutral-800/40">
+                        <tr key={`${row.insumo_id}-${row.centro_stock_id || 'sin-centro'}`} className="hover:bg-neutral-800/40">
                           <td className="px-3 py-2.5 font-mono text-amber-400 font-bold">{row.codigo}</td>
+                          <td className="px-3 py-2.5">{row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}</td>
                           <td className="px-3 py-2.5 font-bold text-white">{row.nombre}</td>
                           <td className="px-3 py-2.5 text-center font-mono">{row.unidad_medida}</td>
                           <td className="px-3 py-2.5 text-right font-mono font-bold text-amber-400">

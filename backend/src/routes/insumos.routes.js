@@ -568,7 +568,10 @@ router.delete('/recetas/list/:id', authenticateToken, async (req, res) => {
 // -------------------------------------------------------------
 router.get('/reportes/consumo', authenticateToken, async (req, res) => {
   try {
-    const { fecha_inicio, fecha_fin, area, empresa, tipo_mantenimiento } = req.query;
+    const { fecha_inicio, fecha_fin, area, empresa, tipo_mantenimiento, centro_reporte } = req.query;
+    if (centro_reporte && !['PERU', 'YL', 'SIN_IDENTIFICAR'].includes(centro_reporte)) {
+      return res.status(400).json({ error: 'Almacén de reporte inválido' });
+    }
 
     let whereClause = " WHERE m.estado IN ('completado', 'realizado')";
     const params = [];
@@ -594,6 +597,12 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
       whereClause += ` AND m.tipo_mantenimiento = $${pIdx++}`;
       params.push(tipo_mantenimiento);
     }
+    if (centro_reporte === 'SIN_IDENTIFICAR') {
+      whereClause += ' AND m.centro_stock_id IS NULL';
+    } else if (centro_reporte) {
+      whereClause += ` AND m.centro_stock_id = $${pIdx++}`;
+      params.push(centro_reporte);
+    }
 
     const resumenQuery = `
       SELECT 
@@ -601,7 +610,7 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
         COUNT(DISTINCT mi.id) as total_registros_consumo
       FROM mantenimientos m
       JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
-      JOIN equipos e ON m.equipo_id = e.id
+      LEFT JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
     `;
     const resumenRes = await pool.query(resumenQuery, params);
@@ -609,32 +618,35 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
     const consumoPorAreaQuery = `
       SELECT 
         COALESCE(NULLIF(TRIM(m.area_responsable), ''), NULLIF(TRIM(e.area), ''), 'General') as area,
+        m.centro_stock_id,
+        i.id AS insumo_id, i.nombre AS insumo_nombre,
         i.unidad_medida,
         COUNT(DISTINCT m.id) as mantenimientos_count,
         COALESCE(SUM(mi.cantidad), 0) as unidades_consumidas
       FROM mantenimientos m
       JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
       JOIN insumos i ON i.id = mi.insumo_id
-      JOIN equipos e ON m.equipo_id = e.id
+      LEFT JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
-      GROUP BY COALESCE(NULLIF(TRIM(m.area_responsable), ''), NULLIF(TRIM(e.area), ''), 'General'), i.unidad_medida
-      ORDER BY area, i.unidad_medida;
+      GROUP BY COALESCE(NULLIF(TRIM(m.area_responsable), ''), NULLIF(TRIM(e.area), ''), 'General'), m.centro_stock_id, i.id, i.nombre, i.unidad_medida
+      ORDER BY area, m.centro_stock_id NULLS LAST, i.nombre;
     `;
     const areaRes = await pool.query(consumoPorAreaQuery, params);
 
     const consumoPorTipoQuery = `
       SELECT 
         m.tipo_mantenimiento,
+        m.centro_stock_id,
         i.unidad_medida,
         COUNT(DISTINCT m.id) as mantenimientos_count,
         COALESCE(SUM(mi.cantidad), 0) as unidades_consumidas
       FROM mantenimientos m
       JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
       JOIN insumos i ON i.id = mi.insumo_id
-      JOIN equipos e ON m.equipo_id = e.id
+      LEFT JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
-      GROUP BY m.tipo_mantenimiento, i.unidad_medida
-      ORDER BY m.tipo_mantenimiento, i.unidad_medida;
+      GROUP BY m.tipo_mantenimiento, m.centro_stock_id, i.unidad_medida
+      ORDER BY m.tipo_mantenimiento, m.centro_stock_id NULLS LAST, i.unidad_medida;
     `;
     const tipoRes = await pool.query(consumoPorTipoQuery, params);
 
@@ -646,16 +658,16 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
         i.categoria,
         i.unidad_medida,
         i.presentacion,
-        i.stock_actual,
+        m.centro_stock_id,
         COALESCE(SUM(mi.cantidad), 0) as cantidad_consumida,
         COUNT(DISTINCT m.id) as usos_mantenimiento_count
       FROM mantenimientos m
       JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
       JOIN insumos i ON mi.insumo_id = i.id
-      JOIN equipos e ON m.equipo_id = e.id
+      LEFT JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
-      GROUP BY i.id, i.codigo, i.nombre, i.categoria, i.unidad_medida, i.presentacion, i.stock_actual
-      ORDER BY i.nombre;
+      GROUP BY i.id, i.codigo, i.nombre, i.categoria, i.unidad_medida, i.presentacion, m.centro_stock_id
+      ORDER BY i.nombre, m.centro_stock_id NULLS LAST;
     `;
     const topRes = await pool.query(topInsumosQuery, params);
 
