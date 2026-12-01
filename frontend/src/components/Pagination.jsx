@@ -37,9 +37,11 @@ export default function Pagination({
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-white border-t border-gray-200 text-xs text-gray-600 rounded-b-2xl">
       <div>
-        Mostrando <span className="font-semibold text-gray-900">{startItem}</span> a{' '}
+        Página <span className="font-semibold text-gray-900">{currentPage}</span> de{' '}
+        <span className="font-semibold text-gray-900">{totalPages}</span> · Mostrando{' '}
+        <span className="font-semibold text-gray-900">{startItem}</span> a{' '}
         <span className="font-semibold text-gray-900">{endItem}</span> de{' '}
-        <span className="font-semibold text-gray-900">{totalItems}</span> resultados (20 por página)
+        <span className="font-semibold text-gray-900">{totalItems}</span> resultados ({pageSize} por página)
       </div>
 
       <div className="flex items-center space-x-1">

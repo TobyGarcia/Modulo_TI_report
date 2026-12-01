@@ -14,11 +14,22 @@ import {
   AlertTriangle,
   FolderTree,
   UserCheck,
-  ShieldCheck
+  ShieldCheck,
+  Ticket,
+  Star
 } from 'lucide-react';
+import { DonutChart, HorizontalBarChart } from './ui/AdminCharts';
+import {
+  aggregateClosedByCategory,
+  aggregateClosedByTechnician,
+  aggregateTicketStates,
+  formatDurationMinutes
+} from '../utils/ticketStats';
 
 export default function DashboardView({ token, onNavigateTab }) {
   const [data, setData] = useState(null);
+  const [ticketResumen, setTicketResumen] = useState(null);
+  const [closedTickets, setClosedTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -26,17 +37,32 @@ export default function DashboardView({ token, onNavigateTab }) {
   const fetchDashboardStats = async () => {
     try {
       setError(null);
-      const res = await fetch('/api/dashboard/stats', {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || `Error ${res.status}: Error al cargar métricas del dashboard`);
+      const headers = { Authorization: `Bearer ${token}` };
+      const [dashRes, resumenRes, closedRes] = await Promise.all([
+        fetch('/api/dashboard/stats', { headers }),
+        fetch('/api/tickets/stats/resumen', { headers }).catch(() => null),
+        fetch('/api/tickets?estado=cerrado', { headers }).catch(() => null),
+      ]);
+
+      if (!dashRes.ok) {
+        const errData = await dashRes.json().catch(() => ({}));
+        throw new Error(errData.error || `Error ${dashRes.status}: Error al cargar métricas del dashboard`);
       }
-      const json = await res.json();
+      const json = await dashRes.json();
       setData(json);
+
+      if (resumenRes && resumenRes.ok) {
+        setTicketResumen(await resumenRes.json());
+      } else {
+        setTicketResumen(null);
+      }
+
+      if (closedRes && closedRes.ok) {
+        const list = await closedRes.json();
+        setClosedTickets(Array.isArray(list) ? list : []);
+      } else {
+        setClosedTickets([]);
+      }
     } catch (err) {
       console.error('Error fetching dashboard stats:', err);
       setError(err.message);
@@ -91,6 +117,33 @@ export default function DashboardView({ token, onNavigateTab }) {
 
   const { resumen, porCategoria, porEstado, kpisMantenimiento, proximosMantenimientos, consumoMateriales } = data || {};
   const totalEquipos = resumen?.totalEquipos || 0;
+
+  const equipoEstadoChartData = (porEstado || []).map((est) => {
+    const norm = (est.estado_nombre || '').toLowerCase();
+    let color = '#64748b';
+    if (norm.includes('asignado')) color = '#10b981';
+    else if (norm.includes('resguardo')) color = '#f59e0b';
+    else if (norm.includes('mantenimiento')) color = '#4f46e5';
+    else if (norm.includes('baja')) color = '#e11d48';
+    return {
+      key: est.estado_id,
+      label: est.estado_nombre,
+      value: Number(est.cantidad) || 0,
+      color
+    };
+  });
+
+  const ticketStatesData = ticketResumen ? aggregateTicketStates([], ticketResumen) : [];
+  const closedByTech = aggregateClosedByTechnician(closedTickets);
+  const closedByCategory = aggregateClosedByCategory(closedTickets);
+  const totalTickets = Number(ticketResumen?.total) || 0;
+  const totalCerrados = Number(ticketResumen?.cerrados) || 0;
+  const cerradosPct = totalTickets > 0 ? Math.round((totalCerrados / totalTickets) * 100) : 0;
+  const activosTickets =
+    (Number(ticketResumen?.abiertos) || 0) +
+    (Number(ticketResumen?.asignados) || 0) +
+    (Number(ticketResumen?.en_proceso) || 0) +
+    (Number(ticketResumen?.resueltos) || 0);
 
   // Asignar colores a los estados de equipo
   const getEstadoBadge = (nombre) => {
@@ -272,6 +325,14 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
           </div>
 
+          <DonutChart
+            data={equipoEstadoChartData}
+            centerLabel="Equipos"
+            centerValue={totalEquipos}
+            emptyMessage="No hay estados configurados."
+            ariaLabel="Distribución de equipos por estado"
+          />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             {porEstado && porEstado.length > 0 ? (
               porEstado.map((est) => {
@@ -300,6 +361,105 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         </div>
       </div>
+
+      {/* Fila 2.5: KPIs y Gráficas de Mesa de Ayuda (Tickets & Cerrados) */}
+      {ticketResumen && (
+        <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+                <Ticket className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-gray-900">KPIs de Mesa de Ayuda y Tickets Cerrados</h2>
+                <p className="text-xs text-gray-500">
+                  Seguimiento de cierre de incidencias, distribución de estados y desempeño técnico
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => onNavigateTab && onNavigateTab('tickets')}
+              className="self-start sm:self-auto text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
+            >
+              <span>Ver Tickets Cerrados</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <span className="text-[11px] font-bold uppercase text-emerald-800">Cerrados</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-emerald-950">{totalCerrados}</span>
+                <span className="text-xs font-bold text-emerald-700">{cerradosPct}% del total</span>
+              </div>
+              <p className="text-[11px] text-emerald-700/80 mt-1">De {totalTickets} tickets totales</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200">
+              <span className="text-[11px] font-bold uppercase text-blue-800">En flujo activo</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-blue-950">{activosTickets}</span>
+                <span className="text-xs font-bold text-blue-700">Resueltos: {ticketResumen.resueltos || 0}</span>
+              </div>
+              <p className="text-[11px] text-blue-700/80 mt-1">Abiertos, asignados y en proceso</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200">
+              <span className="text-[11px] font-bold uppercase text-rose-800">Críticos pendientes</span>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-2xl font-black text-rose-950">{ticketResumen.criticos_pendientes || 0}</span>
+                <span className="text-xs font-bold text-rose-700">Rechazados: {ticketResumen.rechazados || 0}</span>
+              </div>
+              <p className="text-[11px] text-rose-700/80 mt-1">Prioridad crítica sin resolver</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <span className="text-[11px] font-bold uppercase text-amber-800">Satisfacción promedio</span>
+              <div className="mt-1 flex items-center gap-1.5">
+                <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
+                <span className="text-2xl font-black text-amber-950">
+                  {ticketResumen.promedio_satisfaccion ? `${ticketResumen.promedio_satisfaccion} / 5` : 'Sin datos'}
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-700/80 mt-1">Calificación al cierre del cliente</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <DonutChart
+              title="Estado de Tickets"
+              subtitle="Cerrados y flujo operativo"
+              data={ticketStatesData}
+              centerLabel="Tickets"
+              centerValue={totalTickets}
+              emptyMessage="Sin tickets registrados"
+            />
+
+            <HorizontalBarChart
+              title="Cerrados por Categoría"
+              subtitle="Fallas resueltas y cerradas"
+              data={closedByCategory}
+              barColor="#2563eb"
+              emptyMessage="Aún no hay tickets cerrados"
+            />
+
+            <HorizontalBarChart
+              title="Cerrados por Técnico"
+              subtitle="Productividad y tiempo promedio"
+              data={closedByTech}
+              barColor="#059669"
+              emptyMessage="Aún no hay tickets cerrados"
+              renderSubtext={(item) => (
+                <span>
+                  Promedio: <b>{formatDurationMinutes(item.avgMinutes)}</b>
+                  {item.avgRating ? ` · ★ ${item.avgRating}` : ''}
+                </span>
+              )}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Fila 3: KPIs de Mantenimiento Desglosados */}
       <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white p-6 rounded-3xl shadow-lg border border-neutral-800 space-y-4">

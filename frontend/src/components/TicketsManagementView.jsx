@@ -1,6 +1,20 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { BarChart3, CheckCircle, Clock, Eye, LogOut, RefreshCw, Ticket } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Clock, Eye, LogOut, RefreshCw, Star, Ticket } from 'lucide-react';
 import { businessMinutes, stateStart } from '../utils/businessTime';
+import {
+  CLOSED_TICKETS_PAGE_SIZE,
+  aggregateClosedByCategory,
+  aggregateClosedByRating,
+  aggregateClosedByTechnician,
+  aggregateTicketStates,
+  computeTicketIndividualStats,
+  formatDateTime,
+  formatDurationMinutes,
+  paginateItems,
+} from '../utils/ticketStats';
+import { DonutChart, HorizontalBarChart } from './ui/AdminCharts';
+import ClosedTicketStatsModal from './ClosedTicketStatsModal';
+import Pagination from './Pagination';
 import Modal from './ui/Modal';
 
 const COLUMNS = [
@@ -8,10 +22,10 @@ const COLUMNS = [
   { key: 'abierto', title: 'Abiertos', classes: 'bg-blue-50 border-blue-200', header: 'bg-blue-100 text-blue-900', accent: 'text-blue-800 bg-blue-50' },
   { key: 'asignado', title: 'Asignados', classes: 'bg-cyan-50 border-cyan-200', header: 'bg-cyan-100 text-cyan-900', accent: 'text-cyan-800 bg-cyan-50' },
   { key: 'en_proceso', title: 'En progreso', classes: 'bg-indigo-50 border-indigo-200', header: 'bg-indigo-100 text-indigo-900', accent: 'text-indigo-800 bg-indigo-50' },
-  { key: 'resuelto', title: 'Resueltos', classes: 'bg-emerald-50 border-emerald-200', header: 'bg-emerald-100 text-emerald-900', accent: 'text-emerald-800 bg-emerald-50' }
+  { key: 'resuelto', title: 'Resueltos', classes: 'bg-emerald-50 border-emerald-200', header: 'bg-emerald-100 text-emerald-900', accent: 'text-emerald-800 bg-emerald-50' },
 ];
 const minutes = (from, to = new Date()) => businessMinutes(from, to) ?? 0;
-const duration = (value) => value >= 60 ? `${Math.floor(value / 60)} h ${value % 60} min` : `${value} min`;
+const duration = (value) => (value >= 60 ? `${Math.floor(value / 60)} h ${value % 60} min` : `${value} min`);
 
 function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, onSelect }) {
   const isTerminal = ['resuelto', 'cerrado'].includes(ticket.estado);
@@ -22,14 +36,20 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
         <span className="text-[10px] uppercase font-bold text-slate-500">{ticket.prioridad}</span>
       </div>
       <p className="font-bold text-xs text-slate-800">{ticket.categoria_falla}</p>
-      <p className="text-[11px] text-slate-500">{ticket.solicitante_nombre} · {ticket.area_solicitante || 'General'}</p>
+      <p className="text-[11px] text-slate-500">
+        {ticket.solicitante_nombre} · {ticket.area_solicitante || 'General'}
+      </p>
       {elapsed && (
         <div className={`flex justify-between text-[11px] font-bold rounded-lg px-2 py-1.5 ${accent}`}>
-          <span className="flex gap-1 items-center"><Clock className="w-3 h-3" />Tiempo laboral</span>
+          <span className="flex gap-1 items-center">
+            <Clock className="w-3 h-3" />
+            Tiempo laboral
+          </span>
           <span>{elapsed}</span>
         </div>
       )}
       <button
+        type="button"
         onClick={() => onSelect(ticket)}
         className="w-full text-[11px] font-bold text-slate-600 hover:text-blue-700 flex justify-center gap-1 rounded-lg py-1 focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
       >
@@ -41,96 +61,521 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
 }
 
 export default function TicketsManagementView({ token, onLogout }) {
-  const [tickets, setTickets] = useState([]); const [loading, setLoading] = useState(true); const [selected, setSelected] = useState(null); const [tab, setTab] = useState('activos'); const [now, setNow] = useState(new Date());
-  const load = async () => { setLoading(true); try { const response = await fetch('/api/tickets', { headers: { Authorization: `Bearer ${token}` } }); if (response.ok) setTickets(await response.json()); } finally { setLoading(false); } };
-  useEffect(() => { load(); }, [token]);
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState(null);
+  const [tab, setTab] = useState('activos');
+  const [now, setNow] = useState(new Date());
+  const [closedPage, setClosedPage] = useState(1);
+  const [hoveredClosedTicket, setHoveredClosedTicket] = useState(null);
+  const [pinnedClosedTicket, setPinnedClosedTicket] = useState(null);
+  const closePreviewTimerRef = useRef(null);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch('/api/tickets', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (response.ok) setTickets(await response.json());
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, [token]);
+
   // Teams puede pausar intervalos largos en pestañas embebidas. Un pulso corto
   // mantiene el contador visible actualizado también dentro del iframe.
-  useEffect(() => { const id = window.setInterval(() => setNow(new Date()), 10000); return () => window.clearInterval(id); }, []);
-  const closed = tickets.filter((ticket) => ticket.estado === 'cerrado');
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 10000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => () => {
+    if (closePreviewTimerRef.current) {
+      window.clearTimeout(closePreviewTimerRef.current);
+    }
+  }, []);
+
+  const closed = useMemo(
+    () => tickets.filter((ticket) => ticket.estado === 'cerrado'),
+    [tickets]
+  );
+
+  const closedPagination = useMemo(
+    () => paginateItems(closed, closedPage, CLOSED_TICKETS_PAGE_SIZE),
+    [closed, closedPage]
+  );
+
+  useEffect(() => {
+    if (closedPagination.currentPage !== closedPage) {
+      setClosedPage(closedPagination.currentPage);
+    }
+  }, [closedPagination.currentPage, closedPage]);
+
   const kpi = useMemo(() => {
     const valued = closed.filter((ticket) => Number(ticket.calificacion_servicio) > 0);
     const opened = closed.filter((ticket) => ticket.fecha_abierto);
     const started = closed.filter((ticket) => ticket.fecha_inicio_atencion);
     const resolved = closed.filter((ticket) => ticket.fecha_resolucion);
-    const average = (values) => values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
+    const average = (values) =>
+      values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length) : 0;
     const response = average(opened.map((ticket) => minutes(ticket.created_at, ticket.fecha_abierto)));
-    const analysis = average(started.map((ticket) => minutes(ticket.fecha_abierto || ticket.created_at, ticket.fecha_inicio_atencion)));
-    const execution = average(resolved.map((ticket) => minutes(ticket.fecha_inicio_atencion || ticket.fecha_abierto || ticket.created_at, ticket.fecha_resolucion)));
-    return { total: closed.length, rating: valued.length ? (valued.reduce((sum, ticket) => sum + Number(ticket.calificacion_servicio), 0) / valued.length).toFixed(1) : '—', response, analysis, execution, accumulated: response + analysis + execution };
+    const analysis = average(
+      started.map((ticket) => minutes(ticket.fecha_abierto || ticket.created_at, ticket.fecha_inicio_atencion))
+    );
+    const execution = average(
+      resolved.map((ticket) =>
+        minutes(ticket.fecha_inicio_atencion || ticket.fecha_abierto || ticket.created_at, ticket.fecha_resolucion)
+      )
+    );
+    return {
+      total: closed.length,
+      rating: valued.length
+        ? (valued.reduce((sum, ticket) => sum + Number(ticket.calificacion_servicio), 0) / valued.length).toFixed(1)
+        : '—',
+      response,
+      analysis,
+      execution,
+      accumulated: response + analysis + execution,
+    };
   }, [closed]);
+
+  const stateDistribution = useMemo(() => aggregateTicketStates(tickets), [tickets]);
+  const closedByTech = useMemo(() => aggregateClosedByTechnician(closed), [closed]);
+  const closedByCategory = useMemo(() => aggregateClosedByCategory(closed), [closed]);
+  const closedByRating = useMemo(() => aggregateClosedByRating(closed), [closed]);
+
+  const cancelPreviewClose = () => {
+    if (closePreviewTimerRef.current) {
+      window.clearTimeout(closePreviewTimerRef.current);
+      closePreviewTimerRef.current = null;
+    }
+  };
+
+  const openHoverPreview = (ticket) => {
+    if (pinnedClosedTicket) return;
+    cancelPreviewClose();
+    setHoveredClosedTicket(ticket);
+  };
+
+  const scheduleHoverClose = () => {
+    cancelPreviewClose();
+    closePreviewTimerRef.current = window.setTimeout(() => {
+      setHoveredClosedTicket(null);
+    }, 180);
+  };
+
+  const handlePinClosedTicket = (ticket) => {
+    cancelPreviewClose();
+    setHoveredClosedTicket(null);
+    setPinnedClosedTicket(ticket);
+  };
+
+  const handleCloseStatsModal = () => {
+    cancelPreviewClose();
+    setPinnedClosedTicket(null);
+    setHoveredClosedTicket(null);
+  };
+
   const timeInState = (ticket) => {
     if (['resuelto', 'cerrado'].includes(ticket.estado)) return null;
     const elapsed = businessMinutes(stateStart(ticket), now);
     return elapsed === null ? 'Sin fecha registrada' : duration(elapsed);
   };
+
   const ticketKpi = (ticket) => {
-    // Cada fase sólo se contabiliza si tiene su marca de fin; así un dato
-    // histórico incompleto nunca vuelve a contar contra la hora actual.
-    const measured = (from, to) => from && to ? minutes(from, to) : 0;
+    const measured = (from, to) => (from && to ? minutes(from, to) : 0);
     const response = measured(ticket.created_at, ticket.fecha_abierto);
     const analysis = measured(ticket.fecha_abierto || ticket.created_at, ticket.fecha_inicio_atencion);
-    const execution = measured(ticket.fecha_inicio_atencion || ticket.fecha_abierto || ticket.created_at, ticket.fecha_resolucion);
+    const execution = measured(
+      ticket.fecha_inicio_atencion || ticket.fecha_abierto || ticket.created_at,
+      ticket.fecha_resolucion
+    );
     return { response, analysis, execution, total: response + analysis + execution };
   };
-  return <div className="p-6 max-w-[1500px] mx-auto space-y-5"><header className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between gap-4 items-center"><div><h1 className="text-xl font-black text-slate-900 flex gap-2 items-center"><Ticket className="text-blue-600" /> Mesa de Ayuda</h1><p className="text-xs text-slate-500 mt-1">Supervisión del flujo y resultados de atención.</p></div><div className="flex gap-2"><button onClick={load} className="inline-flex gap-2 items-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold"><RefreshCw className="w-4 h-4" />Actualizar</button>{onLogout && <button onClick={onLogout} className="inline-flex gap-2 items-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-red-50 text-red-700 text-xs font-bold"><LogOut className="w-4 h-4" />Salir</button>}</div></header><div className="bg-white border border-slate-200 rounded-2xl p-2 flex gap-2"><button onClick={() => setTab('activos')} className={`flex-1 py-2 rounded-xl text-xs font-bold ${tab === 'activos' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>Tickets activos</button><button onClick={() => setTab('cerrados')} className={`flex-1 py-2 rounded-xl text-xs font-bold ${tab === 'cerrados' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>Cerrados y estadísticas</button></div>
-    {loading ? <div className="text-center p-12 text-sm text-slate-400">Cargando tickets…</div> : tab === 'activos' ? <div className="grid md:grid-cols-2 xl:grid-cols-5 gap-4">{COLUMNS.map((column) => { const items = tickets.filter((ticket) => ticket.estado === column.key); return <section key={column.key} className={`rounded-2xl border overflow-hidden ${column.classes}`}><div className={`px-4 py-3 flex justify-between ${column.header}`}><h2 className="font-black text-sm">{column.title}</h2><span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/70">{items.length}</span></div><div className="p-3 space-y-3 min-h-40">{items.length ? items.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} accent={column.accent} elapsed={timeInState(ticket)} onSelect={setSelected} />) : <p className="text-xs text-slate-400 text-center pt-6">Sin tickets.</p>}</div></section>; })}</div> : <div className="space-y-5"><div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3"><Metric label="Tickets cerrados" value={kpi.total} /><Metric label="Nuevo · tiempo de respuesta" value={duration(kpi.response)} /><Metric label="Abierto · análisis" value={duration(kpi.analysis)} /><Metric label="En progreso · ejecución" value={duration(kpi.execution)} /><Metric label="Total acumulado medido" value={duration(kpi.accumulated)} /><Metric label="Calificación promedio" value={kpi.rating === '—' ? 'Sin evaluaciones' : `${kpi.rating} / 5`} highlight /></div><section className="bg-white rounded-2xl border border-slate-200 overflow-hidden"><div className="p-4 border-b"><h2 className="font-black text-sm text-slate-800">Tickets cerrados</h2><p className="text-xs text-slate-500">Sólo aparecen solicitudes confirmadas y calificadas por el cliente.</p></div>{closed.length ? <div className="divide-y">{closed.map((ticket) => <div key={ticket.id} className="p-4 flex flex-wrap justify-between gap-3 text-xs"><div><b className="font-mono text-blue-700">{ticket.folio}</b><p className="font-bold mt-1">{ticket.categoria_falla}</p><p className="text-slate-500 mt-1">{ticket.solicitante_nombre} · Cerrado: {ticket.updated_at ? new Date(ticket.updated_at).toLocaleString('es-MX') : '—'}</p></div><div className="text-right"><p className="font-bold text-amber-700">Calificación: {ticket.calificacion_servicio || '—'} / 5</p><p className="text-slate-500 mt-1">Tiempo acumulado: {duration(minutes(ticket.created_at, ticket.fecha_resolucion || ticket.updated_at))}</p><button onClick={() => setSelected(ticket)} className="mt-2 font-bold text-blue-700">Ver detalle</button></div></div>)}</div> : <p className="p-10 text-center text-sm text-slate-400">Aún no hay tickets cerrados.</p>}</section></div>}
-    {selected && (
-      <Modal
-        isOpen={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        titleId="ticket-detail-title"
-        overlayClassName="fixed inset-0 z-50 bg-black/50 p-4 flex items-center justify-center animate-fade-in"
-        className="w-full max-w-lg bg-white rounded-3xl p-6 space-y-4 shadow-2xl"
-      >
-        <div className="flex justify-between">
-          <div>
-            <h2 id="ticket-detail-title" className="font-black">{selected.folio}</h2>
-            <p className="text-xs text-slate-500">{selected.estado.replace('_', ' ')}</p>
+
+  const activeStatsTicket = pinnedClosedTicket || hoveredClosedTicket;
+
+  return (
+    <div className="p-6 max-w-[1500px] mx-auto space-y-5">
+      <header className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between gap-4 items-center">
+        <div>
+          <h1 className="text-xl font-black text-slate-900 flex gap-2 items-center">
+            <Ticket className="text-blue-600" /> Mesa de Ayuda
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">Supervisión del flujo y resultados de atención.</p>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={load}
+            className="inline-flex gap-2 items-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold"
+          >
+            <RefreshCw className="w-4 h-4" />
+            Actualizar
+          </button>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="inline-flex gap-2 items-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-red-50 text-red-700 text-xs font-bold"
+            >
+              <LogOut className="w-4 h-4" />
+              Salir
+            </button>
+          )}
+        </div>
+      </header>
+
+      <div className="bg-white border border-slate-200 rounded-2xl p-2 flex gap-2">
+        <button
+          type="button"
+          onClick={() => setTab('activos')}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold ${
+            tab === 'activos' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Tickets activos
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('cerrados')}
+          className={`flex-1 py-2 rounded-xl text-xs font-bold ${
+            tab === 'cerrados' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          Cerrados y estadísticas ({closed.length})
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="text-center p-12 text-sm text-slate-400">Cargando tickets…</div>
+      ) : tab === 'activos' ? (
+        <div className="grid md:grid-cols-2 xl:grid-cols-5 gap-4">
+          {COLUMNS.map((column) => {
+            const items = tickets.filter((ticket) => ticket.estado === column.key);
+            return (
+              <section key={column.key} className={`rounded-2xl border overflow-hidden ${column.classes}`}>
+                <div className={`px-4 py-3 flex justify-between ${column.header}`}>
+                  <h2 className="font-black text-sm">{column.title}</h2>
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/70">{items.length}</span>
+                </div>
+                <div className="p-3 space-y-3 min-h-40">
+                  {items.length ? (
+                    items.map((ticket) => (
+                      <TicketCard
+                        key={ticket.id}
+                        ticket={ticket}
+                        accent={column.accent}
+                        elapsed={timeInState(ticket)}
+                        onSelect={setSelected}
+                      />
+                    ))
+                  ) : (
+                    <p className="text-xs text-slate-400 text-center pt-6">Sin tickets.</p>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          {/* KPI Summary Cards */}
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            <Metric label="Tickets cerrados" value={kpi.total} totalReference={tickets.length || 1} />
+            <Metric label="Nuevo · tiempo de respuesta" value={duration(kpi.response)} />
+            <Metric label="Abierto · análisis" value={duration(kpi.analysis)} />
+            <Metric label="En progreso · ejecución" value={duration(kpi.execution)} />
+            <Metric label="Total acumulado medido" value={duration(kpi.accumulated)} />
+            <Metric
+              label="Calificación promedio"
+              value={kpi.rating === '—' ? 'Sin evaluaciones' : `${kpi.rating} / 5`}
+              highlight
+            />
+          </div>
+
+          {/* Admin KPI & Cerrados Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <DonutChart
+              title="Distribución general por estado de ticket"
+              subtitle="Comparativa de tickets cerrados frente al resto de etapas"
+              data={stateDistribution}
+              centerLabel="Tickets"
+              centerValue={tickets.length}
+              emptyMessage="No hay tickets registrados todavía."
+            />
+
+            <HorizontalBarChart
+              title="Tickets cerrados por técnico"
+              subtitle="Volumen de cierres, tiempo laboral promedio y satisfacción"
+              data={closedByTech}
+              barColor="#059669"
+              emptyMessage="Aún no hay tickets cerrados asignados a técnicos."
+              renderSubtext={(item) => (
+                <span>
+                  Promedio: <b>{formatDurationMinutes(item.avgMinutes)}</b>
+                  {item.avgRating ? ` · Calificación: ${item.avgRating} / 5` : ''}
+                </span>
+              )}
+            />
+
+            <HorizontalBarChart
+              title="Tickets cerrados por categoría de falla"
+              subtitle="Incidencias resueltas y confirmadas por tipo"
+              data={closedByCategory}
+              barColor="#2563eb"
+              emptyMessage="Aún no hay categorías registradas en tickets cerrados."
+            />
+
+            <HorizontalBarChart
+              title="Calificaciones de tickets cerrados"
+              subtitle="Evaluación otorgada por los solicitantes al cierre"
+              data={closedByRating}
+              emptyMessage="Aún no hay evaluaciones de clientes."
+            />
+          </div>
+
+          {/* Paginated Closed Tickets (10 per page) + Hover/Focus Individual Stats */}
+          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+            <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="font-black text-sm text-slate-800 flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  Tickets Cerrados
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Pasa el cursor o enfoca una fila para ver sus estadísticas individuales; haz clic para fijar el detalle.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                  {closed.length} {closed.length === 1 ? 'cerrado' : 'cerrados'}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                  Página {closedPagination.currentPage} de {closedPagination.totalPages} ({CLOSED_TICKETS_PAGE_SIZE} por página)
+                </span>
+              </div>
+            </div>
+
+            {closedPagination.items.length ? (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-500">
+                        <th className="py-3 px-4">Folio</th>
+                        <th className="py-3 px-4">Categoría / Prioridad</th>
+                        <th className="py-3 px-4">Solicitante</th>
+                        <th className="py-3 px-4">Técnico</th>
+                        <th className="py-3 px-4">Tiempo laboral</th>
+                        <th className="py-3 px-4">Calificación</th>
+                        <th className="py-3 px-4 text-right">Cierre</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {closedPagination.items.map((ticket) => {
+                        const rowStats = computeTicketIndividualStats(ticket);
+                        const isHighlighted = activeStatsTicket?.id === ticket.id;
+
+                        return (
+                          <tr
+                            key={ticket.id}
+                            tabIndex={0}
+                            onMouseEnter={() => openHoverPreview(ticket)}
+                            onMouseLeave={scheduleHoverClose}
+                            onFocus={() => openHoverPreview(ticket)}
+                            onBlur={(e) => {
+                              if (!pinnedClosedTicket && !e.currentTarget.contains(e.relatedTarget)) {
+                                scheduleHoverClose();
+                              }
+                            }}
+                            onClick={() => handlePinClosedTicket(ticket)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handlePinClosedTicket(ticket);
+                              }
+                            }}
+                            className={`cursor-pointer transition outline-none focus-visible:bg-blue-50/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
+                              isHighlighted ? 'bg-blue-50/60' : 'hover:bg-slate-50/90'
+                            }`}
+                          >
+                            <td className="py-3 px-4 font-mono font-bold text-blue-700 whitespace-nowrap">
+                              {ticket.folio}
+                            </td>
+                            <td className="py-3 px-4">
+                              <p className="font-bold text-slate-800">{ticket.categoria_falla || 'General'}</p>
+                              <span className="text-[10px] uppercase font-semibold text-slate-400">
+                                {ticket.prioridad || 'media'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <p className="font-semibold text-slate-800">{ticket.solicitante_nombre || '—'}</p>
+                              <p className="text-[11px] text-slate-400">{ticket.area_solicitante || 'General'}</p>
+                            </td>
+                            <td className="py-3 px-4 text-slate-700 font-medium">
+                              {ticket.tecnico_nombre || 'Sin asignar'}
+                            </td>
+                            <td className="py-3 px-4 font-bold text-slate-800 whitespace-nowrap">
+                              {formatDurationMinutes(rowStats.totalBusinessMinutes)}
+                            </td>
+                            <td className="py-3 px-4 whitespace-nowrap">
+                              {Number(ticket.calificacion_servicio) > 0 ? (
+                                <span className="inline-flex items-center gap-1 font-bold text-amber-700">
+                                  <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                                  {ticket.calificacion_servicio} / 5
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">Sin evaluar</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-right text-slate-500 whitespace-nowrap">
+                              {formatDateTime(rowStats.closedAt)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <Pagination
+                  currentPage={closedPagination.currentPage}
+                  totalPages={closedPagination.totalPages}
+                  totalItems={closedPagination.totalItems}
+                  pageSize={CLOSED_TICKETS_PAGE_SIZE}
+                  onPageChange={setClosedPage}
+                />
+              </>
+            ) : (
+              <p className="p-10 text-center text-sm text-slate-400">Aún no hay tickets cerrados.</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* Hover/Focus & Pinned Closed Ticket Individual Stats Modal */}
+      <ClosedTicketStatsModal
+        ticket={activeStatsTicket}
+        isPinned={Boolean(pinnedClosedTicket)}
+        onPin={() => pinnedClosedTicket == null && hoveredClosedTicket && handlePinClosedTicket(hoveredClosedTicket)}
+        onClose={handleCloseStatsModal}
+        onCancelClose={cancelPreviewClose}
+        onScheduleClose={scheduleHoverClose}
+      />
+
+      {/* Active Ticket Detail Modal */}
+      {selected && (
+        <Modal
+          isOpen={Boolean(selected)}
+          onClose={() => setSelected(null)}
+          titleId="ticket-detail-title"
+          overlayClassName="fixed inset-0 z-50 bg-black/50 p-4 flex items-center justify-center animate-fade-in"
+          className="w-full max-w-lg bg-white rounded-3xl p-6 space-y-4 shadow-2xl"
+        >
+          <div className="flex justify-between">
+            <div>
+              <h2 id="ticket-detail-title" className="font-black">
+                {selected.folio}
+              </h2>
+              <p className="text-xs text-slate-500">{selected.estado.replace('_', ' ')}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              aria-label="Cerrar"
+              className="text-slate-400 hover:text-slate-700 p-1 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="text-xs space-y-3">
+            <p>
+              <b>Solicitante:</b> {selected.solicitante_nombre} · {selected.area_solicitante || 'General'}
+            </p>
+            <p>
+              <b>Solicitud:</b> {selected.categoria_falla}
+            </p>
+            <p className="bg-slate-50 rounded-xl p-3">{selected.descripcion_problema}</p>
+            <p>
+              <b>Técnico:</b> {selected.tecnico_nombre || 'Aún no tomado'}
+            </p>
+            <p>
+              <b>Calificación:</b> {selected.calificacion_servicio || 'Sin calificación'}
+              {selected.comentarios_cierre ? ` · ${selected.comentarios_cierre}` : ''}
+            </p>
+            {['resuelto', 'cerrado'].includes(selected.estado) && (
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
+                <p className="font-black text-blue-900 mb-2">KPI individuales de atención</p>
+                <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <p className="bg-white rounded-lg p-2">
+                    <b>Respuesta</b>
+                    <br />
+                    {duration(ticketKpi(selected).response)}
+                  </p>
+                  <p className="bg-white rounded-lg p-2">
+                    <b>Análisis</b>
+                    <br />
+                    {duration(ticketKpi(selected).analysis)}
+                  </p>
+                  <p className="bg-white rounded-lg p-2">
+                    <b>Ejecución</b>
+                    <br />
+                    {duration(ticketKpi(selected).execution)}
+                  </p>
+                  <p className="bg-blue-600 text-white rounded-lg p-2">
+                    <b>Total</b>
+                    <br />
+                    {duration(ticketKpi(selected).total)}
+                  </p>
+                </div>
+              </div>
+            )}
+            {selected.diagnostico_tecnico && (
+              <p className="bg-emerald-50 rounded-xl p-3">
+                <b>Diagnóstico:</b> {selected.diagnostico_tecnico}
+                <br />
+                <b>Solución:</b> {selected.solucion_tecnico}
+              </p>
+            )}
           </div>
           <button
             type="button"
             onClick={() => setSelected(null)}
-            aria-label="Cerrar"
-            className="text-slate-400 hover:text-slate-700 p-1 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
+            className="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
           >
-            ✕
+            Cerrar
           </button>
-        </div>
-        <div className="text-xs space-y-3">
-          <p><b>Solicitante:</b> {selected.solicitante_nombre} · {selected.area_solicitante || 'General'}</p>
-          <p><b>Solicitud:</b> {selected.categoria_falla}</p>
-          <p className="bg-slate-50 rounded-xl p-3">{selected.descripcion_problema}</p>
-          <p><b>Técnico:</b> {selected.tecnico_nombre || 'Aún no tomado'}</p>
-          <p><b>Calificación:</b> {selected.calificacion_servicio || 'Sin calificación'}{selected.comentarios_cierre ? ` · ${selected.comentarios_cierre}` : ''}</p>
-          {['resuelto', 'cerrado'].includes(selected.estado) && (
-            <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
-              <p className="font-black text-blue-900 mb-2">KPI individuales de atención</p>
-              <div className="grid grid-cols-2 gap-2 text-[11px]">
-                <p className="bg-white rounded-lg p-2"><b>Respuesta</b><br />{duration(ticketKpi(selected).response)}</p>
-                <p className="bg-white rounded-lg p-2"><b>Análisis</b><br />{duration(ticketKpi(selected).analysis)}</p>
-                <p className="bg-white rounded-lg p-2"><b>Ejecución</b><br />{duration(ticketKpi(selected).execution)}</p>
-                <p className="bg-blue-600 text-white rounded-lg p-2"><b>Total</b><br />{duration(ticketKpi(selected).total)}</p>
-              </div>
-            </div>
-          )}
-          {selected.diagnostico_tecnico && (
-            <p className="bg-emerald-50 rounded-xl p-3"><b>Diagnóstico:</b> {selected.diagnostico_tecnico}<br /><b>Solución:</b> {selected.solucion_tecnico}</p>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => setSelected(null)}
-          className="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
-        >
-          Cerrar
-        </button>
-      </Modal>
-    )}
-  </div>;
+        </Modal>
+      )}
+    </div>
+  );
 }
-function Metric({ label, value, highlight }) {
+
+function Metric({ label, value, highlight, totalReference }) {
   const numeric = Number.parseFloat(String(value));
-  const width = Number.isFinite(numeric) ? Math.min(100, highlight ? (numeric / 5) * 100 : numeric) : 0;
-  return <div className={`p-4 rounded-2xl border ${highlight ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}><span className="block text-[10px] uppercase font-bold text-slate-500">{label}</span><span className="block text-lg font-black mt-1 text-slate-800">{value}</span><div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden" aria-label={`${label}: ${value}`}><div className={`h-full rounded-full ${highlight ? 'bg-amber-500' : 'bg-blue-600'}`} style={{ width: `${width}%` }} /></div></div>;
+  const width = Number.isFinite(numeric)
+    ? Math.min(
+        100,
+        highlight
+          ? (numeric / 5) * 100
+          : totalReference
+            ? Math.round((numeric / totalReference) * 100)
+            : numeric
+      )
+    : 0;
+  return (
+    <div className={`p-4 rounded-2xl border ${highlight ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}>
+      <span className="block text-[10px] uppercase font-bold text-slate-500">{label}</span>
+      <span className="block text-lg font-black mt-1 text-slate-800">{value}</span>
+      <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden" aria-label={`${label}: ${value}`}>
+        <div className={`h-full rounded-full ${highlight ? 'bg-amber-500' : 'bg-blue-600'}`} style={{ width: `${width}%` }} />
+      </div>
+    </div>
+  );
 }
