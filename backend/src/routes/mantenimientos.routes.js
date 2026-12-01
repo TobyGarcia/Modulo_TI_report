@@ -1,14 +1,9 @@
 const express = require('express');
+const { consumir, devolver } = require('../services/stock-consumo.service');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
-
-async function getStockCenterForEquipment(equipoId, db = pool) {
-  const result = await db.query('SELECT ciudad FROM equipos WHERE id = $1', [equipoId]);
-  const ciudad = String(result.rows[0]?.ciudad || '').toUpperCase();
-  return ciudad.includes('YL') ? 'YL' : 'PERU';
-}
 
 // Helper para calcular la siguiente fecha a 6 meses dentro del rango de Lunes a Sábado
 function calcularProximaFecha6Meses(fechaBase) {
@@ -295,6 +290,13 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
     }
     client = await pool.connect();
     await client.query('BEGIN');
+    let recetaVersionId = null;
+    if (req.body.receta_version_id != null && req.body.receta_version_id !== '') {
+      recetaVersionId = Number(req.body.receta_version_id);
+      if (!Number.isInteger(recetaVersionId) || recetaVersionId <= 0) throw Object.assign(new Error('Versión de receta inválida'), { status: 400 });
+      const receta = await client.query('SELECT id FROM recetas_versiones WHERE id = $1 AND tipo_mantenimiento = $2', [recetaVersionId, tipo_mantenimiento]);
+      if (!receta.rowCount) throw Object.assign(new Error('La receta no corresponde al tipo de mantenimiento'), { status: 400 });
+    }
     if (ticketId !== null) {
       const ticketResult = await client.query('SELECT id, equipo_id, tecnico_id, estado, mantenimiento_id FROM tickets_mantenimiento WHERE id = $1 FOR UPDATE', [ticketId]);
       const ticket = ticketResult.rows[0];
@@ -421,61 +423,28 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
     if (ticketId !== null) {
       await client.query('UPDATE tickets_mantenimiento SET mantenimiento_id = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [reportRecord.id, ticketId]);
     }
+    if (recetaVersionId) {
+      await client.query('UPDATE mantenimientos SET receta_version_id = $1 WHERE id = $2', [recetaVersionId, reportRecord.id]);
+      reportRecord.receta_version_id = recetaVersionId;
+    }
 
     // --- Procesar insumos_usados y descontar inventario ---
     const { insumos_usados } = req.body;
     if (Array.isArray(insumos_usados) && insumos_usados.length > 0) {
-      const centroStockId = await getStockCenterForEquipment(equipo_id, client);
-      for (const item of insumos_usados) {
-        const insumoId = parseInt(item.insumo_id, 10);
-        const cant = parseFloat(item.cantidad);
+      const centroStockId = String(req.body.centro_stock_id || '').toUpperCase();
+      if (!['PERU', 'YL'].includes(centroStockId)) throw Object.assign(new Error('Selecciona un centro de stock válido'), { status: 400 });
+      await client.query('UPDATE mantenimientos SET centro_stock_id = $1 WHERE id = $2', [centroStockId, reportRecord.id]);
+      for (const item of [...insumos_usados].sort((a, b) => Number(a.insumo_id) - Number(b.insumo_id))) {
+        const insumoId = Number(item.insumo_id);
+        const cant = Number(item.cantidad);
         if (!Number.isInteger(insumoId) || insumoId <= 0 || !Number.isFinite(cant) || cant <= 0) {
           const error = new Error('Insumo o cantidad inválidos');
           error.status = 400;
           throw error;
         }
-            await client.query(`
-              INSERT INTO mantenimiento_insumos (mantenimiento_id, insumo_id, cantidad)
-              VALUES ($1, $2, $3)
-            `, [reportRecord.id, insumoId, cant]);
-
-            // Descontar exclusivamente del centro correspondiente al equipo.
-            const stock = await client.query(`
-              UPDATE stock_insumos_centros
-              SET stock_actual = stock_actual - $1,
-                  updated_at = CURRENT_TIMESTAMP
-              WHERE insumo_id = $2 AND centro_stock_id = $3 AND stock_actual >= $1
-              RETURNING stock_actual
-            `, [cant, insumoId, centroStockId]);
-            if (!stock.rowCount) {
-              const error = new Error('Stock insuficiente o insumo sin centro de stock');
-              error.status = 409;
-              throw error;
-            }
-
-            // Registrar movimiento de inventario
-            await client.query(`
-              INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, mantenimiento_id, usuario_id, motivo)
-              VALUES ($1, $2, 'salida_mantenimiento', $3, $4, $5, $6)
-            `, [
-              insumoId,
-              centroStockId,
-              cant,
-              reportRecord.id,
-              req.user ? req.user.id : null,
-              `Consumo en Mantenimiento #${reportRecord.id} (${tipo_mantenimiento})`
-            ]);
+        await consumir(client, reportRecord.id, insumoId, centroStockId, cant, req.user.id);
       }
     }
-
-    // Garantizar que cualquier cita/mantenimiento programado previo de este equipo cambie a 'completado'
-    await client.query(`
-        UPDATE mantenimientos
-        SET estado = 'completado',
-            fecha_realizado = COALESCE(fecha_realizado, $1),
-            updated_at = CURRENT_TIMESTAMP
-        WHERE equipo_id = $2 AND estado = 'programado' AND id != $3;
-      `, [fechaReal, parseInt(equipo_id, 10), reportRecord.id]);
 
     // --- REQUERIMIENTO 3: Ciclo de vida automático a 6 meses (Lunes a Sábado, hora pendiente) ---
     let siguienteMantenimiento = null;
@@ -610,24 +579,33 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
 
     const updatedMaint = result.rows[0];
     const { insumos_usados } = req.body;
+    if (Object.prototype.hasOwnProperty.call(req.body, 'receta_version_id')) {
+      const versionId = req.body.receta_version_id == null || req.body.receta_version_id === '' ? null : Number(req.body.receta_version_id);
+      if (versionId !== null) {
+        if (!Number.isInteger(versionId) || versionId <= 0) throw Object.assign(new Error('Versión de receta inválida'), { status: 400 });
+        const receta = await client.query('SELECT id FROM recetas_versiones WHERE id = $1 AND tipo_mantenimiento = $2', [versionId, tipo_mantenimiento]);
+        if (!receta.rowCount) throw Object.assign(new Error('La receta no corresponde al tipo de mantenimiento'), { status: 400 });
+      }
+      await client.query('UPDATE mantenimientos SET receta_version_id = $1 WHERE id = $2', [versionId, updatedMaint.id]);
+      updatedMaint.receta_version_id = versionId;
+    }
 
     if (Array.isArray(insumos_usados)) {
-      const centroStockId = await getStockCenterForEquipment(updatedMaint.equipo_id);
       const previous = await client.query('SELECT insumo_id, SUM(cantidad) AS cantidad FROM mantenimiento_insumos WHERE mantenimiento_id = $1 GROUP BY insumo_id', [updatedMaint.id]);
+      const centroStockId = updatedMaint.centro_stock_id || (!previous.rows.length ? String(req.body.centro_stock_id || '').toUpperCase() : null);
+      if ((previous.rows.length || insumos_usados.length) && !['PERU', 'YL'].includes(centroStockId)) throw Object.assign(new Error('El centro original no está identificado; requiere conciliación'), { status: 409 });
+      if (!updatedMaint.centro_stock_id && centroStockId && insumos_usados.length) await client.query('UPDATE mantenimientos SET centro_stock_id = $1 WHERE id = $2', [centroStockId, updatedMaint.id]);
       const changes = new Map(previous.rows.map(item => [item.insumo_id, -Number(item.cantidad)]));
       for (const item of insumos_usados) {
         const insumoId = Number(item.insumo_id), cantidad = Number(item.cantidad);
-        if (!Number.isInteger(insumoId) || insumoId <= 0 || !Number.isFinite(cantidad) || cantidad <= 0) throw new Error('Insumo o cantidad inválidos');
+        if (!Number.isInteger(insumoId) || insumoId <= 0 || !Number.isFinite(cantidad) || cantidad <= 0 || Math.abs(cantidad * 100 - Math.round(cantidad * 100)) > 0.000001) throw Object.assign(new Error('Insumo o cantidad inválidos'), { status: 400 });
         changes.set(insumoId, (changes.get(insumoId) || 0) + cantidad);
       }
       for (const [insumoId, delta] of [...changes.entries()].sort((a, b) => a[0] - b[0])) {
         if (Math.abs(delta) < 0.000001) continue;
-        const stock = await client.query('UPDATE stock_insumos_centros SET stock_actual = stock_actual - $1, updated_at = CURRENT_TIMESTAMP WHERE insumo_id = $2 AND centro_stock_id = $3 AND stock_actual - $1 >= 0 RETURNING stock_actual', [delta, insumoId, centroStockId]);
-        if (!stock.rowCount) throw new Error('Stock insuficiente o insumo sin centro de stock');
-        await client.query('INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, mantenimiento_id, usuario_id, motivo) VALUES ($1, $2, $3, $4, $5, $6, $7)', [insumoId, centroStockId, delta > 0 ? 'salida_mantenimiento' : 'entrada', Math.abs(delta), updatedMaint.id, req.user.id, `Ajuste de mantenimiento #${updatedMaint.id}`]);
+        if (delta > 0) await consumir(client, updatedMaint.id, insumoId, centroStockId, Math.round(delta * 100) / 100, req.user.id);
+        else await devolver(client, updatedMaint.id, insumoId, centroStockId, Math.round(-delta * 100) / 100, req.user.id);
       }
-      await client.query('DELETE FROM mantenimiento_insumos WHERE mantenimiento_id = $1', [updatedMaint.id]);
-      for (const item of insumos_usados) await client.query('INSERT INTO mantenimiento_insumos (mantenimiento_id, insumo_id, cantidad) VALUES ($1, $2, $3)', [updatedMaint.id, item.insumo_id, item.cantidad]);
     }
 
     await client.query('COMMIT');
@@ -635,7 +613,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error al actualizar mantenimiento:', err);
-    res.status(500).json({ error: 'Error al actualizar registro de mantenimiento: ' + err.message });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Error al actualizar registro de mantenimiento' });
   } finally {
     client.release();
   }
@@ -643,16 +621,28 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
 
 // Eliminar un mantenimiento por ID
 router.delete('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  const client = await pool.connect();
   try {
     const { id } = req.params;
-    const result = await pool.query('DELETE FROM mantenimientos WHERE id = $1 RETURNING *', [parseInt(id, 10)]);
+    await client.query('BEGIN');
+    const locked = await client.query('SELECT id FROM mantenimientos WHERE id = $1 FOR UPDATE', [parseInt(id, 10)]);
+    if (!locked.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Mantenimiento no encontrado' }); }
+    const used = await client.query('SELECT 1 FROM mantenimiento_insumos WHERE mantenimiento_id = $1 LIMIT 1', [parseInt(id, 10)]);
+    if (used.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'Devuelve los insumos antes de eliminar el mantenimiento' }); }
+    const movements = await client.query('SELECT 1 FROM movimientos_insumos WHERE mantenimiento_id = $1 LIMIT 1', [parseInt(id, 10)]);
+    if (movements.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'No se puede eliminar un mantenimiento con movimientos de inventario; conserva su historial' }); }
+    const result = await client.query('DELETE FROM mantenimientos WHERE id = $1 RETURNING *', [parseInt(id, 10)]);
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Mantenimiento no encontrado' });
     }
+    await client.query('COMMIT');
     res.json({ message: 'Mantenimiento eliminado correctamente', mantenimiento: result.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('Error al eliminar mantenimiento:', err);
     res.status(500).json({ error: 'Error al eliminar registro de mantenimiento' });
+  } finally {
+    client.release();
   }
 });
 

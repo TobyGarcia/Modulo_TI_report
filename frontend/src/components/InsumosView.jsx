@@ -83,6 +83,9 @@ export default function InsumosView({ token: tokenProp, user }) {
 
   // Estados de Recetas
   const [recetas, setRecetas] = useState([]);
+  const [servicios, setServicios] = useState([]);
+  const [servicioNombre, setServicioNombre] = useState('');
+  const [servicioCategoria, setServicioCategoria] = useState('preventivo');
   const [loadingRecetas, setLoadingRecetas] = useState(false);
   const [showRecetaModal, setShowRecetaModal] = useState(false);
   const [editingReceta, setEditingReceta] = useState(null);
@@ -141,11 +144,24 @@ export default function InsumosView({ token: tokenProp, user }) {
         const data = await res.json();
         setRecetas(data);
       }
+      const serviciosRes = await fetch('/api/insumos/servicios/list', { headers: { Authorization: `Bearer ${token}` } });
+      if (serviciosRes.ok) setServicios(await serviciosRes.json());
     } catch (err) {
       console.error('Error al cargar recetas:', err);
     } finally {
       setLoadingRecetas(false);
     }
+  };
+
+  const crearServicio = async (event) => {
+    event.preventDefault();
+    try {
+      const res = await fetch('/api/insumos/servicios/list', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: servicioNombre, categoria: servicioCategoria }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo crear el servicio');
+      setServicioNombre('');
+      await fetchRecetas();
+    } catch (err) { alert(err.message); }
   };
 
   const fetchReporteConsumo = async () => {
@@ -292,7 +308,7 @@ export default function InsumosView({ token: tokenProp, user }) {
   // Reabastecimiento
   const handleOpenReabastecer = (item) => {
     setReabastecerItem(item);
-    setReabastecerForm({ cantidad: 1, motivo: 'Reabastecimiento de inventario' });
+    setReabastecerForm({ cantidad: 1, modo_cantidad: 'unidades', numero_lote: '', proveedor: '', fecha_caducidad: '', motivo: 'Reabastecimiento de inventario' });
     setShowReabastecerModal(true);
   };
 
@@ -329,6 +345,7 @@ export default function InsumosView({ token: tokenProp, user }) {
     setRecetaForm({
       nombre: '',
       tipo_mantenimiento: 'preventivo',
+      servicio_id: '',
       descripcion: '',
       insumos: []
     });
@@ -340,6 +357,7 @@ export default function InsumosView({ token: tokenProp, user }) {
     setRecetaForm({
       nombre: receta.nombre || '',
       tipo_mantenimiento: receta.tipo_mantenimiento || 'preventivo',
+      servicio_id: receta.servicio_id || '',
       descripcion: receta.descripcion || '',
       insumos: (receta.insumos || []).map((i) => ({
         insumo_id: i.insumo_id,
@@ -686,6 +704,12 @@ export default function InsumosView({ token: tokenProp, user }) {
             </button>
           </div>
 
+          <form onSubmit={crearServicio} className="bg-neutral-900 border border-neutral-800 p-4 rounded-xl flex flex-wrap items-end gap-3">
+            <label className="text-xs text-neutral-300">Nuevo tipo de servicio<input required maxLength={150} value={servicioNombre} onChange={e => setServicioNombre(e.target.value)} className="block bg-neutral-950 text-white border border-neutral-700 rounded-lg p-2 mt-1" /></label>
+            <label className="text-xs text-neutral-300">Categoría<select value={servicioCategoria} onChange={e => setServicioCategoria(e.target.value)} className="block bg-neutral-950 text-white border border-neutral-700 rounded-lg p-2 mt-1"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option><option value="especializado">Especializado</option></select></label>
+            <button className="bg-amber-400 text-black text-xs font-bold rounded-lg px-3 py-2">Crear servicio</button>
+          </form>
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {loadingRecetas ? (
               <div className="col-span-full py-12 text-center text-neutral-500 text-xs">
@@ -829,18 +853,6 @@ export default function InsumosView({ token: tokenProp, user }) {
 
               <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-xl flex items-center justify-between">
                 <div>
-                  <p className="text-xs text-neutral-400 font-medium">Unidades Totales Consumidas</p>
-                  <h3 className="text-2xl font-black text-emerald-400 mt-1">
-                    {parseFloat(reporteData.resumen?.total_unidades_consumidas || 0)}
-                  </h3>
-                </div>
-                <div className="bg-emerald-500/10 p-3 rounded-xl text-emerald-400 border border-emerald-500/20">
-                  <Package className="w-6 h-6" />
-                </div>
-              </div>
-
-              <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-xl flex items-center justify-between">
-                <div>
                   <p className="text-xs text-neutral-400 font-medium">Items de Insumo Utilizados</p>
                   <h3 className="text-2xl font-black text-amber-400 mt-1">
                     {reporteData.resumen?.total_registros_consumo || 0}
@@ -890,7 +902,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                           <td className="px-3 py-2.5 font-bold text-white">{row.area}</td>
                           <td className="px-3 py-2.5 text-center font-mono">{row.mantenimientos_count}</td>
                           <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-400">
-                            {parseFloat(row.unidades_consumidas)}
+                            {parseFloat(row.unidades_consumidas)} {row.unidad_medida}
                           </td>
                         </tr>
                       ))
@@ -904,7 +916,7 @@ export default function InsumosView({ token: tokenProp, user }) {
             <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden p-4 space-y-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
                 <Package className="w-4 h-4 text-[#e6b520]" />
-                <span>Insumos de Mayor Consumo</span>
+                <span>Consumo por Insumo</span>
               </h3>
 
               <div className="overflow-x-auto">
@@ -1126,6 +1138,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                     step="0.01"
                     required
                     value={insumoForm.stock_actual}
+                  disabled={Boolean(editingInsumo)}
                     onChange={(e) => setInsumoForm({ ...insumoForm, stock_actual: e.target.value })}
                     className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-mono font-bold"
                   />
@@ -1202,8 +1215,15 @@ export default function InsumosView({ token: tokenProp, user }) {
 
             <form onSubmit={handleSaveReabastecer} className="space-y-4 text-xs">
               <div>
+                <label className="block font-bold text-neutral-300 font-mono mb-1">Cantidad expresada en:</label>
+                <select value={reabastecerForm.modo_cantidad || 'unidades'} onChange={(e) => setReabastecerForm({ ...reabastecerForm, modo_cantidad: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800">
+                  <option value="unidades">Unidades de {reabastecerItem.unidad_medida}</option>
+                  <option value="presentaciones">Presentaciones de {reabastecerItem.presentacion} {reabastecerItem.unidad_medida}</option>
+                </select>
+              </div>
+              <div>
                 <label className="block font-bold text-neutral-300 font-mono mb-1">
-                  Cantidad a Ingresar ({reabastecerItem.unidad_medida}) *:
+                  Cantidad a ingresar *:
                 </label>
                 <input
                   type="number"
@@ -1214,6 +1234,18 @@ export default function InsumosView({ token: tokenProp, user }) {
                   onChange={(e) => setReabastecerForm({ ...reabastecerForm, cantidad: e.target.value })}
                   className="w-full bg-neutral-950 text-white text-base px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-emerald-500 font-mono font-bold"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-neutral-300">Número de lote (opcional)
+                  <input value={reabastecerForm.numero_lote || ''} onChange={(e) => setReabastecerForm({ ...reabastecerForm, numero_lote: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800" />
+                </label>
+                <label className="text-neutral-300">Proveedor (opcional)
+                  <input value={reabastecerForm.proveedor || ''} onChange={(e) => setReabastecerForm({ ...reabastecerForm, proveedor: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800" />
+                </label>
+                <label className="text-neutral-300">Caducidad (opcional)
+                  <input type="date" value={reabastecerForm.fecha_caducidad || ''} onChange={(e) => setReabastecerForm({ ...reabastecerForm, fecha_caducidad: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800" />
+                </label>
               </div>
 
               <div>
@@ -1282,7 +1314,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                   <label className="block font-bold text-neutral-300 font-mono mb-1">Tipo de Mantenimiento:</label>
                   <select
                     value={recetaForm.tipo_mantenimiento}
-                    onChange={(e) => setRecetaForm({ ...recetaForm, tipo_mantenimiento: e.target.value })}
+                    onChange={(e) => setRecetaForm({ ...recetaForm, tipo_mantenimiento: e.target.value, servicio_id: '' })}
                     className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
                   >
                     <option value="preventivo">Preventivo</option>
@@ -1291,6 +1323,13 @@ export default function InsumosView({ token: tokenProp, user }) {
                   </select>
                 </div>
               </div>
+
+              <label className="block text-neutral-300 font-bold">Servicio asociado (opcional)
+                <select value={recetaForm.servicio_id || ''} onChange={e => setRecetaForm({ ...recetaForm, servicio_id: e.target.value })} className="block w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 mt-1">
+                  <option value="">Sin servicio asociado</option>
+                  {servicios.filter(s => s.categoria === recetaForm.tipo_mantenimiento).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                </select>
+              </label>
 
               <div>
                 <label className="block font-bold text-neutral-300 font-mono mb-1">Descripción de la Plantilla:</label>

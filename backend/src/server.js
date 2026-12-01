@@ -578,6 +578,21 @@ async function initDatabase() {
       ON CONFLICT (insumo_id, centro_stock_id) DO NOTHING;
     `);
 
+    // Migración idempotente de inventario: incluye bloqueo entre instancias.
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261201_lotes_insumos.sql'), 'utf8'));
+    const recipeMigrationClient = await pool.connect();
+    try {
+      await recipeMigrationClient.query('BEGIN');
+      await recipeMigrationClient.query("SELECT pg_advisory_xact_lock(hashtext('recetas_versiones_v1'))");
+      await recipeMigrationClient.query(fs.readFileSync(path.join(__dirname, '../migrations/20261201_recetas_versiones.sql'), 'utf8'));
+      await recipeMigrationClient.query('COMMIT');
+    } catch (error) {
+      await recipeMigrationClient.query('ROLLBACK');
+      throw error;
+    } finally {
+      recipeMigrationClient.release();
+    }
+
     // 6.5. Limpieza de duplicados en la tabla empleados
     await pool.query(`
       DO $$

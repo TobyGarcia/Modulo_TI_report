@@ -6,7 +6,12 @@ const router = express.Router();
 // El inventario y sus movimientos son de uso interno del personal de TI.
 router.use(authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'));
 const STOCK_CENTERS = new Set(['PERU', 'YL']);
-const normalizeCenter = (value) => STOCK_CENTERS.has(String(value || '').toUpperCase()) ? String(value).toUpperCase() : 'PERU';
+const normalizeCenter = (value) => STOCK_CENTERS.has(String(value || 'PERU').toUpperCase()) ? String(value || 'PERU').toUpperCase() : null;
+router.use((req, res, next) => {
+  const centro = req.body?.centro_stock_id ?? req.query?.centro_stock_id;
+  if (centro != null && !normalizeCenter(centro)) return res.status(400).json({ error: 'Centro de stock inválido' });
+  next();
+});
 
 // Helper para generar código automático de insumo si no viene especificado
 async function generarCodigoInsumo() {
@@ -32,7 +37,7 @@ router.get('/', authenticateToken, async (req, res) => {
         $1 AS centro_stock_id,
         CASE WHEN COALESCE(s.stock_actual, 0) <= COALESCE(s.stock_minimo, i.stock_minimo) THEN true ELSE false END as es_bajo_stock
       FROM insumos i
-      JOIN stock_insumos_centros s ON s.insumo_id = i.id AND s.centro_stock_id = $1
+      LEFT JOIN stock_insumos_centros s ON s.insumo_id = i.id AND s.centro_stock_id = $1
       WHERE i.estado = 'activo'
     `;
     const params = [centro];
@@ -107,7 +112,10 @@ router.post('/', authenticateToken, async (req, res) => {
     }
 
     const codInsumo = codigo || (await generarCodigoInsumo());
-    const stockInicial = parseFloat(stock_actual) || 0;
+    const stockInicial = Number(stock_actual ?? 0);
+    if (!Number.isFinite(stockInicial) || stockInicial < 0 || (String(unidad_medida || 'Pza').toLowerCase() === 'pza' && !Number.isInteger(stockInicial))) {
+      return res.status(400).json({ error: 'Stock inicial inválido; las piezas deben ser enteras' });
+    }
 
     const centro = normalizeCenter(centro_stock_id);
     const client = await pool.connect();
@@ -128,7 +136,7 @@ router.post('/', authenticateToken, async (req, res) => {
       categoria || 'General',
       unidad_medida || 'Pza',
       parseFloat(presentacion) || 1.00,
-      stockInicial,
+      0, // El saldo real vive únicamente en stock_insumos_centros.
       parseFloat(stock_minimo) || 1.00
     ];
 
@@ -137,6 +145,8 @@ router.post('/', authenticateToken, async (req, res) => {
 
     // Si inició con stock > 0, registrar movimiento de inventario inicial
     if (stockInicial > 0) {
+      await client.query(`INSERT INTO lotes_insumos (insumo_id, centro_stock_id, cantidad_inicial, cantidad_disponible)
+        VALUES ($1, $2, $3, $3)`, [nuevoInsumo.id, centro, stockInicial]);
       await client.query(`INSERT INTO stock_insumos_centros (insumo_id, centro_stock_id, stock_actual, stock_minimo)
         VALUES ($1, $2, $3, $4)`, [nuevoInsumo.id, centro, stockInicial, parseFloat(stock_minimo) || 1]);
       await client.query(`INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, usuario_id, motivo)
@@ -159,6 +169,7 @@ router.post('/', authenticateToken, async (req, res) => {
 
 // Editar insumo existente
 router.put('/:id', authenticateToken, async (req, res) => {
+  const client = await pool.connect();
   try {
     const { id } = req.params;
     const {
@@ -181,11 +192,10 @@ router.put('/:id', authenticateToken, async (req, res) => {
         categoria = $4,
         unidad_medida = $5,
         presentacion = $6,
-        stock_actual = $7,
-        stock_minimo = $8,
-        estado = $9,
+        stock_minimo = $7,
+        estado = $8,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $10
+      WHERE id = $9
       RETURNING *;
     `;
 
@@ -196,27 +206,32 @@ router.put('/:id', authenticateToken, async (req, res) => {
       categoria || 'General',
       unidad_medida || 'Pza',
       parseFloat(presentacion) || 1.00,
-      parseFloat(stock_actual) || 0,
       parseFloat(stock_minimo) || 1.00,
       estado || 'activo',
       parseInt(id, 10)
     ];
 
-    const result = await pool.query(query, values);
+    await client.query('BEGIN');
+    const result = await client.query(query, values);
     if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Insumo no encontrado' });
     }
     const centro = normalizeCenter(centro_stock_id);
-    await pool.query(`
+    await client.query(`
       INSERT INTO stock_insumos_centros (insumo_id, centro_stock_id, stock_actual, stock_minimo)
-      VALUES ($1, $2, $3, $4)
+      VALUES ($1, $2, 0, $3)
       ON CONFLICT (insumo_id, centro_stock_id) DO UPDATE
-      SET stock_actual = EXCLUDED.stock_actual, stock_minimo = EXCLUDED.stock_minimo, updated_at = CURRENT_TIMESTAMP
-    `, [parseInt(id, 10), centro, parseFloat(stock_actual) || 0, parseFloat(stock_minimo) || 1]);
+      SET stock_minimo = EXCLUDED.stock_minimo, updated_at = CURRENT_TIMESTAMP
+    `, [parseInt(id, 10), centro, parseFloat(stock_minimo) || 1]);
+    await client.query('COMMIT');
     res.json(result.rows[0]);
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error('Error al actualizar insumo:', err);
     res.status(500).json({ error: 'Error al actualizar insumo' });
+  } finally {
+    client.release();
   }
 });
 
@@ -240,15 +255,28 @@ router.post('/:id/reabastecer', authenticateToken, async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { cantidad, motivo, centro_stock_id } = req.body;
-    const qty = parseFloat(cantidad);
+    const { cantidad, motivo, centro_stock_id, modo_cantidad, numero_lote, proveedor, fecha_caducidad } = req.body;
+    const cantidadCapturada = Number(cantidad);
     const centro = normalizeCenter(centro_stock_id);
 
-    if (isNaN(qty) || qty <= 0) {
+    if (!Number.isFinite(cantidadCapturada) || cantidadCapturada <= 0 || !['unidades', 'presentaciones'].includes(modo_cantidad || 'unidades')) {
       return res.status(400).json({ error: 'La cantidad a reabastecer debe ser un número mayor a cero' });
     }
+    if (fecha_caducidad && !/^\d{4}-\d{2}-\d{2}$/.test(fecha_caducidad)) return res.status(400).json({ error: 'Fecha de caducidad inválida' });
 
     await client.query('BEGIN');
+
+    const item = await client.query("SELECT unidad_medida, presentacion FROM insumos WHERE id = $1 AND estado = 'activo' FOR UPDATE", [parseInt(id, 10)]);
+    if (!item.rows.length) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Insumo no encontrado' }); }
+    const qty = cantidadCapturada * ((modo_cantidad === 'presentaciones') ? Number(item.rows[0].presentacion) : 1);
+    if (!Number.isFinite(qty) || qty <= 0 || Math.abs(qty * 100 - Math.round(qty * 100)) > 1e-7 || (String(item.rows[0].unidad_medida).toLowerCase() === 'pza' && !Number.isInteger(qty))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Cantidad inválida: máximo dos decimales y piezas enteras' });
+    }
+    const lote = await client.query(`INSERT INTO lotes_insumos
+      (insumo_id, centro_stock_id, numero_lote, cantidad_inicial, cantidad_disponible, proveedor, fecha_caducidad)
+      VALUES ($1, $2, $3, $4, $4, $5, $6) RETURNING *`,
+      [parseInt(id, 10), centro, numero_lote?.trim() || null, qty, proveedor?.trim() || null, fecha_caducidad || null]);
 
     // Aumentar el stock actual
     const updateRes = await client.query(`
@@ -272,7 +300,7 @@ router.post('/:id/reabastecer', authenticateToken, async (req, res) => {
     `, [parseInt(id, 10), centro, qty, req.user.id, motivo || 'Reabastecimiento de inventario']);
 
     await client.query('COMMIT');
-    res.json({ message: 'Stock reabastecido con éxito', insumo: updateRes.rows[0] });
+    res.json({ message: 'Stock reabastecido con éxito', insumo: updateRes.rows[0], lote: lote.rows[0] });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error al reabastecer insumo:', err);
@@ -313,11 +341,55 @@ router.get('/historial/movimientos', authenticateToken, async (req, res) => {
 // 2. RECETAS DE MANTENIMIENTO (BOM - BILL OF MATERIALS)
 // -------------------------------------------------------------
 
+router.get('/servicios/list', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT id, nombre, categoria FROM tipos_servicio_mantenimiento WHERE activo ORDER BY nombre');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error al consultar tipos de servicio:', err);
+    res.status(500).json({ error: 'Error al consultar tipos de servicio' });
+  }
+});
+
+router.post('/servicios/list', authorizeRoles('admin', 'supervisor'), async (req, res) => {
+  const { nombre, categoria } = req.body;
+  if (typeof nombre !== 'string' || !nombre.trim() || nombre.trim().length > 150 || !['preventivo', 'correctivo', 'especializado'].includes(categoria)) {
+    return res.status(400).json({ error: 'Indica nombre y categoría válidos' });
+  }
+  try {
+    const result = await pool.query('INSERT INTO tipos_servicio_mantenimiento (nombre, categoria) VALUES ($1, $2) RETURNING id, nombre, categoria', [nombre.trim(), categoria]);
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un servicio con ese nombre' });
+    console.error('Error al crear tipo de servicio:', err);
+    res.status(500).json({ error: 'Error al crear tipo de servicio' });
+  }
+});
+
+function recetaValida({ nombre, tipo_mantenimiento, insumos }) {
+  return typeof nombre === 'string' && nombre.trim() && ['preventivo', 'correctivo', 'especializado'].includes(tipo_mantenimiento)
+    && Array.isArray(insumos) && insumos.length > 0
+    && insumos.every(item => Number.isInteger(Number(item.insumo_id)) && Number(item.insumo_id) > 0 && Number.isFinite(Number(item.cantidad)) && Number(item.cantidad) > 0)
+    && new Set(insumos.map(item => Number(item.insumo_id))).size === insumos.length;
+}
+
+async function guardarVersionReceta(client, id) {
+  await client.query(`
+    INSERT INTO recetas_versiones (receta_id, version, nombre, tipo_mantenimiento, descripcion, insumos, servicio_nombre)
+    SELECT r.id, COALESCE((SELECT MAX(v.version) FROM recetas_versiones v WHERE v.receta_id = r.id), 0) + 1,
+           r.nombre, r.tipo_mantenimiento, r.descripcion,
+           COALESCE((SELECT jsonb_agg(jsonb_build_object('insumo_id', ri.insumo_id, 'cantidad', ri.cantidad) ORDER BY ri.id)
+                     FROM receta_insumos ri WHERE ri.receta_id = r.id), '[]'::jsonb), s.nombre
+    FROM recetas_mantenimiento r LEFT JOIN tipos_servicio_mantenimiento s ON s.id = r.servicio_id WHERE r.id = $1
+  `, [id]);
+}
+
 // Listar todas las recetas con sus insumos
 router.get('/recetas/list', authenticateToken, async (req, res) => {
   try {
     const recetasRes = await pool.query(`
-      SELECT * FROM recetas_mantenimiento ORDER BY nombre ASC
+      SELECT r.*, (SELECT v.id FROM recetas_versiones v WHERE v.receta_id = r.id ORDER BY v.version DESC LIMIT 1) AS receta_version_id
+      FROM recetas_mantenimiento r ORDER BY r.nombre ASC
     `);
 
     const recetas = recetasRes.rows;
@@ -332,7 +404,7 @@ router.get('/recetas/list', authenticateToken, async (req, res) => {
           i.nombre as insumo_nombre,
           i.unidad_medida,
           i.presentacion,
-          i.stock_actual
+          (SELECT COALESCE(SUM(s.stock_actual), 0) FROM stock_insumos_centros s WHERE s.insumo_id = i.id) AS stock_actual
         FROM receta_insumos ri
         JOIN insumos i ON ri.insumo_id = i.id
         WHERE ri.receta_id = $1
@@ -352,19 +424,24 @@ router.get('/recetas/list', authenticateToken, async (req, res) => {
 router.post('/recetas/list', authenticateToken, async (req, res) => {
   const client = await pool.connect();
   try {
-    const { nombre, tipo_mantenimiento, descripcion, insumos } = req.body;
+    const { nombre, tipo_mantenimiento, descripcion, insumos, servicio_id } = req.body;
 
-    if (!nombre || !tipo_mantenimiento) {
-      return res.status(400).json({ error: 'El nombre y tipo de mantenimiento son requeridos' });
+    if (!recetaValida(req.body)) {
+      return res.status(400).json({ error: 'Indica nombre, tipo y materiales válidos, sin duplicados' });
     }
 
     await client.query('BEGIN');
 
+    if (servicio_id && !(await client.query('SELECT 1 FROM tipos_servicio_mantenimiento WHERE id = $1 AND categoria = $2 AND activo', [servicio_id, tipo_mantenimiento])).rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El servicio no existe o no corresponde al tipo seleccionado' });
+    }
+
     const recetaRes = await client.query(`
-      INSERT INTO recetas_mantenimiento (nombre, tipo_mantenimiento, descripcion)
-      VALUES ($1, $2, $3)
+      INSERT INTO recetas_mantenimiento (nombre, tipo_mantenimiento, descripcion, servicio_id)
+      VALUES ($1, $2, $3, $4)
       RETURNING *;
-    `, [nombre.trim(), tipo_mantenimiento, descripcion || '']);
+    `, [nombre.trim(), tipo_mantenimiento, descripcion || '', servicio_id || null]);
 
     const nuevaReceta = recetaRes.rows[0];
 
@@ -379,6 +456,7 @@ router.post('/recetas/list', authenticateToken, async (req, res) => {
       }
     }
 
+    await guardarVersionReceta(client, nuevaReceta.id);
     await client.query('COMMIT');
 
     const finalItemsRes = await pool.query(`
@@ -406,19 +484,27 @@ router.put('/recetas/list/:id', authenticateToken, async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
-    const { nombre, tipo_mantenimiento, descripcion, insumos } = req.body;
+    const { nombre, tipo_mantenimiento, descripcion, insumos, servicio_id } = req.body;
+
+    if (!recetaValida(req.body)) return res.status(400).json({ error: 'Indica nombre, tipo y materiales válidos, sin duplicados' });
 
     await client.query('BEGIN');
+
+    if (servicio_id && !(await client.query('SELECT 1 FROM tipos_servicio_mantenimiento WHERE id = $1 AND categoria = $2 AND activo', [servicio_id, tipo_mantenimiento])).rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El servicio no existe o no corresponde al tipo seleccionado' });
+    }
 
     const updateRes = await client.query(`
       UPDATE recetas_mantenimiento
       SET nombre = $1,
           tipo_mantenimiento = $2,
           descripcion = $3,
+          servicio_id = $5,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $4
       RETURNING *;
-    `, [nombre, tipo_mantenimiento, descripcion || '', parseInt(id, 10)]);
+    `, [nombre, tipo_mantenimiento, descripcion || '', parseInt(id, 10), servicio_id || null]);
 
     if (updateRes.rows.length === 0) {
       await client.query('ROLLBACK');
@@ -438,6 +524,7 @@ router.put('/recetas/list/:id', authenticateToken, async (req, res) => {
       }
     }
 
+    await guardarVersionReceta(client, parseInt(id, 10));
     await client.query('COMMIT');
 
     const finalItemsRes = await pool.query(`
@@ -483,7 +570,7 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
   try {
     const { fecha_inicio, fecha_fin, area, empresa, tipo_mantenimiento } = req.query;
 
-    let whereClause = " WHERE m.estado = 'completado'";
+    let whereClause = " WHERE m.estado IN ('completado', 'realizado')";
     const params = [];
     let pIdx = 1;
 
@@ -511,10 +598,9 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
     const resumenQuery = `
       SELECT 
         COUNT(DISTINCT m.id) as total_mantenimientos,
-        COUNT(DISTINCT mi.id) as total_registros_consumo,
-        COALESCE(SUM(mi.cantidad), 0) as total_unidades_consumidas
+        COUNT(DISTINCT mi.id) as total_registros_consumo
       FROM mantenimientos m
-      JOIN mantenimientos_insumos mi ON mi.mantenimiento_id = m.id
+      JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
       JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
     `;
@@ -523,28 +609,32 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
     const consumoPorAreaQuery = `
       SELECT 
         COALESCE(NULLIF(TRIM(m.area_responsable), ''), NULLIF(TRIM(e.area), ''), 'General') as area,
+        i.unidad_medida,
         COUNT(DISTINCT m.id) as mantenimientos_count,
         COALESCE(SUM(mi.cantidad), 0) as unidades_consumidas
       FROM mantenimientos m
-      JOIN mantenimientos_insumos mi ON mi.mantenimiento_id = m.id
+      JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
+      JOIN insumos i ON i.id = mi.insumo_id
       JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
-      GROUP BY COALESCE(NULLIF(TRIM(m.area_responsable), ''), NULLIF(TRIM(e.area), ''), 'General')
-      ORDER BY unidades_consumidas DESC;
+      GROUP BY COALESCE(NULLIF(TRIM(m.area_responsable), ''), NULLIF(TRIM(e.area), ''), 'General'), i.unidad_medida
+      ORDER BY area, i.unidad_medida;
     `;
     const areaRes = await pool.query(consumoPorAreaQuery, params);
 
     const consumoPorTipoQuery = `
       SELECT 
         m.tipo_mantenimiento,
+        i.unidad_medida,
         COUNT(DISTINCT m.id) as mantenimientos_count,
         COALESCE(SUM(mi.cantidad), 0) as unidades_consumidas
       FROM mantenimientos m
-      JOIN mantenimientos_insumos mi ON mi.mantenimiento_id = m.id
+      JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
+      JOIN insumos i ON i.id = mi.insumo_id
       JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
-      GROUP BY m.tipo_mantenimiento
-      ORDER BY unidades_consumidas DESC;
+      GROUP BY m.tipo_mantenimiento, i.unidad_medida
+      ORDER BY m.tipo_mantenimiento, i.unidad_medida;
     `;
     const tipoRes = await pool.query(consumoPorTipoQuery, params);
 
@@ -560,13 +650,12 @@ router.get('/reportes/consumo', authenticateToken, async (req, res) => {
         COALESCE(SUM(mi.cantidad), 0) as cantidad_consumida,
         COUNT(DISTINCT m.id) as usos_mantenimiento_count
       FROM mantenimientos m
-      JOIN mantenimientos_insumos mi ON mi.mantenimiento_id = m.id
+      JOIN mantenimiento_insumos mi ON mi.mantenimiento_id = m.id
       JOIN insumos i ON mi.insumo_id = i.id
       JOIN equipos e ON m.equipo_id = e.id
       ${whereClause}
       GROUP BY i.id, i.codigo, i.nombre, i.categoria, i.unidad_medida, i.presentacion, i.stock_actual
-      ORDER BY cantidad_consumida DESC
-      LIMIT 10;
+      ORDER BY i.nombre;
     `;
     const topRes = await pool.query(topInsumosQuery, params);
 

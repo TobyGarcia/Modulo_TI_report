@@ -1,4 +1,5 @@
 const express = require('express');
+const { consumir } = require('../services/stock-consumo.service');
 const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
@@ -890,24 +891,17 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
 
       // Descontar insumos del catálogo si se enviaron
       if (Array.isArray(insumos_consumidos) && insumos_consumidos.length > 0) {
-        const centroStockId = await getStockCenterForEquipment(client, ticket.equipo_id);
-        for (const item of insumos_consumidos) {
-          if (item.insumo_id && Number(item.cantidad) > 0) {
-            await client.query(`
-              INSERT INTO mantenimiento_insumos (mantenimiento_id, insumo_id, cantidad)
-              VALUES ($1, $2, $3);
-            `, [mantenimientoId, item.insumo_id, Number(item.cantidad)]);
-
-            await client.query(`
-              UPDATE stock_insumos_centros
-              SET stock_actual = GREATEST(0, stock_actual - $1), updated_at = CURRENT_TIMESTAMP
-              WHERE insumo_id = $2 AND centro_stock_id = $3;
-            `, [Number(item.cantidad), item.insumo_id, centroStockId]);
-
-            await client.query(`
-              INSERT INTO movimientos_insumos (insumo_id, centro_stock_id, tipo_movimiento, cantidad, mantenimiento_id, usuario_id, motivo)
-              VALUES ($1, $2, 'salida_mantenimiento', $3, $4, $5, $6);
-            `, [item.insumo_id, centroStockId, Number(item.cantidad), mantenimientoId, req.user.id, `Consumo por Ticket ${ticket.folio}`]);
+        const centroStockId = String(req.body.centro_stock_id || '').toUpperCase();
+        if (!['PERU', 'YL'].includes(centroStockId)) {
+          const error = new Error('Selecciona un centro de stock válido'); error.status = 400; throw error;
+        }
+        await client.query('UPDATE mantenimientos SET centro_stock_id = $1 WHERE id = $2', [centroStockId, mantenimientoId]);
+        for (const item of [...insumos_consumidos].sort((a, b) => Number(a.insumo_id) - Number(b.insumo_id))) {
+          if (!Number.isInteger(Number(item.insumo_id)) || Number(item.insumo_id) <= 0 || !Number.isFinite(Number(item.cantidad)) || Number(item.cantidad) <= 0) {
+            const error = new Error('Insumo o cantidad inválidos'); error.status = 400; throw error;
+          }
+          {
+            await consumir(client, mantenimientoId, Number(item.insumo_id), centroStockId, Number(item.cantidad), req.user.id);
           }
         }
       }
@@ -941,7 +935,7 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error al resolver ticket:', err);
-    res.status(500).json({ error: err.message || 'Error al completar el ticket' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Error al completar el ticket' });
   } finally {
     client.release();
   }

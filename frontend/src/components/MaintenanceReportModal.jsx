@@ -73,6 +73,7 @@ export default function MaintenanceReportModal({
     id: null,
     equipo_id: '',
     tipo_mantenimiento: 'preventivo',
+    receta_version_id: null,
     turno: 'Matutino',
     empleado_responsable: '',
     area_responsable: '',
@@ -87,6 +88,7 @@ export default function MaintenanceReportModal({
     trabajo_realizado: '',
     material_utilizado: '',
     insumos_usados: [],
+    centro_stock_id: '',
     imagenes_evidencia: [],
     firma_responsable: null,
     firma_tecnico: null,
@@ -102,12 +104,6 @@ export default function MaintenanceReportModal({
     if (!isOpen) return;
 
     const token = localStorage.getItem('jwt_token') || localStorage.getItem('token');
-    const centroStock = String(equipment?.ciudad || '').toUpperCase().includes('YL') ? 'YL' : 'PERU';
-    fetch(`/api/insumos?centro_stock_id=${centroStock}`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(res => res.json())
-      .then(data => Array.isArray(data) && setCatalogInsumos(data))
-      .catch(err => console.error('Error al cargar catálogo de insumos:', err));
-
     fetch('/api/insumos/recetas/list', { headers: { Authorization: `Bearer ${token}` } })
       .then(res => res.json())
       .then(data => Array.isArray(data) && setCatalogRecetas(data))
@@ -144,6 +140,7 @@ export default function MaintenanceReportModal({
         id: existingMaintenance?.id || null,
         equipo_id: activeEq.id,
         tipo_mantenimiento: existingMaintenance?.tipo_mantenimiento || 'preventivo',
+        receta_version_id: existingMaintenance?.receta_version_id || null,
         turno: existingMaintenance?.turno || 'Matutino',
         empleado_responsable: existingMaintenance?.empleado_responsable || activeEq.personal_asignado || '',
         area_responsable: existingMaintenance?.area_responsable || activeEq.area || '',
@@ -158,6 +155,7 @@ export default function MaintenanceReportModal({
         trabajo_realizado: existingMaintenance?.trabajo_realizado || '',
         material_utilizado: existingMaintenance?.material_utilizado || '',
         insumos_usados: existingMaintenance?.insumos_usados || [],
+        centro_stock_id: existingMaintenance?.centro_stock_id || '',
         imagenes_evidencia: existingMaintenance?.imagenes_evidencia
           ? (typeof existingMaintenance.imagenes_evidencia === 'string'
             ? JSON.parse(existingMaintenance.imagenes_evidencia)
@@ -170,6 +168,15 @@ export default function MaintenanceReportModal({
     }
     setEqSearchFilter('');
   }, [isOpen, equipment?.id, existingMaintenance?.id]);
+
+  useEffect(() => {
+    if (!isOpen || !formData.centro_stock_id) { setCatalogInsumos([]); return; }
+    const token = localStorage.getItem('jwt_token') || localStorage.getItem('token');
+    fetch(`/api/insumos?centro_stock_id=${encodeURIComponent(formData.centro_stock_id)}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => res.json())
+      .then(data => setCatalogInsumos(Array.isArray(data) ? data : []))
+      .catch(err => { setCatalogInsumos([]); console.error('Error al cargar catálogo de insumos:', err); });
+  }, [isOpen, formData.centro_stock_id]);
 
   // Auto-cargar la receta predefinida (ej. "Preventivo Basíco") cuando no hay insumos cargados aún
   useEffect(() => {
@@ -368,6 +375,10 @@ export default function MaintenanceReportModal({
       alert('Por favor ingrese la descripción del trabajo realizado.');
       return;
     }
+    if (formData.insumos_usados?.length && !formData.centro_stock_id) {
+      alert('Selecciona el centro de costo de los insumos.');
+      return;
+    }
     if (DRAFT_KEY) {
       try {
         localStorage.removeItem(DRAFT_KEY);
@@ -460,7 +471,7 @@ export default function MaintenanceReportModal({
               <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo Mantenimiento</label>
               <select
                 value={formData.tipo_mantenimiento}
-                onChange={(e) => updateFormField('tipo_mantenimiento', e.target.value)}
+                onChange={(e) => { updateFormField('tipo_mantenimiento', e.target.value); updateFormField('receta_version_id', null); }}
                 className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-indigo-500 bg-white"
               >
                 <option value="preventivo">Preventivo</option>
@@ -610,6 +621,14 @@ export default function MaintenanceReportModal({
               </select>
             </div>
 
+            <div>
+              <label className="block text-xs font-bold text-amber-900 mb-1" htmlFor="centro-stock-reporte">Centro de costo de los insumos</label>
+              <select id="centro-stock-reporte" value={formData.centro_stock_id || ''} onChange={e => updateFormField('centro_stock_id', e.target.value)} disabled={Boolean(existingMaintenance?.centro_stock_id)} className="w-full text-xs p-2.5 rounded-xl border border-indigo-300 bg-white">
+                <option value="">Selecciona un centro</option>
+                <option value="PERU">Base Perú</option>
+                <option value="YL">Base YL</option>
+              </select>
+            </div>
             {/* Cargar Receta de Mantenimiento & Descuento de Almacén */}
             {catalogRecetas.length > 0 && (
               <div>
@@ -628,6 +647,8 @@ export default function MaintenanceReportModal({
                         cantidad: item.cantidad
                       }));
                       updateFormField('insumos_usados', insumosFormatted);
+                      updateFormField('receta_version_id', receta.receta_version_id || null);
+                      updateFormField('tipo_mantenimiento', receta.tipo_mantenimiento);
                       const textoMateriales = receta.insumos
                         .map(i => `${i.insumo_nombre} (${i.cantidad} ${i.unidad_medida})`)
                         .join(', ');

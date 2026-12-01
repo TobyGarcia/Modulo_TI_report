@@ -1,11 +1,11 @@
 const express = require('express');
 const pool = require('../config/db');
-const { authenticateToken } = require('../middleware/auth.middleware');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
 
 // Todas las rutas de dashboard requieren autenticación
-router.use(authenticateToken);
+router.use(authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'));
 
 // Obtener estadísticas y KPIs para el Dashboard de Inicio
 router.get('/stats', async (req, res) => {
@@ -19,8 +19,9 @@ router.get('/stats', async (req, res) => {
     const mantenimientosMesQuery = pool.query(`
       SELECT COUNT(*) 
       FROM mantenimientos 
-      WHERE estado = 'realizado' 
+      WHERE estado IN ('realizado', 'completado')
         AND fecha_realizado >= date_trunc('month', CURRENT_DATE)
+        AND fecha_realizado < date_trunc('month', CURRENT_DATE) + interval '1 month'
     `);
 
     // 2. Conteo de Equipos por Categoría (Tipos de Equipo)
@@ -52,9 +53,11 @@ router.get('/stats', async (req, res) => {
       SELECT 
         COUNT(CASE WHEN tipo_mantenimiento ILIKE 'preventivo%' THEN 1 END)::int as preventivos,
         COUNT(CASE WHEN tipo_mantenimiento ILIKE 'correctivo%' THEN 1 END)::int as correctivos,
-        COUNT(CASE WHEN estado = 'realizado' THEN 1 END)::int as realizados,
+        COUNT(CASE WHEN estado IN ('realizado', 'completado') THEN 1 END)::int as realizados,
         COUNT(CASE WHEN estado = 'programado' OR estado = 'pendiente' THEN 1 END)::int as programados,
-        COUNT(CASE WHEN estado = 'en_proceso' THEN 1 END)::int as en_proceso
+        COUNT(CASE WHEN estado = 'en_proceso' THEN 1 END)::int as en_proceso,
+        COUNT(*) FILTER (WHERE tipo_mantenimiento ILIKE 'preventivo%' AND estado IN ('realizado', 'completado'))::int AS preventivos_completados,
+        COUNT(*) FILTER (WHERE tipo_mantenimiento ILIKE 'preventivo%' AND estado IN ('realizado', 'completado', 'programado', 'pendiente', 'en_proceso'))::int AS preventivos_evaluados
       FROM mantenimientos
     `);
 
@@ -83,6 +86,21 @@ router.get('/stats', async (req, res) => {
       LIMIT 10
     `);
 
+    // Agrupar cada insumo por separado, sin sumar unidades incompatibles.
+    const consumoMaterialesQuery = pool.query(`
+      SELECT COALESCE(NULLIF(TRIM(m.area_responsable), ''), 'Sin área') AS area,
+             COALESCE(NULLIF(TRIM(m.empleado_responsable), ''), 'Sin responsable') AS responsable,
+             COALESCE(m.centro_stock_id, 'Sin identificar') AS centro,
+             i.id AS insumo_id, i.nombre AS insumo, i.unidad_medida,
+             SUM(mi.cantidad) AS cantidad
+      FROM mantenimiento_insumos mi
+      JOIN mantenimientos m ON m.id = mi.mantenimiento_id
+      JOIN insumos i ON i.id = mi.insumo_id
+      WHERE m.estado IN ('realizado', 'completado')
+      GROUP BY 1, 2, 3, i.id, i.nombre, i.unidad_medida
+      ORDER BY area, responsable, centro, i.nombre
+    `);
+
     const [
       totalEquiposRes,
       totalEmpleadosRes,
@@ -91,7 +109,8 @@ router.get('/stats', async (req, res) => {
       porCategoriaRes,
       porEstadoRes,
       kpisMantenimientoRes,
-      proximosMantenimientosRes
+      proximosMantenimientosRes,
+      consumoMaterialesRes
     ] = await Promise.all([
       totalEquiposQuery,
       totalEmpleadosQuery,
@@ -100,7 +119,8 @@ router.get('/stats', async (req, res) => {
       porCategoriaQuery,
       porEstadoQuery,
       kpisMantenimientoQuery,
-      proximosMantenimientosQuery
+      proximosMantenimientosQuery,
+      consumoMaterialesQuery
     ]);
 
     const totalEquipos = parseInt(totalEquiposRes.rows[0].count, 10) || 0;
@@ -116,10 +136,10 @@ router.get('/stats', async (req, res) => {
       en_proceso: 0
     };
 
-    const totalPreventivos = kpisMant.preventivos;
-    const cumplimientoPreventivo = totalPreventivos > 0 
-      ? Math.round((kpisMant.realizados / (kpisMant.realizados + kpisMant.programados || 1)) * 100) 
-      : 100;
+    // Proporción histórica de preventivos completados entre preventivos activos o completados.
+    const cumplimientoPreventivo = kpisMant.preventivos_evaluados > 0
+      ? Math.round((kpisMant.preventivos_completados / kpisMant.preventivos_evaluados) * 100)
+      : null;
 
     res.json({
       resumen: {
@@ -134,7 +154,8 @@ router.get('/stats', async (req, res) => {
         ...kpisMant,
         cumplimientoPreventivo
       },
-      proximosMantenimientos: proximosMantenimientosRes.rows
+      proximosMantenimientos: proximosMantenimientosRes.rows,
+      consumoMateriales: consumoMaterialesRes.rows
     });
   } catch (err) {
     console.error('Error al obtener estadísticas del dashboard:', err);

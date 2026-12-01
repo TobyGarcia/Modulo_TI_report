@@ -89,7 +89,7 @@ export default function DashboardView({ token, onNavigateTab }) {
     );
   }
 
-  const { resumen, porCategoria, porEstado, kpisMantenimiento, proximosMantenimientos } = data || {};
+  const { resumen, porCategoria, porEstado, kpisMantenimiento, proximosMantenimientos, consumoMateriales } = data || {};
   const totalEquipos = resumen?.totalEquipos || 0;
 
   // Asignar colores a los estados de equipo
@@ -200,13 +200,13 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
           <div className="mt-4 flex items-baseline justify-between">
             <span className="text-3xl font-extrabold text-gray-900">
-              {kpisMantenimiento?.cumplimientoPreventivo ?? 100}%
+              {kpisMantenimiento?.cumplimientoPreventivo == null ? 'Sin datos' : `${kpisMantenimiento.cumplimientoPreventivo}%`}
             </span>
             <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
               {kpisMantenimiento?.preventivos || 0} Preventivos
             </span>
           </div>
-          <p className="text-[11px] text-gray-400 mt-2 font-medium">Tasa de resolución de mantenimientos</p>
+          <p className="text-[11px] text-gray-400 mt-2 font-medium">Preventivos completados / preventivos activos o completados, histórico</p>
         </div>
       </div>
 
@@ -346,6 +346,19 @@ export default function DashboardView({ token, onNavigateTab }) {
             <p className="text-[10px] text-gray-500 mt-1">En cola de trabajo</p>
           </div>
         </div>
+      </div>
+
+      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+        <div>
+          <h2 className="text-base font-bold text-gray-900">Consumo de insumos</h2>
+          <p className="text-xs text-gray-500">Histórico de mantenimientos completados, por área, responsable y centro de stock. Cada insumo se presenta en su propia unidad.</p>
+        </div>
+        {consumoMateriales?.length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs">
+          <thead><tr><th>Área</th><th>Responsable</th><th>Centro</th><th>Insumo</th><th>Cantidad</th></tr></thead>
+          <tbody>{consumoMateriales.map((fila) => <tr key={`${fila.area}-${fila.responsable}-${fila.centro}-${fila.insumo_id}`} className="border-t border-gray-100">
+            <td className="py-2 pr-3">{fila.area}</td><td className="pr-3">{fila.responsable}</td><td className="pr-3">{fila.centro}</td><td className="pr-3">{fila.insumo}</td><td className="whitespace-nowrap">{Number(fila.cantidad).toLocaleString('es-MX')} {fila.unidad_medida}</td>
+          </tr>)}</tbody>
+        </table></div> : <p className="text-xs text-gray-400">No hay consumos registrados.</p>}
       </div>
 
       {/* Fila 4: Próximos Mantenimientos */}
