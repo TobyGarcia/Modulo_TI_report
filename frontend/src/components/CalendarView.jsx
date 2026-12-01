@@ -135,17 +135,19 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
         </div>
       </div>
 
-      {/* Grid del Calendario (Días de la semana) */}
-      <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-gray-600 uppercase tracking-wider py-2 bg-gray-50 rounded-xl border">
-        {dayNames.map((d, idx) => (
-          <div key={idx} className={idx >= 5 ? 'text-purple-600' : 'text-gray-700'}>
-            {d}
+      {/* Grid del Calendario (Días de la semana y Celdas) */}
+      <div className="overflow-x-auto pb-1">
+        <div className="min-w-[640px] space-y-4">
+          <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-gray-600 uppercase tracking-wider py-2 bg-gray-50 rounded-xl border">
+            {dayNames.map((d, idx) => (
+              <div key={idx} className={idx >= 5 ? 'text-purple-600' : 'text-gray-700'}>
+                {d}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      {/* Celdas de Días del Mes */}
-      <div className="grid grid-cols-7 gap-1 sm:gap-2">
+          {/* Celdas de Días del Mes */}
+          <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {/* Días en blanco antes del día 1 */}
         {blankDays.map((_, idx) => (
           <div key={`blank-${idx}`} className="h-28 bg-gray-50/40 rounded-xl border border-dashed border-gray-100" />
@@ -171,7 +173,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
               <div className="flex justify-between items-center text-xs">
                 <span
                   className={`font-bold w-6 h-6 flex items-center justify-center rounded-full ${
-                    isCurrentDay ? 'bg-indigo-600 text-white shadow-xs' : 'text-gray-800'
+                    isCurrentDay ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-800'
                   }`}
                 >
                   {dayNum}
@@ -238,6 +240,8 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
             </div>
           );
         })}
+          </div>
+        </div>
       </div>
     </div>
   );

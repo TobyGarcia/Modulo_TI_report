@@ -131,7 +131,7 @@ export default function LabelPrintView({ selectedEquipments, networkIp, onBack }
               />
 
               {/* QR Moderno con Degradado de Marca + Logo central (Aspect Ratio) */}
-              <div className="p-2 bg-white border border-gray-300 rounded-2xl shadow-xs mt-1 flex items-center justify-center">
+              <div className="p-2 bg-white border border-gray-300 rounded-2xl shadow-sm mt-1 flex items-center justify-center">
                 <QRCodeSVG
                   value={qrUrl}
                   size={105}

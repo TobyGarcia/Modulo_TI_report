@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Layers } from 'lucide-react';
+import Modal from './ui/Modal';
 
 const ATTRIBUTE_OPTIONS = {
   tipo_impresora: ['Láser', 'Inyección de tinta', 'Térmica', 'Multifuncional'],
@@ -261,14 +262,19 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 overflow-y-auto">
-      <div className="bg-white rounded-xl shadow-2xl max-w-4xl w-full my-8 overflow-hidden">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="equipment-form-modal-title"
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 overflow-y-auto animate-fade-in"
+      className="bg-white rounded-xl shadow-2xl max-w-4xl w-full my-8 overflow-hidden"
+    >
         <div className="flex justify-between items-center bg-indigo-700 px-6 py-4 text-white">
-          <h2 className="text-xl font-bold flex items-center space-x-2">
+          <h2 id="equipment-form-modal-title" className="text-xl font-bold flex items-center space-x-2">
             <Layers className="w-5 h-5 text-amber-300" />
             <span>{equipmentToEdit ? 'Editar Equipo' : 'Nuevo Equipo de Inventario'}</span>
           </h2>
-          <button onClick={onClose} className="hover:bg-indigo-600 p-1 rounded-lg transition">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-indigo-600 p-1 rounded-lg transition">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -1050,7 +1056,6 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

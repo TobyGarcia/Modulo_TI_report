@@ -14,6 +14,7 @@ import MaintenanceReportModal from './MaintenanceReportModal';
 import ScheduleMaintenanceModal from './ScheduleMaintenanceModal';
 import CalendarView from './CalendarView';
 import Pagination from './Pagination';
+import { useDialog } from './ui/DialogProvider';
 
 const safeFormatDate = (rawDate) => {
   if (!rawDate) return 'N/A';
@@ -30,6 +31,7 @@ const safeFormatDate = (rawDate) => {
 };
 
 export default function BitacoraView({ token, currentUser }) {
+  const dialog = useDialog();
   const [mantenimientos, setMantenimientos] = useState([]);
   const [equipos, setEquipos] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -137,13 +139,18 @@ export default function BitacoraView({ token, currentUser }) {
       setExistingScheduleToEdit(null);
       fetchMantenimientos();
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger' });
     }
   };
 
   // Cancelar Programado
   const handleCancelarProgramado = async (maint) => {
-    if (!window.confirm('¿Estás seguro de cancelar este mantenimiento programado?')) return;
+    const ok = await dialog.confirm('¿Estás seguro de cancelar este mantenimiento programado?', {
+      title: 'Cancelar mantenimiento',
+      confirmText: 'Sí, cancelar',
+      variant: 'danger'
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/mantenimientos/${maint.id}`, {
         method: 'PUT',
@@ -159,7 +166,7 @@ export default function BitacoraView({ token, currentUser }) {
       if (!res.ok) throw new Error('Error al cancelar el mantenimiento');
       fetchMantenimientos();
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger' });
     }
   };
 
@@ -179,7 +186,7 @@ export default function BitacoraView({ token, currentUser }) {
       setSelectedMaintenance(null);
       fetchMantenimientos();
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger' });
     }
   };
 
@@ -222,7 +229,7 @@ export default function BitacoraView({ token, currentUser }) {
   // Abrir nuevo reporte directo
   const handleNuevoReporteDirecto = () => {
     if (equipos.length === 0) {
-      alert('No hay equipos registrados en el sistema.');
+      dialog.alert('No hay equipos registrados en el sistema.', { variant: 'warning' });
       return;
     }
     setSelectedEquipment(equipos[0]);
@@ -554,7 +561,7 @@ export default function BitacoraView({ token, currentUser }) {
                       <td className="p-3 text-center">
                         <button
                           onClick={() => handleEditSchedule(maint)}
-                          className="px-3 py-1.5 bg-black hover:bg-neutral-800 text-[#ffcb24] font-bold rounded-lg text-xs shadow-xs flex items-center space-x-1.5 mx-auto transition-colors"
+                          className="px-3 py-1.5 bg-black hover:bg-neutral-800 text-[#ffcb24] font-bold rounded-lg text-xs shadow-sm flex items-center space-x-1.5 mx-auto transition-colors"
                         >
                           <CalendarIcon className="w-3.5 h-3.5" />
                           <span>Ver / reprogramar</span>
@@ -725,7 +732,7 @@ export default function BitacoraView({ token, currentUser }) {
                         <td className="p-3 text-center">
                           <button
                             onClick={() => handleDownloadAsignacionPDF(hist)}
-                            className={`px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs flex items-center space-x-1.5 mx-auto transition-colors ${
+                            className={`px-3 py-1.5 rounded-lg font-bold text-xs shadow-sm flex items-center space-x-1.5 mx-auto transition-colors ${
                               isDesasignacion
                                 ? 'bg-[#ffcb24] hover:bg-[#e6b520] text-black border border-black'
                                 : 'bg-black hover:bg-neutral-800 text-white'

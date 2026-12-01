@@ -10,8 +10,10 @@ import AssignmentModal from './AssignmentModal';
 import UnassignmentModal from './UnassignmentModal';
 import BajaModal from './BajaModal';
 import { generarReportePDF, generarFormatoAsignacionPDF, generarFormatoDesasignacionPDF, generarFormatoBajaPDF } from '../utils/pdfGenerator';
+import { useDialog } from './ui/DialogProvider';
 
 export default function ScanResultView({ equipmentId, token, onLogout, currentUser, onBack, onResolveTicket, ticketFolio, ticketId }) {
+  const dialog = useDialog();
   const [equipo, setEquipo] = useState(null);
   const [historialMantenimientos, setHistorialMantenimientos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -79,9 +81,9 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
       if (!res.ok) throw new Error('Error al agendar mantenimiento');
       setIsScheduleModalOpen(false);
       fetchEquipoYHistorial();
-      alert('¡Mantenimiento programado con éxito!');
+      dialog.alert('¡Mantenimiento programado con éxito!', { variant: 'success' });
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger' });
     }
   };
 
@@ -102,9 +104,9 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
       setIsReportModalOpen(false);
       setSelectedMaintenance(null);
       fetchEquipoYHistorial();
-      alert('¡Reporte de mantenimiento guardado y registrado en la bitácora!');
+      dialog.alert('¡Reporte de mantenimiento guardado y registrado en la bitácora!', { variant: 'success' });
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger' });
     }
   };
 
@@ -118,7 +120,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
     } catch (e) {
       console.error('Error al generar PDF de Asignación:', e);
     }
-    alert('¡Equipo asignado con éxito y Formato de Asignación PDF generado!');
+    dialog.alert('¡Equipo asignado con éxito y Formato de Asignación PDF generado!', { variant: 'success' });
   };
 
   // Callback tras desasignar / reasignar equipo
@@ -137,7 +139,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
     } catch (e) {
       console.error('Error al generar PDF de Desasignación:', e);
     }
-    alert('¡Proceso completado con éxito y Formato(s) PDF generado(s)!');
+    dialog.alert('¡Proceso completado con éxito y Formato(s) PDF generado(s)!', { variant: 'success' });
   };
 
   const handleDownloadBajaPDF = async () => {
@@ -149,7 +151,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
       const bajaData = await res.json();
       generarFormatoBajaPDF(bajaData, equipo);
     } catch (err) {
-      alert(err.message || 'Error al descargar el PDF de baja');
+      dialog.alert(err.message || 'Error al descargar el PDF de baja', { variant: 'danger' });
     }
   };
 
@@ -501,7 +503,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                     {m.estado === 'completado' && (
                       <button
                         onClick={() => generarReportePDF(m, equipo)}
-                        className="text-indigo-600 hover:underline font-semibold flex items-center space-x-1 bg-white px-2 py-1 rounded border shadow-xs"
+                        className="text-indigo-600 hover:underline font-semibold flex items-center space-x-1 bg-white px-2 py-1 rounded border shadow-sm"
                       >
                         <Download className="w-3 h-3" />
                         <span>PDF R2PTI1</span>

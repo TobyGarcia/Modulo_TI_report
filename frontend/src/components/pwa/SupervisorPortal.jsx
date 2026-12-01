@@ -8,8 +8,11 @@ import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
 import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
 import TicketsManagementView from '../TicketsManagementView';
+import Modal from '../ui/Modal';
+import { useDialog } from '../ui/DialogProvider';
 
 export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess }) {
+  const dialog = useDialog();
   const [activeTab, setActiveTab] = useState('tablero');
   const [actionError, setActionError] = useState('');
   const [gestionTab, setGestionTab] = useState('tickets'); // 'tickets' | 'preventivos'
@@ -174,7 +177,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
       setSelectedDateForSchedule(null);
       fetchDashboardData();
     } catch (error) {
-      alert(error.message);
+      dialog.alert(error.message, { variant: 'danger' });
     }
   };
 
@@ -182,7 +185,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   const handleConfirmAssign = async () => {
     setActionError('');
     if (!selectedTecnicoId) {
-      alert('Por favor selecciona un técnico responsable');
+      dialog.alert('Por favor selecciona un técnico responsable', { variant: 'warning' });
       return;
     }
     setAssigning(true);
@@ -211,7 +214,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         throw new Error(data.error || 'Error al asignar ticket');
       }
 
-      alert('¡Ticket aprobado y asignado correctamente!');
+      dialog.alert('¡Ticket aprobado y asignado correctamente!', { variant: 'success' });
       setTicketToAssign(null);
       fetchDashboardData();
     } catch (err) {
@@ -225,7 +228,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   const handleConfirmReject = async () => {
     setActionError('');
     if (!motivoRechazo.trim()) {
-      alert('Por favor escribe el motivo del rechazo');
+      dialog.alert('Por favor escribe el motivo del rechazo', { variant: 'warning' });
       return;
     }
     setRejecting(true);
@@ -245,7 +248,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         throw new Error(data.error || 'Error al rechazar ticket');
       }
 
-      alert('El ticket ha sido marcado como Rechazado.');
+      dialog.alert('El ticket ha sido marcado como Rechazado.', { variant: 'info' });
       setTicketToReject(null);
       setMotivoRechazo('');
       fetchDashboardData();
@@ -359,11 +362,11 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         </div>
 
         {/* Pestañas */}
-        <div className="max-w-3xl mx-auto px-4 flex border-t border-emerald-600/40">
-          <button onClick={() => setActiveTab('tablero')} className={`flex-1 py-2 text-xs font-bold border-b-2 ${activeTab === 'tablero' ? 'border-white text-white' : 'border-transparent text-emerald-200'}`}>Tablero</button>
+        <div className="max-w-3xl mx-auto px-4 flex border-t border-emerald-600/40 overflow-x-auto">
+          <button onClick={() => setActiveTab('tablero')} className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold border-b-2 ${activeTab === 'tablero' ? 'border-white text-white' : 'border-transparent text-emerald-200'}`}>Tablero</button>
           <button
             onClick={() => setActiveTab('aprobaciones')}
-            className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition ${
+            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'aprobaciones'
                 ? 'border-white text-white'
                 : 'border-transparent text-emerald-200 hover:text-white'
@@ -373,7 +376,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
           </button>
           <button
             onClick={() => setActiveTab('gestion')}
-            className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition ${
+            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'gestion'
                 ? 'border-white text-white'
                 : 'border-transparent text-emerald-200 hover:text-white'
@@ -383,7 +386,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
           </button>
           <button
             onClick={() => setActiveTab('metricas')}
-            className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition ${
+            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'metricas'
                 ? 'border-white text-white'
                 : 'border-transparent text-emerald-200 hover:text-white'
@@ -394,7 +397,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto p-4 space-y-4">
+      <main className={`${activeTab === 'tablero' ? 'max-w-[1500px]' : 'max-w-3xl'} mx-auto p-4 space-y-4`}>
         {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
         {activeTab === 'tablero' && <TicketsManagementView token={token} />}
         {activeTab === 'gestion' && (
@@ -612,13 +615,18 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
 
         {/* Modal para Aprobar y Asignar */}
         {ticketToAssign && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-emerald-500 animate-scale-up">
+          <Modal
+            isOpen={Boolean(ticketToAssign)}
+            onClose={() => setTicketToAssign(null)}
+            titleId="supervisor-assign-title"
+            overlayClassName="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+            className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-emerald-500 animate-scale-up"
+          >
               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                <h3 className="font-extrabold text-sm text-slate-800">
+                <h3 id="supervisor-assign-title" className="font-extrabold text-sm text-slate-800">
                   Aprobar y Asignar Ticket
                 </h3>
-                <button onClick={() => setTicketToAssign(null)}>
+                <button type="button" onClick={() => setTicketToAssign(null)} aria-label="Cerrar" className="p-1 rounded-lg hover:bg-slate-100">
                   <X className="w-4 h-4 text-slate-400" />
                 </button>
               </div>
@@ -688,17 +696,26 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   {assigning ? 'Asignando...' : 'Aprobar'}
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
 
         {/* Modal para Rechazar */}
         {ticketToReject && (
-          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-red-400">
-              <h3 className="font-extrabold text-sm text-slate-800">
-                Rechazar Ticket: {ticketToReject.folio}
-              </h3>
+          <Modal
+            isOpen={Boolean(ticketToReject)}
+            onClose={() => setTicketToReject(null)}
+            titleId="supervisor-reject-title"
+            overlayClassName="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
+            className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-red-400 animate-scale-up"
+          >
+              <div className="flex justify-between items-center">
+                <h3 id="supervisor-reject-title" className="font-extrabold text-sm text-slate-800">
+                  Rechazar Ticket: {ticketToReject.folio}
+                </h3>
+                <button type="button" onClick={() => setTicketToReject(null)} aria-label="Cerrar" className="p-1 rounded-lg hover:bg-slate-100">
+                  <X className="w-4 h-4 text-slate-400" />
+                </button>
+              </div>
               <p className="text-xs text-slate-500">
                 Indica el motivo por el cual no procede esta solicitud. El solicitante podrá ver este mensaje.
               </p>
@@ -727,8 +744,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   {rejecting ? 'Rechazando...' : 'Confirmar Rechazo'}
                 </button>
               </div>
-            </div>
-          </div>
+          </Modal>
         )}
       </main>
 

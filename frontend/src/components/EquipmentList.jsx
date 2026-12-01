@@ -4,6 +4,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
 import { generarFormatoBajaPDF } from '../utils/pdfGenerator';
+import Modal from './ui/Modal';
+import { useDialog } from './ui/DialogProvider';
 
 export default function EquipmentList({
   token,
@@ -13,6 +15,7 @@ export default function EquipmentList({
   onImportClick,
   onPrintLabelsClick
 }) {
+  const dialog = useDialog();
   const [equipments, setEquipments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
@@ -156,7 +159,12 @@ export default function EquipmentList({
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('¿Estás seguro de que deseas eliminar este registro permanentemente de la base de datos?')) return;
+    const ok = await dialog.confirm('¿Estás seguro de que deseas eliminar este registro permanentemente de la base de datos?', {
+      title: 'Eliminar equipo',
+      confirmText: 'Sí, eliminar',
+      variant: 'danger'
+    });
+    if (!ok) return;
     try {
       const res = await fetch(`/api/equipos/${id}`, {
         method: 'DELETE',
@@ -167,7 +175,7 @@ export default function EquipmentList({
         setSelectedIds(prev => prev.filter(itemId => itemId !== id));
       } else {
         const data = await res.json();
-        alert(data.error || 'Error al eliminar');
+        dialog.alert(data.error || 'Error al eliminar', { variant: 'danger' });
       }
     } catch (err) {
       console.error('Error al eliminar:', err);
@@ -219,7 +227,7 @@ export default function EquipmentList({
       link.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger' });
     } finally {
       setExporting(false);
     }
@@ -309,7 +317,7 @@ export default function EquipmentList({
               value={search}
               onChange={handleSearchChange}
               placeholder={statusFilter === 'bajas' ? "Buscar en bajas por Hostname, Serial, Motivo..." : "Buscar por Hostname, Serial, Persona, Marca, Área..."}
-              className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-[#e6b520] focus:border-black outline-none shadow-xs"
+              className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-[#e6b520] focus:border-black outline-none shadow-sm"
             />
           </div>
 
@@ -489,7 +497,7 @@ export default function EquipmentList({
                         <div className="flex items-center justify-center space-x-2">
                           <button
                             onClick={() => generarFormatoBajaPDF(baja, baja)}
-                            className="px-3 py-1.5 text-xs font-bold text-red-800 bg-red-100 hover:bg-red-200 border border-red-300 rounded-xl transition shadow-xs flex items-center space-x-1"
+                            className="px-3 py-1.5 text-xs font-bold text-red-800 bg-red-100 hover:bg-red-200 border border-red-300 rounded-xl transition shadow-sm flex items-center space-x-1"
                             title="Descargar Acta de Baja R3PTI1 en PDF"
                           >
                             <Download className="w-3.5 h-3.5" />
@@ -654,15 +662,22 @@ export default function EquipmentList({
 
       {/* Modal de Previsualización de QR Individual */}
       {qrModalEquipo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full text-center space-y-4 relative">
+        <Modal
+          isOpen={Boolean(qrModalEquipo)}
+          onClose={() => setQrModalEquipo(null)}
+          titleId="qr-preview-modal-title"
+          overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 animate-fade-in"
+          className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full text-center space-y-4 relative"
+        >
             <button
+              type="button"
               onClick={() => setQrModalEquipo(null)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+              aria-label="Cerrar"
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded-lg"
             >
               ✕
             </button>
-            <h3 className="text-lg font-bold text-gray-800">Código QR del Equipo</h3>
+            <h3 id="qr-preview-modal-title" className="text-lg font-bold text-gray-800">Código QR del Equipo</h3>
             <p className="text-xs text-gray-500 font-mono">{qrModalEquipo.hostname} ({qrModalEquipo.serial})</p>
 
             <div className="bg-white p-4 border rounded-xl inline-block shadow-inner">
@@ -678,6 +693,7 @@ export default function EquipmentList({
             </p>
 
             <button
+              type="button"
               onClick={() => {
                 onPrintLabelsClick([qrModalEquipo], effectiveBaseUrl);
                 setQrModalEquipo(null);
@@ -687,8 +703,7 @@ export default function EquipmentList({
               <Printer className="w-4 h-4" />
               <span>Imprimir Etiqueta de este Equipo</span>
             </button>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Modal de Baja de Equipos (Formato R3PTI1) */}

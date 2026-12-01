@@ -2,8 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { X, Trash2, Upload, AlertTriangle, CheckCircle, ShieldAlert, Image as ImageIcon } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
 import { generarFormatoBajaPDF } from '../utils/pdfGenerator';
+import Modal from './ui/Modal';
+import { useDialog } from './ui/DialogProvider';
 
 export default function BajaModal({ isOpen, onClose, equipment, token, currentUser, onBajaSuccess }) {
+  const dialog = useDialog();
   const [motivo, setMotivo] = useState('Obsolescencia tecnológica');
   const [motivoPersonalizado, setMotivoPersonalizado] = useState('');
   const [observaciones, setObservaciones] = useState('');
@@ -46,7 +49,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
     if (files.length === 0) return;
 
     if (imagenesEvidencia.length + files.length > 4) {
-      alert('Solo se pueden adjuntar un máximo de 4 fotografías de evidencia para el Reporte Fotográfico R3PTI1.');
+      dialog.alert('Solo se pueden adjuntar un máximo de 4 fotografías de evidencia para el Reporte Fotográfico R3PTI1.', { variant: 'warning' });
     }
 
     files.slice(0, 4 - imagenesEvidencia.length).forEach(file => {
@@ -122,7 +125,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
       }
 
       onClose();
-      alert('¡Equipo dado de baja correctamente y Acta Oficial R3PTI1 generada!');
+      dialog.alert('¡Equipo dado de baja correctamente y Acta Oficial R3PTI1 generada!', { variant: 'success' });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -131,21 +134,28 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-6 border">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="baja-modal-title"
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4 overflow-y-auto animate-fade-in"
+      className="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-6 border"
+    >
         {/* Encabezado Rojo/Ámbar de Alerta de Baja */}
         <div className="bg-gradient-to-r from-red-700 to-amber-700 p-5 text-white flex justify-between items-center">
           <div className="flex items-center space-x-3">
-            <div className="bg-white/20 p-2 rounded-xl backdrop-blur-xs">
+            <div className="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
               <ShieldAlert className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h2 className="font-bold text-lg leading-tight">Acta de Baja de Activos TI (R3PTI1)</h2>
+              <h2 id="baja-modal-title" className="font-bold text-lg leading-tight">Acta de Baja de Activos TI (R3PTI1)</h2>
               <p className="text-xs text-red-100 font-mono">{equipment.hostname || 'SIN HOSTNAME'} - S/N: {equipment.serial}</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Cerrar"
             className="text-red-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition"
           >
             <X className="w-5 h-5" />
@@ -154,7 +164,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
           {error && (
-            <div className="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200 font-semibold flex items-center space-x-2">
+            <div role="alert" className="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200 font-semibold flex items-center space-x-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
               <span>{error}</span>
             </div>
@@ -351,7 +361,6 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

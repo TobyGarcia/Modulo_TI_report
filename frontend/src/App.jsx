@@ -24,6 +24,7 @@ import SupervisorPortal from './components/pwa/SupervisorPortal';
 import logoITZ from './assets/logotiposQR/ITZ.png';
 import { Wrench, ShieldCheck, Laptop, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
+import { useDialog } from './components/ui/DialogProvider';
 
 // El APK empaquetado no debe exponer el panel administrativo de escritorio.
 // Capacitor carga el mismo bundle local, por lo que se identifica aquí y se
@@ -69,6 +70,7 @@ class ErrorBoundary extends React.Component {
 }
 
 export default function App() {
+  const dialog = useDialog();
   const [token, setToken] = useState(() => {
     try {
       return localStorage.getItem('jwt_token') || null;
@@ -100,6 +102,7 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('inicio');
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [currentView, setCurrentView] = useState('main'); // 'main' | 'print'
   const [scanId, setScanId] = useState(null);
   const [showScanLogin, setShowScanLogin] = useState(false);
@@ -193,7 +196,7 @@ export default function App() {
       setCurrentView('main');
       window.location.reload();
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger', title: 'Error al guardar' });
     }
   };
 
@@ -209,7 +212,7 @@ export default function App() {
       setEquipmentToEdit(await res.json());
       setIsFormModalOpen(true);
     } catch (err) {
-      alert(err.message);
+      dialog.alert(err.message, { variant: 'danger', title: 'Error al cargar equipo' });
     }
   };
 
@@ -342,8 +345,10 @@ export default function App() {
           }}
           user={user}
           onLogout={handleLogout}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         />
-        <div className="flex-1 lg:pl-64 transition-all">
+        <div className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300`}>
           <LabelPrintView
             selectedEquipments={selectedEquipmentsToPrint}
             networkIp={networkIp}
@@ -361,9 +366,11 @@ export default function App() {
         setActiveTab={setActiveTab}
         user={user}
         onLogout={handleLogout}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
       />
 
-      <main className="flex-1 lg:pl-64 transition-all min-w-0">
+      <main className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300 min-w-0`}>
         <ErrorBoundary>
           {activeTab === 'inicio' && (
             <DashboardView token={token} onNavigateTab={(tab) => setActiveTab(tab)} />

@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { FileCheck, X, Check, Laptop, Camera, Trash2, ShieldCheck, Search, Upload, Package } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
+import Modal from './ui/Modal';
+import { useDialog } from './ui/DialogProvider';
 
 const centroPorBase = (base) => {
   const value = String(base || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -68,6 +70,7 @@ export default function MaintenanceReportModal({
   currentUser,
   existingMaintenance = null
 }) {
+  const dialog = useDialog();
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
 
@@ -387,11 +390,11 @@ export default function MaintenanceReportModal({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!formData.trabajo_realizado.trim()) {
-      alert('Por favor ingrese la descripción del trabajo realizado.');
+      dialog.alert('Por favor ingrese la descripción del trabajo realizado.', { variant: 'warning' });
       return;
     }
     if (formData.insumos_usados?.length && !formData.centro_stock_id) {
-      alert('Asigna al equipo la base Perú o YL antes de registrar insumos.');
+      dialog.alert('Asigna al equipo la base Perú o YL antes de registrar insumos.', { variant: 'warning' });
       return;
     }
     if (DRAFT_KEY) {
@@ -405,20 +408,26 @@ export default function MaintenanceReportModal({
   if (!isOpen || !selectedEq) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full my-auto overflow-hidden border border-gray-100 max-h-[92vh] flex flex-col">
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      titleId="maintenance-report-modal-title"
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-fade-in"
+      className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full my-auto overflow-hidden border border-gray-100 max-h-[92vh] flex flex-col"
+    >
         {/* Encabezado SGI R2PTI1 */}
         <div className="bg-gradient-to-r from-indigo-800 via-indigo-700 to-purple-800 p-4 text-white flex justify-between items-center shrink-0">
           <div className="flex items-center space-x-2">
             <FileCheck className="w-5 h-5" />
             <div>
-              <h2 className="font-bold text-base">Reporte de Mantenimiento (SGI R2PTI1)</h2>
+              <h2 id="maintenance-report-modal-title" className="font-bold text-base">Reporte de Mantenimiento (SGI R2PTI1)</h2>
               <p className="text-[11px] text-indigo-200">Sistema de Gestión Integral • Versión 02</p>
             </div>
           </div>
           <button
             type="button"
             onClick={handleClose}
+            aria-label="Cerrar"
             className="p-1 hover:bg-white/20 rounded-lg text-white/80 hover:text-white transition-colors"
           >
             <X className="w-5 h-5" />
@@ -926,7 +935,6 @@ export default function MaintenanceReportModal({
           onChange={handleImageCapture}
           className="hidden"
         />
-      </div>
-    </div>
+    </Modal>
   );
 }

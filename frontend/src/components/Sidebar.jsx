@@ -17,9 +17,18 @@ import {
   Ticket
 } from 'lucide-react';
 
-export default function Sidebar({ activeTab, setActiveTab, user, onLogout }) {
+export default function Sidebar({
+  activeTab,
+  setActiveTab,
+  user,
+  onLogout,
+  isCollapsed: controlledCollapsed,
+  onToggleCollapse
+}) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
+  const toggleCollapsed = onToggleCollapse || (() => setInternalCollapsed((prev) => !prev));
 
   const menuItems = [
     { id: 'inicio', label: 'Inicio', icon: LayoutDashboard },
@@ -55,7 +64,7 @@ export default function Sidebar({ activeTab, setActiveTab, user, onLogout }) {
 
         <button
           onClick={() => setIsMobileOpen(!isMobileOpen)}
-          className="p-2 rounded-lg bg-neutral-800 text-amber-400 hover:text-white transition"
+          className="p-2 rounded-lg bg-neutral-800 text-amber-400 hover:text-white transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
           aria-label="Abrir menú"
         >
           {isMobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -95,9 +104,10 @@ export default function Sidebar({ activeTab, setActiveTab, user, onLogout }) {
 
             {/* Botón de Colapsar sólo en Desktop */}
             <button
-              onClick={() => setIsCollapsed(!isCollapsed)}
-              className="hidden lg:flex p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-400 hover:text-white transition ml-1"
+              onClick={toggleCollapsed}
+              className="hidden lg:flex p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-gray-400 hover:text-white transition ml-1 focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
               title={isCollapsed ? 'Expandir Menú' : 'Plegar Menú'}
+              aria-label={isCollapsed ? 'Expandir Menú' : 'Plegar Menú'}
             >
               {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             </button>
@@ -113,7 +123,7 @@ export default function Sidebar({ activeTab, setActiveTab, user, onLogout }) {
                   key={item.id}
                   onClick={() => handleSelectTab(item.id)}
                   title={isCollapsed ? item.label : undefined}
-                  className={`w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-semibold transition ${
+                  className={`w-full flex items-center space-x-3 px-3.5 py-3 rounded-xl text-xs font-semibold transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
                     isActive
                       ? 'bg-[#e6b520] text-black font-bold shadow-md'
                       : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
@@ -146,7 +156,7 @@ export default function Sidebar({ activeTab, setActiveTab, user, onLogout }) {
           <button
             onClick={onLogout}
             title="Cerrar Sesión"
-            className={`w-full flex items-center space-x-2 px-3 py-2.5 bg-neutral-800 hover:bg-red-600 text-gray-200 hover:text-white text-xs font-semibold rounded-xl transition shadow ${
+            className={`w-full flex items-center space-x-2 px-3 py-2.5 bg-neutral-800 hover:bg-red-600 text-gray-200 hover:text-white text-xs font-semibold rounded-xl transition shadow focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
               isCollapsed && !isMobileOpen ? 'justify-center' : ''
             }`}
           >

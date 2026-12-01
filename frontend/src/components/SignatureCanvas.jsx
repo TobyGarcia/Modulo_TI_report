@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { RotateCcw, Check, Edit3, X, PenTool } from 'lucide-react';
+import Modal from './ui/Modal';
 
 export default function SignatureCanvas({
   label = 'Firma',
@@ -170,16 +171,22 @@ export default function SignatureCanvas({
 
       {/* Modal Canvas de Captura de Firma */}
       {isOpenModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/70 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100">
+        <Modal
+          isOpen={isOpenModal}
+          onClose={() => setIsOpenModal(false)}
+          titleId="signature-modal-title"
+          overlayClassName="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/70 backdrop-blur-sm animate-fade-in"
+          className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100"
+        >
             <div className="bg-indigo-900 p-4 text-white flex justify-between items-center">
               <div className="flex items-center space-x-2">
                 <PenTool className="w-5 h-5 text-amber-400" />
-                <h3 className="font-bold text-sm">{label} - Captura Digital</h3>
+                <h3 id="signature-modal-title" className="font-bold text-sm">{label} - Captura Digital</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpenModal(false)}
+                aria-label="Cerrar"
                 className="p-1 hover:bg-white/20 rounded-lg text-white transition"
               >
                 <X className="w-5 h-5" />
@@ -241,8 +248,7 @@ export default function SignatureCanvas({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

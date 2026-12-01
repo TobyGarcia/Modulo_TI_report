@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X, Upload, FileSpreadsheet, CheckCircle2, AlertCircle } from 'lucide-react';
+import Modal from './ui/Modal';
 
 export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, token }) {
   const [file, setFile] = useState(null);
@@ -62,14 +63,19 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      titleId="excel-import-modal-title"
+      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 animate-fade-in"
+      className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden"
+    >
         <div className="flex justify-between items-center bg-emerald-700 px-6 py-4 text-white">
           <div className="flex items-center space-x-2">
             <FileSpreadsheet className="w-6 h-6" />
-            <h2 className="text-xl font-bold">Importar Equipos desde Excel</h2>
+            <h2 id="excel-import-modal-title" className="text-xl font-bold">Importar Equipos desde Excel</h2>
           </div>
-          <button onClick={onClose} className="hover:bg-emerald-600 p-1 rounded-lg transition">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-emerald-600 p-1 rounded-lg transition">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -166,7 +172,6 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
