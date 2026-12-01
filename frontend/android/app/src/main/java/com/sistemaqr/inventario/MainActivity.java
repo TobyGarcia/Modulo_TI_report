@@ -202,6 +202,25 @@ public class MainActivity extends BridgeActivity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void startBackgroundTicketPolling(String endpointUrl, String authToken) {
+            if (endpointUrl == null || endpointUrl.trim().isEmpty() || authToken == null || authToken.trim().isEmpty()) {
+                return;
+            }
+            requestNotificationPermission();
+            Intent serviceIntent = new Intent(MainActivity.this, TicketPollingService.class);
+            serviceIntent.setAction(TicketPollingService.ACTION_START);
+            serviceIntent.putExtra(TicketPollingService.EXTRA_ENDPOINT_URL, endpointUrl.trim());
+            serviceIntent.putExtra(TicketPollingService.EXTRA_AUTH_TOKEN, authToken.trim());
+            ContextCompat.startForegroundService(MainActivity.this, serviceIntent);
+        }
+
+        @JavascriptInterface
+        public void stopBackgroundTicketPolling() {
+            TicketPollingService.clearStoredCredentials(MainActivity.this);
+            MainActivity.this.stopService(new Intent(MainActivity.this, TicketPollingService.class));
+        }
     }
 
     @Override

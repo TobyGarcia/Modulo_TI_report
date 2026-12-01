@@ -3,64 +3,10 @@ import { Bell, BellRing, CheckCircle, LogOut, Play, QrCode, RefreshCw, UserRound
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import ScanResultView from '../ScanResultView';
 import Modal from '../ui/Modal';
-import { speakMessage } from '../../utils/voiceNotifier';
+import { playSirenAlert, speakMessage, unlockAudio } from '../../utils/voiceNotifier';
+import { toApiUrl } from '../../utils/apiBaseUrl';
 
 const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.0.7';
-let sharedAudioContext = null;
-
-const getAudioContext = () => {
-  if (typeof window === 'undefined') return null;
-  if (!sharedAudioContext) {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (AudioCtx) sharedAudioContext = new AudioCtx();
-  }
-  return sharedAudioContext;
-};
-
-const unlockAudio = async () => {
-  const ctx = getAudioContext();
-  if (!ctx) return false;
-  if (ctx.state === 'suspended') {
-    try {
-      await ctx.resume();
-    } catch {
-      return false;
-    }
-  }
-  return ctx.state === 'running';
-};
-
-const playTicketAlertSound = async () => {
-  const ctx = getAudioContext();
-  if (!ctx) return false;
-  if (ctx.state === 'suspended') {
-    try {
-      await ctx.resume();
-    } catch {
-      return false;
-    }
-  }
-  if (ctx.state !== 'running') return false;
-
-  const now = ctx.currentTime;
-  const playTone = (freq, startOffset, duration, peakGain) => {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, now + startOffset);
-    gain.gain.setValueAtTime(0.001, now + startOffset);
-    gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now + startOffset);
-    osc.stop(now + startOffset + duration + 0.02);
-  };
-
-  playTone(880, 0, 0.16, 0.22);
-  playTone(1174.66, 0.14, 0.28, 0.26);
-  return true;
-};
 
 const triggerSystemTicketNotification = async (freshNotifications) => {
   const folios = freshNotifications.map((n) => n.folio).filter(Boolean);
@@ -220,10 +166,10 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
       if (fresh.length > 0) {
         setAlertNotifs(unread);
         load({ silent: true });
-        playTicketAlertSound();
+        playSirenAlert();
         navigator.vibrate?.([250, 120, 250]);
         triggerSystemTicketNotification(fresh);
-        speakMessage('Tienes una nueva orden de trabajo');
+        speakMessage('Tenemos una notificación nueva');
       }
     } catch {
       // Ignorar fallos temporales de red en sondeo en segundo plano.
@@ -235,6 +181,16 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     setUnreadNotifs([]);
     setAlertNotifs([]);
     if (!token) return undefined;
+
+    try {
+      const resolvedPath = toApiUrl('/api/tickets/tecnico/notificaciones');
+      const notificationsUrl = /^https?:\/\//i.test(resolvedPath)
+        ? resolvedPath
+        : new URL(resolvedPath, window.location.origin).href;
+      window.SistemaQrAndroid?.startBackgroundTicketPolling?.(notificationsUrl, token);
+    } catch {
+      // Ignorar si no es posible iniciar el sondeo en segundo plano.
+    }
 
     load();
     checkNotifications();
@@ -279,7 +235,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   const enableAlertsAndSound = async () => {
     const unlocked = await unlockAudio();
     setAudioUnlocked(unlocked);
-    await playTicketAlertSound();
+    await playSirenAlert();
     navigator.vibrate?.(120);
 
     if (window.SistemaQrAndroid?.requestNotificationPermission) {
@@ -299,9 +255,9 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   const testSound = async () => {
     const unlocked = await unlockAudio();
     setAudioUnlocked(unlocked);
-    await playTicketAlertSound();
+    await playSirenAlert();
     navigator.vibrate?.([150, 80, 150]);
-    speakMessage('Tienes una nueva orden de trabajo');
+    speakMessage('Tenemos una notificación nueva');
   };
 
   const handleViewInPool = async () => {
@@ -336,13 +292,22 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   const start = async (ticket) => { try { await request(`/api/tickets/${ticket.id}/iniciar`); } catch (e) { setError(e.message); } };
   const complete = async () => { try { await request(`/api/tickets/${finish.id}/finalizar`, 'POST', { diagnostico, solucion, observaciones }); setFinish(null); setConfirming(false); setDiagnostico(''); setSolucion(''); setObservaciones(''); } catch (e) { setError(e.message); setConfirming(false); } };
   const closeFinish = () => { setFinish(null); setConfirming(false); };
-  if (equipmentTicket) return <ScanResultView equipmentId={equipmentTicket.equipo_id} ticketId={equipmentTicket.id} ticketFolio={equipmentTicket.folio} token={token} currentUser={currentUser} onLogout={onLogout} onBack={() => { setEquipmentTicket(null); load(); }} />;
+  const handleLogout = useCallback(() => {
+    try {
+      window.SistemaQrAndroid?.stopBackgroundTicketPolling?.();
+    } catch {
+      // Ignorar si el puente nativo no está disponible.
+    }
+    onLogout?.();
+  }, [onLogout]);
+
+  if (equipmentTicket) return <ScanResultView equipmentId={equipmentTicket.equipo_id} ticketId={equipmentTicket.id} ticketFolio={equipmentTicket.folio} token={token} currentUser={currentUser} onLogout={handleLogout} onBack={() => { setEquipmentTicket(null); load(); }} />;
   if (!token) return <div className="min-h-screen grid place-items-center bg-slate-900 text-white"><Wrench className="w-12 h-12 text-amber-400" /></div>;
 
   const showActivateBtn = !audioUnlocked || (!isNativeAndroid && notifPermission === 'default');
   const alertFolios = alertNotifs.map((n) => n.folio).filter(Boolean);
 
-  return <div className="min-h-screen bg-slate-50 pb-10"><header className="sticky top-0 z-20 bg-gradient-to-r from-amber-600 to-orange-700 text-white"><div className="max-w-2xl mx-auto p-4 flex justify-between items-center gap-2"><div className="flex gap-3 items-center min-w-0"><img src={logoITZ} className="w-9 h-9 bg-white rounded-lg p-1 shrink-0" /><div className="min-w-0"><div className="flex items-center gap-1.5"><h1 className="font-black text-sm truncate">Mesa de Ayuda · Técnico</h1><span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono font-bold text-amber-100 shrink-0">{APP_RELEASE_TAG}</span></div><p className="text-[11px] text-amber-100 truncate">{currentUser?.nombre}</p></div></div><div className="flex items-center gap-2 shrink-0">{onOpenQrScanner && (<button type="button" onClick={onOpenQrScanner} className="px-3 py-2 bg-white text-amber-800 hover:bg-amber-50 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"><QrCode className="w-4 h-4" /><span>Escanear QR</span></button>)}<button type="button" onClick={() => { load(); checkNotifications(); }} aria-label="Actualizar" className="p-2 bg-white/15 hover:bg-white/25 rounded-lg transition"><RefreshCw className="w-4 h-4" /></button><button type="button" onClick={onLogout} aria-label="Cerrar sesión" className="p-2 bg-red-600/70 hover:bg-red-600 rounded-lg transition"><LogOut className="w-4 h-4" /></button></div></div><div className="max-w-2xl mx-auto flex px-4"><button onClick={() => setTab('pool')} className={`flex-1 py-2 text-xs font-bold border-b-2 ${tab === 'pool' ? 'border-white' : 'border-transparent'}`}>Pool ({pool.length})</button><button onClick={() => setTab('mine')} className={`flex-1 py-2 text-xs font-bold border-b-2 ${tab === 'mine' ? 'border-white' : 'border-transparent'}`}>Mis tickets ({mine.length})</button></div><div className="bg-black/15 border-t border-white/10"><div className="max-w-2xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"><div className="flex items-center gap-2"><span className="inline-flex items-center gap-1 font-bold text-amber-100"><Bell className="w-3.5 h-3.5" />{unreadNotifs.length > 0 ? <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black">{unreadNotifs.length} nueva{unreadNotifs.length === 1 ? '' : 's'}</span> : <span>Sin alertas nuevas</span>}</span></div><div className="flex items-center gap-1.5">{showActivateBtn && (<button type="button" onClick={enableAlertsAndSound} className="px-2.5 py-1 rounded-lg bg-white text-amber-900 font-black hover:bg-amber-50 transition">Activar alertas y sonido</button>)}<button type="button" onClick={testSound} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold transition"><Volume2 className="w-3.5 h-3.5" />Probar alerta</button></div></div></div></header><main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-amber-500 text-slate-900 shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-black text-amber-950">Nuevo ticket recibido</p><p className="text-[11px] text-amber-800 truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-black transition">Ver en Pool</button></div>)}{error && <p role="alert" className="bg-red-50 text-red-700 rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-slate-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={setEquipmentTicket} onFinish={(t) => { setFinish(t); setConfirming(false); }} tick={tick} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">No hay tickets en esta bandeja.</p>}</main>
+  return <div className="min-h-screen bg-slate-50 pb-10"><header className="sticky top-0 z-20 bg-gradient-to-r from-amber-600 to-orange-700 text-white"><div className="max-w-2xl mx-auto p-4 flex justify-between items-center gap-2"><div className="flex gap-3 items-center min-w-0"><img src={logoITZ} className="w-9 h-9 bg-white rounded-lg p-1 shrink-0" /><div className="min-w-0"><div className="flex items-center gap-1.5"><h1 className="font-black text-sm truncate">Mesa de Ayuda · Técnico</h1><span className="px-1.5 py-0.5 rounded bg-black/20 text-[10px] font-mono font-bold text-amber-100 shrink-0">{APP_RELEASE_TAG}</span></div><p className="text-[11px] text-amber-100 truncate">{currentUser?.nombre}</p></div></div><div className="flex items-center gap-2 shrink-0">{onOpenQrScanner && (<button type="button" onClick={onOpenQrScanner} className="px-3 py-2 bg-white text-amber-800 hover:bg-amber-50 rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"><QrCode className="w-4 h-4" /><span>Escanear QR</span></button>)}<button type="button" onClick={() => { load(); checkNotifications(); }} aria-label="Actualizar" className="p-2 bg-white/15 hover:bg-white/25 rounded-lg transition"><RefreshCw className="w-4 h-4" /></button><button type="button" onClick={handleLogout} aria-label="Cerrar sesión" className="p-2 bg-red-600/70 hover:bg-red-600 rounded-lg transition"><LogOut className="w-4 h-4" /></button></div></div><div className="max-w-2xl mx-auto flex px-4"><button onClick={() => setTab('pool')} className={`flex-1 py-2 text-xs font-bold border-b-2 ${tab === 'pool' ? 'border-white' : 'border-transparent'}`}>Pool ({pool.length})</button><button onClick={() => setTab('mine')} className={`flex-1 py-2 text-xs font-bold border-b-2 ${tab === 'mine' ? 'border-white' : 'border-transparent'}`}>Mis tickets ({mine.length})</button></div><div className="bg-black/15 border-t border-white/10"><div className="max-w-2xl mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"><div className="flex items-center gap-2"><span className="inline-flex items-center gap-1 font-bold text-amber-100"><Bell className="w-3.5 h-3.5" />{unreadNotifs.length > 0 ? <span className="px-1.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black">{unreadNotifs.length} nueva{unreadNotifs.length === 1 ? '' : 's'}</span> : <span>Sin alertas nuevas</span>}</span></div><div className="flex items-center gap-1.5">{showActivateBtn && (<button type="button" onClick={enableAlertsAndSound} className="px-2.5 py-1 rounded-lg bg-white text-amber-900 font-black hover:bg-amber-50 transition">Activar alertas y sonido</button>)}<button type="button" onClick={testSound} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold transition"><Volume2 className="w-3.5 h-3.5" />Probar alerta</button></div></div></div></header><main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-amber-500 text-slate-900 shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-black text-amber-950">Nuevo ticket recibido</p><p className="text-[11px] text-amber-800 truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-black transition">Ver en Pool</button></div>)}{error && <p role="alert" className="bg-red-50 text-red-700 rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-slate-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={setEquipmentTicket} onFinish={(t) => { setFinish(t); setConfirming(false); }} tick={tick} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">No hay tickets en esta bandeja.</p>}</main>
     {finish && (
       <Modal
         isOpen={Boolean(finish)}

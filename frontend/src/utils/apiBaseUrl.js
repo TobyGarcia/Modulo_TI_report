@@ -1,6 +1,6 @@
 const apiBaseUrl = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
-function toApiUrl(input) {
+export function toApiUrl(input) {
   if (!apiBaseUrl || typeof input !== 'string' || !input.startsWith('/api/')) {
     return input;
   }

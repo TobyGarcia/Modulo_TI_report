@@ -74,6 +74,43 @@ export async function playAlertChime(variant = 'accepted') {
 }
 
 /**
+ * Reproduce una sirena de alerta usando Web Audio API (barridos de frecuencia
+ * entre 620 Hz y 1080 Hz durante ~1.8 s).
+ */
+export async function playSirenAlert() {
+  try {
+    const unlocked = await unlockAudio();
+    const ctx = getAudioContext();
+    if (!unlocked || !ctx || ctx.state !== 'running') return false;
+
+    const now = ctx.currentTime;
+    const totalDuration = 1.8;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(620, now);
+    osc.frequency.linearRampToValueAtTime(1080, now + 0.45);
+    osc.frequency.linearRampToValueAtTime(620, now + 0.9);
+    osc.frequency.linearRampToValueAtTime(1080, now + 1.35);
+    osc.frequency.linearRampToValueAtTime(620, now + totalDuration);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.22, now + 0.04);
+    gain.gain.setValueAtTime(0.22, now + totalDuration - 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + totalDuration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + totalDuration + 0.02);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reproduce un mensaje de voz en español utilizando el puente nativo de Android
  * cuando está disponible o la API Web Speech como respaldo.
  *
