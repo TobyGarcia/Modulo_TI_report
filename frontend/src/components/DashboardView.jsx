@@ -18,7 +18,7 @@ import {
   Ticket,
   Star
 } from 'lucide-react';
-import { DonutChart, HorizontalBarChart } from './ui/AdminCharts';
+import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCharts';
 import {
   aggregateClosedByCategory,
   aggregateClosedByTechnician,
@@ -29,6 +29,7 @@ import {
 export default function DashboardView({ token, onNavigateTab }) {
   const [data, setData] = useState(null);
   const [ticketResumen, setTicketResumen] = useState(null);
+  const [allTickets, setAllTickets] = useState([]);
   const [closedTickets, setClosedTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -38,10 +39,10 @@ export default function DashboardView({ token, onNavigateTab }) {
     try {
       setError(null);
       const headers = { Authorization: `Bearer ${token}` };
-      const [dashRes, resumenRes, closedRes] = await Promise.all([
+      const [dashRes, resumenRes, ticketsRes] = await Promise.all([
         fetch('/api/dashboard/stats', { headers }),
         fetch('/api/tickets/stats/resumen', { headers }).catch(() => null),
-        fetch('/api/tickets?estado=cerrado', { headers }).catch(() => null),
+        fetch('/api/tickets', { headers }).catch(() => null),
       ]);
 
       if (!dashRes.ok) {
@@ -57,10 +58,13 @@ export default function DashboardView({ token, onNavigateTab }) {
         setTicketResumen(null);
       }
 
-      if (closedRes && closedRes.ok) {
-        const list = await closedRes.json();
-        setClosedTickets(Array.isArray(list) ? list : []);
+      if (ticketsRes && ticketsRes.ok) {
+        const list = await ticketsRes.json();
+        const safeList = Array.isArray(list) ? list : [];
+        setAllTickets(safeList);
+        setClosedTickets(safeList.filter((t) => t.estado === 'cerrado'));
       } else {
+        setAllTickets([]);
         setClosedTickets([]);
       }
     } catch (err) {
@@ -458,6 +462,12 @@ export default function DashboardView({ token, onNavigateTab }) {
               )}
             />
           </div>
+
+          <TimeSeriesDotChart
+            title="Comportamiento de tiempos de tickets"
+            subtitle="Promedios y picos por semana o mes en Respuesta, Abiertos, Proceso y Finalizados"
+            tickets={allTickets}
+          />
         </section>
       )}
 

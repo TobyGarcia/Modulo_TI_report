@@ -227,3 +227,101 @@ export function paginateItems(items = [], currentPage = 1, pageSize = CLOSED_TIC
     pageSize: safeSize,
   };
 }
+
+const MONTHS_SHORT_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+
+function getPeriodBucketMeta(dateValue, granularity) {
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return null;
+
+  if (granularity === 'month') {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const key = `${year}-${String(month + 1).padStart(2, '0')}`;
+    const label = `${MONTHS_SHORT_ES[month]} ${year}`;
+    return { key, label };
+  }
+
+  // Default: 'week' aligned to Monday of the local week
+  const weekStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const day = weekStart.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  weekStart.setDate(weekStart.getDate() + diffToMonday);
+
+  const y = weekStart.getFullYear();
+  const m = String(weekStart.getMonth() + 1).padStart(2, '0');
+  const d = String(weekStart.getDate()).padStart(2, '0');
+  return {
+    key: `${y}-${m}-${d}`,
+    label: `Sem ${d} ${MONTHS_SHORT_ES[weekStart.getMonth()]}`,
+  };
+}
+
+/**
+ * Aggregates ticket lifecycle durations by week or month for time-series charting.
+ */
+export function aggregateTicketTimeseries(tickets = [], granularity = 'week', maxBuckets = 12) {
+  if (!Array.isArray(tickets) || tickets.length === 0) {
+    return { buckets: [] };
+  }
+
+  const normalizedGranularity = granularity === 'month' ? 'month' : 'week';
+  const map = new Map();
+
+  for (const ticket of tickets) {
+    if (!ticket) continue;
+    const referenceDate =
+      ticket.created_at ||
+      ticket.fecha_abierto ||
+      ticket.fecha_inicio_atencion ||
+      ticket.fecha_resolucion ||
+      ticket.updated_at;
+
+    if (!referenceDate) continue;
+    const meta = getPeriodBucketMeta(referenceDate, normalizedGranularity);
+    if (!meta) continue;
+
+    const stats = computeTicketIndividualStats(ticket);
+    const entry = map.get(meta.key) || {
+      key: meta.key,
+      label: meta.label,
+      count: 0,
+      respuestaSum: 0,
+      abiertosSum: 0,
+      procesoSum: 0,
+      finalizadosSum: 0,
+      peakMaxMinutes: 0,
+    };
+
+    entry.count += 1;
+    entry.respuestaSum += stats.responseMinutes;
+    entry.abiertosSum += stats.analysisMinutes;
+    entry.procesoSum += stats.executionMinutes;
+    entry.finalizadosSum += stats.totalBusinessMinutes;
+    entry.peakMaxMinutes = Math.max(
+      entry.peakMaxMinutes,
+      stats.responseMinutes,
+      stats.analysisMinutes,
+      stats.executionMinutes,
+      stats.totalBusinessMinutes
+    );
+
+    map.set(meta.key, entry);
+  }
+
+  const sorted = Array.from(map.values())
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .slice(-Math.max(1, Number(maxBuckets) || 12))
+    .map((item) => ({
+      key: item.key,
+      label: item.label,
+      count: item.count,
+      respuestaAvg: Math.round(item.respuestaSum / item.count),
+      abiertosAvg: Math.round(item.abiertosSum / item.count),
+      procesoAvg: Math.round(item.procesoSum / item.count),
+      finalizadosAvg: Math.round(item.finalizadosSum / item.count),
+      peakMaxMinutes: Math.round(item.peakMaxMinutes),
+    }));
+
+  return { buckets: sorted };
+}

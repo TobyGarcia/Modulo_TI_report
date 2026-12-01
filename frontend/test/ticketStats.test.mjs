@@ -6,6 +6,7 @@ import {
   aggregateClosedByRating,
   aggregateClosedByTechnician,
   aggregateTicketStates,
+  aggregateTicketTimeseries,
   computeTicketIndividualStats,
   formatDurationMinutes,
   paginateItems,
@@ -129,4 +130,67 @@ test('agrega cerrados por técnico, categoría y calificación', () => {
   assert.equal(ratingMap[5], 1);
   assert.equal(ratingMap[4], 1);
   assert.equal(ratingMap[0], 1);
+});
+
+test('agrega serie temporal de tiempos por semana y por mes', () => {
+  const tickets = [
+    // Semana del 23 nov 2026 (lunes 23 nov)
+    {
+      created_at: '2026-11-24T09:00:00',
+      fecha_abierto: '2026-11-24T09:20:00', // 20m
+      fecha_inicio_atencion: '2026-11-24T09:50:00', // 30m
+      fecha_resolucion: '2026-11-24T10:50:00', // 60m -> total 110m
+    },
+    {
+      created_at: '2026-11-25T10:00:00',
+      fecha_abierto: '2026-11-25T10:40:00', // 40m
+      fecha_inicio_atencion: '2026-11-25T11:30:00', // 50m
+      fecha_resolucion: '2026-11-25T13:30:00', // 120m -> total 210m
+    },
+    // Semana del 30 nov 2026 (lunes 30 nov)
+    {
+      created_at: '2026-11-30T09:00:00',
+      fecha_abierto: '2026-11-30T09:15:00', // 15m
+      fecha_inicio_atencion: '2026-11-30T09:30:00', // 15m
+      fecha_resolucion: '2026-11-30T10:30:00', // 60m -> total 90m
+    },
+    // Mes siguiente: dic 2026 (lunes 30 nov sigue siendo semana 30 nov, así que ponemos 7 dic)
+    {
+      created_at: '2026-12-07T09:00:00',
+      fecha_abierto: '2026-12-07T09:30:00', // 30m
+      fecha_inicio_atencion: '2026-12-07T10:00:00', // 30m
+      fecha_resolucion: '2026-12-07T11:00:00', // 60m -> total 120m
+    },
+  ];
+
+  const weekly = aggregateTicketTimeseries(tickets, 'week');
+  assert.equal(weekly.buckets.length, 3);
+  assert.equal(weekly.buckets[0].key, '2026-11-23');
+  assert.equal(weekly.buckets[0].label, 'Sem 23 Nov');
+  assert.equal(weekly.buckets[0].count, 2);
+  assert.equal(weekly.buckets[0].respuestaAvg, 30);
+  assert.equal(weekly.buckets[0].abiertosAvg, 40);
+  assert.equal(weekly.buckets[0].procesoAvg, 90);
+  assert.equal(weekly.buckets[0].finalizadosAvg, 160);
+  assert.equal(weekly.buckets[0].peakMaxMinutes, 210);
+
+  assert.equal(weekly.buckets[1].key, '2026-11-30');
+  assert.equal(weekly.buckets[1].count, 1);
+  assert.equal(weekly.buckets[2].key, '2026-12-07');
+  assert.equal(weekly.buckets[2].count, 1);
+
+  const monthly = aggregateTicketTimeseries(tickets, 'month');
+  assert.equal(monthly.buckets.length, 2);
+  assert.equal(monthly.buckets[0].key, '2026-11');
+  assert.equal(monthly.buckets[0].label, 'Nov 2026');
+  assert.equal(monthly.buckets[0].count, 3);
+  assert.equal(monthly.buckets[0].respuestaAvg, 25); // (20 + 40 + 15) / 3 = 25
+  assert.equal(monthly.buckets[0].peakMaxMinutes, 210);
+
+  assert.equal(monthly.buckets[1].key, '2026-12');
+  assert.equal(monthly.buckets[1].label, 'Dic 2026');
+  assert.equal(monthly.buckets[1].count, 1);
+  assert.equal(monthly.buckets[1].finalizadosAvg, 120);
+
+  assert.deepEqual(aggregateTicketTimeseries([], 'week'), { buckets: [] });
 });

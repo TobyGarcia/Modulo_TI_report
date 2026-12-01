@@ -12,7 +12,7 @@ import {
   formatDurationMinutes,
   paginateItems,
 } from '../utils/ticketStats';
-import { DonutChart, HorizontalBarChart } from './ui/AdminCharts';
+import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCharts';
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
 import Pagination from './Pagination';
 import Modal from './ui/Modal';
@@ -339,6 +339,12 @@ export default function TicketsManagementView({ token, onLogout }) {
               emptyMessage="Aún no hay evaluaciones de clientes."
             />
           </div>
+
+          <TimeSeriesDotChart
+            title="Comportamiento de tiempos de tickets"
+            subtitle="Promedios y picos por semana o mes en Respuesta, Abiertos, Proceso y Finalizados"
+            tickets={tickets}
+          />
 
           {/* Paginated Closed Tickets (10 per page) + Hover/Focus Individual Stats */}
           <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">

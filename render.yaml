@@ -1,16 +1,32 @@
+# Blueprint de producción para Render.
+#
+# Arquitectura:
+# - sistema-qr-api: API y acceso a PostgreSQL compartidos.
+# - sistema-qr-admin: panel administrativo (administradores y técnicos).
+# - sistema-qr-tecnicos: PWA que se abre directamente en /tecnico.
+# - sistema-qr-qr: URLs públicas /scan/:id para las etiquetas de equipos.
+#
+# Antes del primer despliegue, sustituye las URL *.onrender.com por los dominios
+# propios si se usarán y actualiza CORS_ORIGINS con exactamente esos orígenes.
 services:
   - type: web
-    name: sistema-qr-inventario
-    env: node
-    plan: free
+    name: sistema-qr-api
+    runtime: node
+    plan: starter
     region: oregon
-    buildCommand: cd backend && npm install --include=dev && cd ../frontend && npm install --include=dev && npm run build
-    startCommand: cd backend && node src/server.js
+    buildCommand: cd backend && npm ci --omit=dev
+    startCommand: cd backend && npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      # Base de datos administrada (por ejemplo, Supabase); no se expone
+      # PostgreSQL como contenedor público en producción.
       - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      - key: DB_SSL_CA
         sync: false
       - key: JWT_SECRET
         generateValue: true
@@ -18,5 +34,61 @@ services:
         sync: false
       - key: BOOTSTRAP_ADMIN_PASSWORD
         sync: false
+      # Ajustar al añadir dominios personalizados. No utilizar "*" en producción.
       - key: CORS_ORIGINS
-        value: "https://sistema-qr-inventario.onrender.com,http://localhost,capacitor://localhost"
+        value: https://sistema-qr-admin.onrender.com,https://sistema-qr-tecnicos.onrender.com,https://sistema-qr-qr.onrender.com
+      # Flujo de Power Automate que notifica al canal/chat de Teams.
+      - key: TEAMS_NOTIFICATION_WEBHOOK_URL
+        sync: false
+
+  # 1. Panel administrativo: dashboard, inventario y gestión.
+  - type: web
+    name: sistema-qr-admin
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sistema-qr-api.onrender.com/api
+      # Esta URL se usa al generar e imprimir las etiquetas QR desde el panel.
+      - key: VITE_NGROK_DOMAIN
+        value: https://sistema-qr-qr.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  # 2. PWA para técnicos. Los enlaces de Teams deben apuntar a
+  # https://sistema-qr-tecnicos.onrender.com/tecnico.
+  - type: web
+    name: sistema-qr-tecnicos
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sistema-qr-api.onrender.com/api
+    routes:
+      - type: redirect
+        source: /
+        destination: /tecnico
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  # 3. Sitio público de lectura QR. Cada etiqueta apunta a /scan/:id.
+  - type: web
+    name: sistema-qr-qr
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sistema-qr-api.onrender.com/api
+    routes:
+      - type: redirect
+        source: /
+        destination: /aplicacion
+      - type: rewrite
+        source: /*
+        destination: /index.html
