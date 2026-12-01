@@ -1,4 +1,5 @@
 const express = require('express');
+const { centroPorEquipo } = require('../services/centro-stock.service');
 const { consumir, devolver } = require('../services/stock-consumo.service');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
@@ -431,8 +432,7 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
     // --- Procesar insumos_usados y descontar inventario ---
     const { insumos_usados } = req.body;
     if (Array.isArray(insumos_usados) && insumos_usados.length > 0) {
-      const centroStockId = String(req.body.centro_stock_id || '').toUpperCase();
-      if (!['PERU', 'YL'].includes(centroStockId)) throw Object.assign(new Error('Selecciona un centro de stock válido'), { status: 400 });
+      const centroStockId = await centroPorEquipo(client, equipo_id);
       await client.query('UPDATE mantenimientos SET centro_stock_id = $1 WHERE id = $2', [centroStockId, reportRecord.id]);
       for (const item of [...insumos_usados].sort((a, b) => Number(a.insumo_id) - Number(b.insumo_id))) {
         const insumoId = Number(item.insumo_id);
@@ -592,7 +592,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
 
     if (Array.isArray(insumos_usados)) {
       const previous = await client.query('SELECT insumo_id, SUM(cantidad) AS cantidad FROM mantenimiento_insumos WHERE mantenimiento_id = $1 GROUP BY insumo_id', [updatedMaint.id]);
-      const centroStockId = updatedMaint.centro_stock_id || (!previous.rows.length ? String(req.body.centro_stock_id || '').toUpperCase() : null);
+      const centroStockId = updatedMaint.centro_stock_id || (!previous.rows.length && insumos_usados.length ? await centroPorEquipo(client, updatedMaint.equipo_id) : null);
       if ((previous.rows.length || insumos_usados.length) && !['PERU', 'YL'].includes(centroStockId)) throw Object.assign(new Error('El centro original no está identificado; requiere conciliación'), { status: 409 });
       if (!updatedMaint.centro_stock_id && centroStockId && insumos_usados.length) await client.query('UPDATE mantenimientos SET centro_stock_id = $1 WHERE id = $2', [centroStockId, updatedMaint.id]);
       const changes = new Map(previous.rows.map(item => [item.insumo_id, -Number(item.cantidad)]));

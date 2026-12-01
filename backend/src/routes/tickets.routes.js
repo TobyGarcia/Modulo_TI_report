@@ -1,16 +1,12 @@
 const express = require('express');
 const { consumir } = require('../services/stock-consumo.service');
+const { centroPorEquipo } = require('../services/centro-stock.service');
 const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 
 const router = express.Router();
-
-async function getStockCenterForEquipment(client, equipoId) {
-  const result = await client.query('SELECT ciudad FROM equipos WHERE id = $1', [equipoId]);
-  return String(result.rows[0]?.ciudad || '').toUpperCase().includes('YL') ? 'YL' : 'PERU';
-}
 
 const publicTicketCreateRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -891,10 +887,7 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
 
       // Descontar insumos del catálogo si se enviaron
       if (Array.isArray(insumos_consumidos) && insumos_consumidos.length > 0) {
-        const centroStockId = String(req.body.centro_stock_id || '').toUpperCase();
-        if (!['PERU', 'YL'].includes(centroStockId)) {
-          const error = new Error('Selecciona un centro de stock válido'); error.status = 400; throw error;
-        }
+        const centroStockId = await centroPorEquipo(client, ticket.equipo_id);
         await client.query('UPDATE mantenimientos SET centro_stock_id = $1 WHERE id = $2', [centroStockId, mantenimientoId]);
         for (const item of [...insumos_consumidos].sort((a, b) => Number(a.insumo_id) - Number(b.insumo_id))) {
           if (!Number.isInteger(Number(item.insumo_id)) || Number(item.insumo_id) <= 0 || !Number.isFinite(Number(item.cantidad)) || Number(item.cantidad) <= 0) {

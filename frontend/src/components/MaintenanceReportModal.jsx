@@ -2,6 +2,13 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { FileCheck, X, Check, Laptop, Camera, Trash2, ShieldCheck, Search, Upload, Package } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
 
+const centroPorBase = (base) => {
+  const value = String(base || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (value === 'PERU' || value === 'BASE PERU') return 'PERU';
+  if (value === 'YL' || value === 'BASE YL') return 'YL';
+  return '';
+};
+
 // Presets predefinidos de Tipo de Trabajo y Material Utilizado según especificación SGI
 const WORK_TYPES_PRESETS = [
   {
@@ -170,12 +177,20 @@ export default function MaintenanceReportModal({
   }, [isOpen, equipment?.id, existingMaintenance?.id]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    setFormData(prev => ({ ...prev, centro_stock_id: existingMaintenance?.centro_stock_id || centroPorBase(selectedEq?.ciudad) }));
+  }, [isOpen, selectedEq?.id, selectedEq?.ciudad, existingMaintenance?.centro_stock_id]);
+
+  useEffect(() => {
     if (!isOpen || !formData.centro_stock_id) { setCatalogInsumos([]); return; }
+    const controller = new AbortController();
+    setCatalogInsumos([]);
     const token = localStorage.getItem('jwt_token') || localStorage.getItem('token');
-    fetch(`/api/insumos?centro_stock_id=${encodeURIComponent(formData.centro_stock_id)}`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`/api/insumos?centro_stock_id=${encodeURIComponent(formData.centro_stock_id)}`, { signal: controller.signal, headers: { Authorization: `Bearer ${token}` } })
       .then(res => res.json())
       .then(data => setCatalogInsumos(Array.isArray(data) ? data : []))
-      .catch(err => { setCatalogInsumos([]); console.error('Error al cargar catálogo de insumos:', err); });
+      .catch(err => { if (err.name !== 'AbortError') { setCatalogInsumos([]); console.error('Error al cargar catálogo de insumos:', err); } });
+    return () => controller.abort();
   }, [isOpen, formData.centro_stock_id]);
 
   // Auto-cargar la receta predefinida (ej. "Preventivo Basíco") cuando no hay insumos cargados aún
@@ -376,7 +391,7 @@ export default function MaintenanceReportModal({
       return;
     }
     if (formData.insumos_usados?.length && !formData.centro_stock_id) {
-      alert('Selecciona el centro de costo de los insumos.');
+      alert('Asigna al equipo la base Perú o YL antes de registrar insumos.');
       return;
     }
     if (DRAFT_KEY) {
@@ -622,9 +637,9 @@ export default function MaintenanceReportModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-amber-900 mb-1" htmlFor="centro-stock-reporte">Centro de costo de los insumos</label>
-              <select id="centro-stock-reporte" value={formData.centro_stock_id || ''} onChange={e => updateFormField('centro_stock_id', e.target.value)} disabled={Boolean(existingMaintenance?.centro_stock_id)} className="w-full text-xs p-2.5 rounded-xl border border-indigo-300 bg-white">
-                <option value="">Selecciona un centro</option>
+              <label className="block text-xs font-bold text-amber-900 mb-1" htmlFor="centro-stock-reporte">Almacén de insumos según la base del equipo</label>
+              <select id="centro-stock-reporte" value={formData.centro_stock_id || ''} disabled className="w-full text-xs p-2.5 rounded-xl border border-indigo-300 bg-white">
+                <option value="">Base no identificada: asigna Perú o YL al equipo</option>
                 <option value="PERU">Base Perú</option>
                 <option value="YL">Base YL</option>
               </select>

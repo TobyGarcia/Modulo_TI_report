@@ -26,6 +26,8 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
       CREATE TABLE insumos (id serial PRIMARY KEY, codigo varchar(50) UNIQUE NOT NULL, nombre varchar(150) NOT NULL, descripcion text, categoria varchar(100), unidad_medida varchar(50), presentacion numeric(10,2), stock_actual numeric(10,2), stock_minimo numeric(10,2), estado varchar(20) DEFAULT 'activo', created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
       CREATE TABLE centros_stock (id varchar(10) PRIMARY KEY, nombre text, activo boolean DEFAULT true);
       INSERT INTO centros_stock VALUES ('PERU', 'Perú', true), ('YL', 'YL', true);
+      CREATE TABLE equipos (id serial PRIMARY KEY, ciudad text);
+      INSERT INTO equipos (ciudad) VALUES ('PERU'), ('YL'), ('Sin base');
       CREATE TABLE stock_insumos_centros (insumo_id int REFERENCES insumos(id), centro_stock_id varchar(10) REFERENCES centros_stock(id), stock_actual numeric(10,2) CHECK(stock_actual >= 0), stock_minimo numeric(10,2), updated_at timestamp DEFAULT now(), PRIMARY KEY (insumo_id, centro_stock_id));
       CREATE TABLE mantenimientos (id serial PRIMARY KEY, equipo_id int, tipo_mantenimiento text, estado text, fecha_realizado timestamp, fecha_programada timestamp, hora_programada text, turno text, empleado_responsable text, area_responsable text, tecnico_nombre text, tecnico_no_empleado text, obs_procesador text, obs_ram text, obs_storage text, obs_cargador text, observaciones_equipo text, trabajo_realizado text, material_utilizado text, imagenes_evidencia jsonb, firma_responsable text, firma_tecnico text, checklist_estado jsonb, codigo_formato text, updated_at timestamp DEFAULT now());
       CREATE TABLE tickets_mantenimiento (id serial PRIMARY KEY, equipo_id int, tipo_servicio text, solicitante_nombre text, area_solicitante text, estado text, diagnostico_tecnico text, mantenimiento_id int, fecha_resolucion timestamp, updated_at timestamp DEFAULT now());
@@ -66,21 +68,27 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     const changedRecipe = await request('PUT', `insumos/recetas/list/${recipe.body.id}`, { nombre: 'Limpieza revisada', tipo_mantenimiento: 'preventivo', servicio_id: service.body.id, insumos: [{ insumo_id: id, cantidad: 2 }] });
     assert.equal(changedRecipe.status, 200, JSON.stringify(changedRecipe.body));
     assert.equal(Number((await pool.query('SELECT COUNT(*) AS n FROM recetas_versiones WHERE receta_id=$1', [recipe.body.id])).rows[0].n), 2);
-    const report = (centro, cantidad) => ({ equipo_id: 1, tipo_mantenimiento: 'preventivo', area_responsable: 'TI', empleado_responsable: 'Ana', trabajo_realizado: 'Prueba', centro_stock_id: centro, insumos_usados: [{ insumo_id: id, cantidad }], auto_programar_siguiente: false });
+    const report = (centro, cantidad) => ({ equipo_id: centro === 'YL' ? 2 : 1, tipo_mantenimiento: 'preventivo', area_responsable: 'TI', empleado_responsable: 'Ana', trabajo_realizado: 'Prueba', centro_stock_id: centro, insumos_usados: [{ insumo_id: id, cantidad }], auto_programar_siguiente: false });
+    assert.equal((await request('POST', 'mantenimientos/reporte', { ...report('PERU', 1), equipo_id: 3 })).status, 409);
     assert.equal((await request('POST', 'mantenimientos/reporte', report('YL', 4))).status, 409);
     assert.equal(await stock('YL'), 3);
-    const done = await request('POST', 'mantenimientos/reporte', { ...report('PERU', 5), receta_version_id: version });
+    const done = await request('POST', 'mantenimientos/reporte', { ...report('PERU', 5), centro_stock_id: 'YL', receta_version_id: version });
     assert.equal(done.status, 201, JSON.stringify(done.body));
     assert.equal(done.body.reporte.receta_version_id, version);
     assert.equal(await stock('PERU'), 19);
+    assert.equal(await stock('YL'), 3);
+    // Un cambio posterior de base no cambia la ubicación del consumo original.
+    await pool.query("UPDATE equipos SET ciudad = 'YL' WHERE id = 1");
     const edited = await request('PUT', `mantenimientos/${done.body.reporte.id}`, { ...report('YL', 2), estado: 'completado' });
     assert.equal(edited.status, 200, JSON.stringify(edited.body));
     assert.equal(await stock('PERU'), 22); assert.equal(await stock('YL'), 3);
+    assert.equal((await pool.query('SELECT centro_stock_id FROM mantenimientos WHERE id=$1', [done.body.reporte.id])).rows[0].centro_stock_id, 'PERU');
+    await pool.query("UPDATE equipos SET ciudad = 'PERU' WHERE id = 1");
     const races = await Promise.all([request('POST', 'mantenimientos/reporte', report('YL', 3)), request('POST', 'mantenimientos/reporte', report('YL', 3))]);
     assert.deepEqual(races.map(r => r.status).sort(), [201, 409]);
     assert.equal(await stock('YL'), 0);
     await pool.query("INSERT INTO tickets_mantenimiento (equipo_id,tipo_servicio,solicitante_nombre,area_solicitante,estado) VALUES (1,'correctivo','Ana','TI','en_proceso')");
-    const ticketBody = { diagnostico_tecnico: 'Diagnóstico', centro_stock_id: 'PERU', insumos_consumidos: [{ insumo_id: id, cantidad: 30 }] };
+    const ticketBody = { diagnostico_tecnico: 'Diagnóstico', centro_stock_id: 'YL', insumos_consumidos: [{ insumo_id: id, cantidad: 30 }] };
     assert.equal((await request('POST', 'tickets/1/resolver', ticketBody)).status, 409);
     assert.equal((await pool.query('SELECT estado FROM tickets_mantenimiento WHERE id=1')).rows[0].estado, 'en_proceso');
     assert.equal(await stock('PERU'), 22);
@@ -88,6 +96,16 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     assert.equal(resolved.status, 200, JSON.stringify(resolved.body));
     assert.equal(resolved.body.ticket.estado, 'resuelto');
     assert.equal(await stock('PERU'), 20);
+    await request('POST', `insumos/${id}/reabastecer`, { cantidad: 2, modo_cantidad: 'unidades', centro_stock_id: 'YL' });
+    await pool.query("INSERT INTO tickets_mantenimiento (equipo_id,tipo_servicio,solicitante_nombre,area_solicitante,estado) VALUES (2,'correctivo','Ana','TI','en_proceso')");
+    const ticketYL = await request('POST', 'tickets/2/resolver', { ...ticketBody, centro_stock_id: 'PERU', insumos_consumidos: [{ insumo_id: id, cantidad: 1 }] });
+    assert.equal(ticketYL.status, 200, JSON.stringify(ticketYL.body));
+    assert.equal(await stock('YL'), 1);
+    assert.equal(await stock('PERU'), 20);
+    assert.equal((await pool.query('SELECT centro_stock_id FROM mantenimientos WHERE id=$1', [ticketYL.body.mantenimiento_id])).rows[0].centro_stock_id, 'YL');
+    await pool.query("INSERT INTO tickets_mantenimiento (equipo_id,tipo_servicio,solicitante_nombre,area_solicitante,estado) VALUES (3,'correctivo','Ana','TI','en_proceso')");
+    assert.equal((await request('POST', 'tickets/3/resolver', { ...ticketBody, insumos_consumidos: [{ insumo_id: id, cantidad: 1 }] })).status, 409);
+    assert.equal(await stock('PERU'), 20); assert.equal(await stock('YL'), 1);
     const balance = await pool.query('SELECT s.centro_stock_id, s.stock_actual, COALESCE(SUM(l.cantidad_disponible),0) AS lotes FROM stock_insumos_centros s LEFT JOIN lotes_insumos l ON l.insumo_id=s.insumo_id AND l.centro_stock_id=s.centro_stock_id WHERE s.insumo_id=$1 GROUP BY s.centro_stock_id,s.stock_actual', [id]);
     for (const row of balance.rows) assert.equal(Number(row.stock_actual), Number(row.lotes));
   } finally {
