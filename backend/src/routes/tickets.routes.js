@@ -27,6 +27,64 @@ function createClientToken() {
   return crypto.randomBytes(32).toString('base64url');
 }
 
+function buildTeamsWebhookBody(webhookUrl, payload) {
+  const title = payload.event === 'ticket_resuelto'
+    ? 'Orden resuelta · Mesa de Ayuda TI'
+    : payload.event === 'ticket_nuevo'
+      ? 'Nuevo ticket · Mesa de Ayuda TI'
+      : 'Actualización de ticket · Mesa de Ayuda TI';
+  const text = payload.message || `Ticket ${payload.ticket?.folio || ''} (${payload.ticket?.estado || ''})`.trim();
+  const facts = [
+    payload.ticket?.folio && { name: 'Folio', value: String(payload.ticket.folio) },
+    payload.ticket?.estado && { name: 'Estado', value: String(payload.ticket.estado) },
+    payload.ticket?.categoria && { name: 'Categoría', value: String(payload.ticket.categoria) },
+    payload.ticket?.tecnico_nombre && { name: 'Técnico', value: String(payload.ticket.tecnico_nombre) },
+    payload.recipient?.solicitante_nombre && { name: 'Solicitante', value: String(payload.recipient.solicitante_nombre) }
+  ].filter(Boolean);
+
+  // Conectores heredados de Teams (webhook.office.com) requieren MessageCard.
+  if (webhookUrl.includes('webhook.office.com')) {
+    return {
+      '@type': 'MessageCard',
+      '@context': 'https://schema.org/extensions',
+      summary: text,
+      themeColor: payload.event === 'ticket_resuelto' ? '10B981' : '1D4ED8',
+      title,
+      text,
+      sections: facts.length ? [{ facts }] : undefined
+    };
+  }
+
+  // Workflows de Power Automate / Teams aceptan Adaptive Cards junto con los datos estructurados.
+  return {
+    ...payload,
+    title,
+    text,
+    type: 'message',
+    attachments: [
+      {
+        contentType: 'application/vnd.microsoft.card.adaptive',
+        contentUrl: null,
+        content: {
+          $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+          type: 'AdaptiveCard',
+          version: '1.4',
+          body: [
+            { type: 'TextBlock', text: title, weight: 'Bolder', size: 'Medium', wrap: true },
+            { type: 'TextBlock', text, wrap: true },
+            ...(facts.length
+              ? [{
+                  type: 'FactSet',
+                  facts: facts.map((f) => ({ title: `${f.name}:`, value: f.value }))
+                }]
+              : [])
+          ]
+        }
+      }
+    ]
+  };
+}
+
 // Un flujo de Power Automate o un bot de Teams puede recibir este webhook y
 // entregar la alerta al canal técnico o al usuario destinatario. No se envían
 // secretos ni se bloquea la creación/cierre si Teams no está configurado.
@@ -34,9 +92,17 @@ async function sendTeamsNotification(payload) {
   const webhookUrl = process.env.TEAMS_NOTIFICATION_WEBHOOK_URL;
   if (!webhookUrl) return;
   try {
-    await fetch(webhookUrl, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(5000)
+    const body = buildTeamsWebhookBody(webhookUrl, payload);
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000)
     });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      console.warn(`Teams webhook respondió con estado ${res.status}:`, detail.slice(0, 200));
+    }
   } catch (err) {
     console.warn('No fue posible enviar la notificación a Teams:', err.message);
   }
@@ -220,7 +286,15 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
       `INSERT INTO notificaciones_tickets (usuario_id, ticket_id, tipo) VALUES ($1, $2, 'nuevo_ticket')`, [id, ticket.id]
     )));
     void sendTeamsNotification({
-      event: 'ticket_nuevo', audience: 'tecnicos', ticket: { id: ticket.id, folio: ticket.folio, prioridad: ticket.prioridad, categoria: ticket.categoria_falla, solicitante: ticket.solicitante_nombre }
+      event: 'ticket_nuevo',
+      audience: 'tecnicos',
+      message: `Nuevo ticket recibido (${ticket.folio}${ticket.categoria_falla ? ` · ${ticket.categoria_falla}` : ''})`,
+      recipient: {
+        empleado_id: ticket.empleado_id || null,
+        solicitante_nombre: ticket.solicitante_nombre || null,
+        solicitante_email: ticket.solicitante_email || null
+      },
+      ticket: { id: ticket.id, folio: ticket.folio, estado: ticket.estado, prioridad: ticket.prioridad, categoria: ticket.categoria_falla, solicitante: ticket.solicitante_nombre }
     });
     delete ticket.cliente_token_hash;
     res.status(201).json({

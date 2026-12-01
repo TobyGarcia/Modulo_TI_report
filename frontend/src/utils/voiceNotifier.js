@@ -1,3 +1,78 @@
+let sharedAudioContext = null;
+
+function getAudioContext() {
+  if (typeof window === 'undefined') return null;
+  if (!sharedAudioContext) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) sharedAudioContext = new AudioCtx();
+  }
+  return sharedAudioContext;
+}
+
+/**
+ * Desbloquea el AudioContext tras una interacción del usuario.
+ * Útil en iframes (como Microsoft Teams) o navegadores móviles.
+ */
+export async function unlockAudio() {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+  if (ctx.state === 'suspended') {
+    try {
+      await ctx.resume();
+    } catch {
+      return false;
+    }
+  }
+  return ctx.state === 'running';
+}
+
+/**
+ * Reproduce un tono de alerta mediante Web Audio API como respaldo cuando
+ * Notification o speechSynthesis están bloqueados (p. ej. dentro de Teams).
+ *
+ * @param {'accepted' | 'resolved' | 'new'} variant Tipo de alerta.
+ */
+export async function playAlertChime(variant = 'accepted') {
+  const ctx = getAudioContext();
+  if (!ctx) return false;
+  if (ctx.state === 'suspended') {
+    try {
+      await ctx.resume();
+    } catch {
+      return false;
+    }
+  }
+  if (ctx.state !== 'running') return false;
+
+  const now = ctx.currentTime;
+  const playTone = (freq, startOffset, duration, peakGain) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, now + startOffset);
+    gain.gain.setValueAtTime(0.001, now + startOffset);
+    gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + startOffset);
+    osc.stop(now + startOffset + duration + 0.02);
+  };
+
+  if (variant === 'resolved') {
+    playTone(587.33, 0, 0.14, 0.2);
+    playTone(783.99, 0.12, 0.14, 0.22);
+    playTone(1046.5, 0.24, 0.28, 0.26);
+  } else if (variant === 'new') {
+    playTone(880, 0, 0.16, 0.22);
+    playTone(1174.66, 0.14, 0.28, 0.26);
+  } else {
+    playTone(659.25, 0, 0.15, 0.2);
+    playTone(880, 0.13, 0.26, 0.24);
+  }
+  return true;
+}
+
 /**
  * Reproduce un mensaje de voz en español utilizando el puente nativo de Android
  * cuando está disponible o la API Web Speech como respaldo.

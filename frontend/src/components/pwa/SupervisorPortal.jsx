@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ShieldCheck, CheckCircle, Clock, AlertTriangle, UserCheck,
   Calendar, CheckSquare, XCircle, ChevronRight, Search,
-  LogOut, Star, BarChart3, Filter, X, Inbox, QrCode
+  LogOut, Star, BarChart3, Filter, X, Inbox, QrCode, BellRing
 } from 'lucide-react';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
@@ -10,6 +10,7 @@ import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
 import TicketsManagementView from '../TicketsManagementView';
 import Modal from '../ui/Modal';
 import { useDialog } from '../ui/DialogProvider';
+import { playAlertChime, speakMessage, unlockAudio } from '../../utils/voiceNotifier';
 
 export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess, onOpenQrScanner }) {
   const dialog = useDialog();
@@ -24,6 +25,9 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   const [equipos, setEquipos] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusBanner, setStatusBanner] = useState(null);
+  const prevTicketStatesRef = useRef(new Map());
+  const hasInitializedTicketsRef = useRef(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [selectedEquipment, setSelectedEquipment] = useState(null);
   const [selectedDateForSchedule, setSelectedDateForSchedule] = useState(null);
@@ -52,24 +56,53 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   const [rejecting, setRejecting] = useState(false);
 
   // Cargar datos
-  const fetchDashboardData = async () => {
+  const fetchDashboardData = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       // 1. Tickets pendientes
       const resPend = await fetch('/api/tickets/tecnico/pool', {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!resPend.ok) throw new Error('No fue posible cargar los tickets nuevos');
-      setPendientes(await resPend.json());
+      const pendData = await resPend.json();
+      setPendientes(pendData);
 
-      // 2. Todos los tickets para agenda
+      // 2. Todos los tickets para agenda y detección de transiciones
       const resAll = await fetch('/api/tickets', {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (resAll.ok) {
         const dataAll = await resAll.json();
         setTodosLosTickets(dataAll);
+
+        const list = Array.isArray(dataAll) ? dataAll : [];
+        if (!hasInitializedTicketsRef.current) {
+          const initial = new Map();
+          list.forEach((t) => initial.set(t.id, t.estado));
+          prevTicketStatesRef.current = initial;
+          hasInitializedTicketsRef.current = true;
+        } else {
+          let detected = null;
+          list.forEach((t) => {
+            const prev = prevTicketStatesRef.current.get(t.id);
+            if (!prev && t.estado === 'nuevo') {
+              detected = { type: 'new', folio: t.folio, message: 'Nuevo ticket recibido' };
+            } else if (prev && prev !== t.estado) {
+              if (t.estado === 'resuelto') {
+                detected = { type: 'resolved', folio: t.folio, message: 'Tu orden ha sido resuelta, favor de cerrar ticket' };
+              } else if (['pendiente_aprobacion', 'nuevo'].includes(prev) && ['abierto', 'asignado', 'en_proceso'].includes(t.estado)) {
+                detected = { type: 'accepted', folio: t.folio, message: 'Tu orden ha sido aceptada' };
+              }
+            }
+            prevTicketStatesRef.current.set(t.id, t.estado);
+          });
+          if (detected) {
+            setStatusBanner(detected);
+            void playAlertChime(detected.type);
+            speakMessage(detected.message);
+          }
+        }
       }
 
       // 3. Métricas
@@ -101,15 +134,39 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
       if (employeesRes.ok) setEmployees(await employeesRes.json());
     } catch (err) {
       console.error('Error al cargar datos del supervisor:', err);
-      setActionError(err.message || 'No fue posible actualizar la supervisión');
+      if (!silent) setActionError(err.message || 'No fue posible actualizar la supervisión');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
+  }, [token]);
 
   useEffect(() => {
-    if (token) fetchDashboardData();
-  }, [token]);
+    prevTicketStatesRef.current = new Map();
+    hasInitializedTicketsRef.current = false;
+    setStatusBanner(null);
+    if (!token) return undefined;
+
+    fetchDashboardData();
+    const pollId = window.setInterval(() => fetchDashboardData({ silent: true }), 15000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchDashboardData({ silent: true });
+      }
+    };
+    const onFirstGesture = () => {
+      void unlockAudio();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, passive: true });
+
+    return () => {
+      window.clearInterval(pollId);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pointerdown', onFirstGesture);
+      window.removeEventListener('keydown', onFirstGesture);
+    };
+  }, [token, fetchDashboardData]);
 
   // Manejo de Login
   const handleLogin = async (e) => {
@@ -409,6 +466,50 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
       </header>
 
       <main className={`${activeTab === 'tablero' ? 'max-w-[1500px]' : 'max-w-3xl'} mx-auto p-4 space-y-4`}>
+        {statusBanner && (
+          <div
+            role={statusBanner.type === 'resolved' ? 'alert' : 'status'}
+            className={`sticky top-20 z-20 rounded-2xl border-2 p-3.5 shadow-md flex items-center justify-between gap-3 ${
+              statusBanner.type === 'resolved'
+                ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+                : statusBanner.type === 'new'
+                  ? 'border-amber-400 bg-amber-50 text-amber-950'
+                  : 'border-blue-400 bg-blue-50 text-blue-950'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className={`p-2 rounded-xl shrink-0 ${
+                statusBanner.type === 'resolved' ? 'bg-emerald-600 text-white' : statusBanner.type === 'new' ? 'bg-amber-500 text-slate-900' : 'bg-blue-600 text-white'
+              }`}>
+                <BellRing className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black">{statusBanner.message}</p>
+                <p className="text-[11px] opacity-80 truncate">Folio: {statusBanner.folio}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab(statusBanner.type === 'new' ? 'aprobaciones' : 'tablero');
+                  setStatusBanner(null);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-black hover:bg-slate-800 transition"
+              >
+                {statusBanner.type === 'new' ? 'Revisar' : 'Ver tablero'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusBanner(null)}
+                aria-label="Cerrar notificación"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-black/5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
         {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
         {activeTab === 'tablero' && <TicketsManagementView token={token} />}
         {activeTab === 'gestion' && (
