@@ -18,7 +18,8 @@ export default defineConfig({
     }
   ],
   define: {
-    __APP_VERSION__: JSON.stringify(buildVersion)
+    __APP_VERSION__: JSON.stringify(buildVersion),
+    __APP_RELEASE_TAG__: JSON.stringify(process.env.VITE_APP_RELEASE_TAG || 'v1.0.7')
   },
   server: {
     host: '0.0.0.0',

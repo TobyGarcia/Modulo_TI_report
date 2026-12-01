@@ -1,16 +1,79 @@
 import { useEffect, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { Download, RefreshCw, X } from 'lucide-react';
 
 const CURRENT_VERSION = __APP_VERSION__;
+const CURRENT_RELEASE_TAG = __APP_RELEASE_TAG__;
+const GITHUB_LATEST_RELEASE_URL = 'https://api.github.com/repos/TobyGarcia/Modulo_TI_report/releases/latest';
+
+function parseSemver(tag) {
+  if (!tag || typeof tag !== 'string') return null;
+  const cleaned = tag.trim().replace(/^v/i, '').split('-')[0];
+  const parts = cleaned.split('.').map((n) => Number.parseInt(n, 10));
+  if (parts.some(Number.isNaN)) return null;
+  return parts;
+}
+
+function isNewerVersion(remoteTag, currentTag) {
+  const remote = parseSemver(remoteTag);
+  const current = parseSemver(currentTag);
+  if (!remote || !current) return false;
+  const maxLen = Math.max(remote.length, current.length);
+  for (let i = 0; i < maxLen; i += 1) {
+    const r = remote[i] ?? 0;
+    const c = current[i] ?? 0;
+    if (r > c) return true;
+    if (r < c) return false;
+  }
+  return false;
+}
 
 export default function PwaUpdatePrompt() {
+  const isNative = Capacitor.isNativePlatform();
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [nativeRelease, setNativeRelease] = useState(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const registrationRef = useRef(null);
   const reloadAfterUpdateRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+
+    if (isNative) {
+      const checkApkRelease = async () => {
+        try {
+          const response = await fetch(GITHUB_LATEST_RELEASE_URL, {
+            cache: 'no-store',
+            headers: { Accept: 'application/vnd.github+json' },
+          });
+          if (!response.ok) return;
+          const release = await response.json();
+          const latestTag = release?.tag_name;
+          if (!cancelled && latestTag && isNewerVersion(latestTag, CURRENT_RELEASE_TAG)) {
+            const apkUrl =
+              release.assets?.find((a) => a.name?.endsWith('.apk'))?.browser_download_url ||
+              release.html_url;
+            if (apkUrl) {
+              setNativeRelease({ tag: latestTag, apkUrl });
+              setUpdateAvailable(true);
+            }
+          }
+        } catch {
+          // Estar sin red no debe afectar el uso normal de la app.
+        }
+      };
+
+      checkApkRelease();
+      const timer = window.setInterval(checkApkRelease, 15 * 60 * 1000);
+      const onVisible = () => document.visibilityState === 'visible' && checkApkRelease();
+      document.addEventListener('visibilitychange', onVisible);
+
+      return () => {
+        cancelled = true;
+        window.clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVisible);
+      };
+    }
 
     const checkBuildVersion = async () => {
       try {
@@ -58,9 +121,14 @@ export default function PwaUpdatePrompt() {
       document.removeEventListener('visibilitychange', onVisible);
       navigator.serviceWorker?.removeEventListener('controllerchange', onControllerChange);
     };
-  }, []);
+  }, [isNative]);
 
   const applyUpdate = () => {
+    if (isNative && nativeRelease?.apkUrl) {
+      window.open(nativeRelease.apkUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
     setIsUpdating(true);
     reloadAfterUpdateRef.current = true;
     const waitingWorker = registrationRef.current?.waiting;
@@ -82,11 +150,19 @@ export default function PwaUpdatePrompt() {
       <div className="flex gap-3 pr-5">
         <div className="shrink-0 rounded-xl bg-indigo-100 p-2.5 text-indigo-700"><Download className="w-5 h-5" /></div>
         <div>
-          <h2 className="text-sm font-bold text-gray-900">Nueva actualización disponible</h2>
-          <p className="mt-1 text-xs leading-relaxed text-gray-600">Hay una versión nueva de Sistema QR lista para descargar.</p>
+          <h2 className="text-sm font-bold text-gray-900">
+            {isNative && nativeRelease?.tag
+              ? `Nueva actualización ${nativeRelease.tag} disponible`
+              : 'Nueva actualización disponible'}
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-gray-600">
+            {isNative
+              ? `Versión actual: ${CURRENT_RELEASE_TAG}. Descarga el nuevo APK para actualizar.`
+              : 'Hay una versión nueva de Sistema QR lista para descargar.'}
+          </p>
           <button type="button" onClick={applyUpdate} disabled={isUpdating} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-70">
-            <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />
-            {isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
+            {isNative ? <Download className="w-3.5 h-3.5" /> : <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />}
+            {isNative ? 'Descargar APK' : isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
           </button>
         </div>
       </div>
