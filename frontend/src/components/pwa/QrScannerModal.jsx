@@ -23,7 +23,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
   const lastScanAttemptRef = useRef(0);
   const lastInvalidValueRef = useRef('');
 
-  const [cameraState, setCameraState] = useState('starting'); // 'starting' | 'active' | 'error'
+  const [cameraState, setCameraState] = useState('starting'); // 'starting' | 'permission-prompt' | 'permission-denied' | 'active' | 'error'
   const [cameraError, setCameraError] = useState('');
   const [scanError, setScanError] = useState('');
   const [manualValue, setManualValue] = useState('');
@@ -93,10 +93,18 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       setScanError('');
       lastInvalidValueRef.current = '';
 
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setCameraState('error');
+        setCameraError(
+          'La cámara requiere una conexión segura (HTTPS o localhost). Abre la app por HTTPS o usa el ingreso manual.'
+        );
+        return;
+      }
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState('error');
         setCameraError(
-          'Tu navegador o contexto actual no permite acceder a la cámara (requiere HTTPS o localhost). Usa el ingreso manual.'
+          'Tu navegador o dispositivo no permite acceder a la cámara en este contexto. Usa el ingreso manual.'
         );
         return;
       }
@@ -112,7 +120,13 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
         });
 
         if (!isActiveRef.current) {
-          stream.getTracks().forEach((track) => track.stop());
+          stream.getTracks().forEach((track) => {
+            try {
+              track.stop();
+            } catch {
+              // Ignorar errores al detener pistas ya cerradas
+            }
+          });
           return;
         }
 
@@ -145,14 +159,22 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
         setCameraState('active');
       } catch (err) {
         if (!isActiveRef.current) return;
-        setCameraState('error');
-        if (err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError') {
+        const errorName = err?.name || '';
+        if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
+          setCameraState('permission-denied');
           setCameraError(
-            'Permiso de cámara denegado. Habilita el acceso a la cámara en tu navegador o ingresa el ID manualmente.'
+            'El permiso de cámara fue denegado o está bloqueado.'
           );
-        } else if (err?.name === 'NotFoundError' || err?.name === 'DevicesNotFoundError') {
+        } else if (errorName === 'NotFoundError' || errorName === 'DevicesNotFoundError') {
+          setCameraState('error');
           setCameraError('No se detectó ninguna cámara disponible en este dispositivo.');
+        } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
+          setCameraState('error');
+          setCameraError(
+            'La cámara está siendo utilizada por otra aplicación o no se pudo iniciar. Ciérrala e intenta de nuevo.'
+          );
         } else {
+          setCameraState('error');
           setCameraError('No fue posible iniciar la cámara. Puedes ingresar el ID del equipo manualmente.');
         }
       }
@@ -160,7 +182,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
     [stopStream]
   );
 
-  // Iniciar cámara al abrir modal y limpiar al cerrar o desmontar
+  // Verificar permisos e iniciar cámara al abrir modal; limpiar al cerrar o desmontar
   useEffect(() => {
     if (!isOpen) {
       isActiveRef.current = false;
@@ -169,10 +191,77 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
     }
 
     isActiveRef.current = true;
-    startCamera();
+    let cancelled = false;
+    let permissionStatus = null;
+
+    const handlePermissionChange = () => {
+      if (cancelled || !isActiveRef.current || !permissionStatus) return;
+      if (permissionStatus.state === 'granted') {
+        startCamera();
+      } else if (permissionStatus.state === 'denied') {
+        stopStream();
+        setCameraState('permission-denied');
+        setCameraError('El permiso de cámara fue denegado o está bloqueado.');
+      } else if (permissionStatus.state === 'prompt') {
+        stopStream();
+        setCameraState('permission-prompt');
+      }
+    };
+
+    const initializeCamera = async () => {
+      if (typeof window !== 'undefined' && window.isSecureContext === false) {
+        setCameraState('error');
+        setCameraError(
+          'La cámara requiere una conexión segura (HTTPS o localhost). Abre la app por HTTPS o usa el ingreso manual.'
+        );
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setCameraState('error');
+        setCameraError(
+          'Tu navegador o dispositivo no permite acceder a la cámara en este contexto. Usa el ingreso manual.'
+        );
+        return;
+      }
+
+      let queriedState = null;
+      if (navigator.permissions && typeof navigator.permissions.query === 'function') {
+        try {
+          permissionStatus = await navigator.permissions.query({ name: 'camera' });
+          if (cancelled || !isActiveRef.current) return;
+          queriedState = permissionStatus.state;
+          permissionStatus.onchange = handlePermissionChange;
+        } catch {
+          // Safari y algunos WebViews no soportan 'camera' en Permissions API
+          queriedState = null;
+        }
+      }
+
+      if (cancelled || !isActiveRef.current) return;
+
+      if (queriedState === 'prompt') {
+        setCameraState('permission-prompt');
+        return;
+      }
+
+      if (queriedState === 'denied') {
+        setCameraState('permission-denied');
+        setCameraError('El permiso de cámara está bloqueado en tu navegador o dispositivo.');
+        return;
+      }
+
+      startCamera();
+    };
+
+    initializeCamera();
 
     return () => {
+      cancelled = true;
       isActiveRef.current = false;
+      if (permissionStatus) {
+        permissionStatus.onchange = null;
+      }
       stopStream();
     };
   }, [isOpen, startCamera, stopStream]);
@@ -385,6 +474,53 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-300 p-4 text-center">
               <Camera className="w-8 h-8 text-amber-400 animate-pulse" />
               <p className="text-xs font-semibold">Iniciando cámara…</p>
+            </div>
+          )}
+
+          {/* Solicitud explícita de permiso de cámara */}
+          {cameraState === 'permission-prompt' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-200 p-5 text-center bg-slate-900/95">
+              <div className="p-3 rounded-2xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                <Camera className="w-7 h-7" />
+              </div>
+              <div className="space-y-1 max-w-xs">
+                <p className="text-xs font-bold text-white">Permiso de cámara requerido</p>
+                <p className="text-[11px] leading-relaxed text-slate-300">
+                  Necesitamos acceso a tu cámara para leer el código QR del equipo.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => startCamera(selectedDeviceId)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 transition focus-visible:ring-2 focus-visible:ring-amber-300 outline-none"
+              >
+                <Camera className="w-4 h-4" />
+                Permitir acceso a la cámara
+              </button>
+            </div>
+          )}
+
+          {/* Permiso de cámara denegado o bloqueado */}
+          {cameraState === 'permission-denied' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-slate-200 p-4 text-center bg-slate-900/95 overflow-y-auto">
+              <AlertCircle className="w-7 h-7 text-amber-400 shrink-0" />
+              <div className="space-y-1.5 max-w-xs">
+                <p className="text-xs font-bold text-white">Acceso a la cámara bloqueado</p>
+                <p className="text-[11px] leading-relaxed text-slate-300">
+                  {cameraError || 'El permiso de cámara fue denegado.'} Habilítalo en los{' '}
+                  <span className="font-semibold text-white">permisos del sitio</span> en tu navegador o en{' '}
+                  <span className="font-semibold text-white">Ajustes &gt; Aplicaciones &gt; Permisos &gt; Cámara</span>{' '}
+                  en Android.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => startCamera(selectedDeviceId)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 transition focus-visible:ring-2 focus-visible:ring-amber-300 outline-none"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Reintentar permiso
+              </button>
             </div>
           )}
 
