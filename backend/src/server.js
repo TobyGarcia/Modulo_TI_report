@@ -224,7 +224,12 @@ async function initDatabase() {
         ON catalogos_empresas (acronimo) WHERE acronimo IS NOT NULL;
       UPDATE catalogos_empresas
       SET acronimo = 'ITZ'
-      WHERE UPPER(TRIM(nombre)) = 'ITZ OIL & GAS' AND acronimo IS NULL;
+      WHERE id = (
+        SELECT id FROM catalogos_empresas
+        WHERE UPPER(TRIM(nombre)) = 'ITZ OIL & GAS' AND acronimo IS NULL
+        ORDER BY id LIMIT 1
+      )
+      AND NOT EXISTS (SELECT 1 FROM catalogos_empresas WHERE acronimo = 'ITZ');
     `);
 
     await pool.query(`
