@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Mail, Plus, Search, RefreshCw, FileText, Download, Edit3, Trash2, User, CheckCircle, X, ShieldAlert, Printer, Building2, Key } from 'lucide-react';
 import { generarFormatoM365PDF } from '../utils/pdfGenerator';
 import SignatureCanvas from './SignatureCanvas';
 import Pagination from './Pagination';
+import useModalFocusReturn from '../hooks/useModalFocusReturn';
 
 const LICENCIAS_M365 = [
   'Microsoft Business Standard',
@@ -24,6 +25,8 @@ export default function M365View({ token, currentUser }) {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const refreshButtonRef = useRef(null);
+  useModalFocusReturn(isModalOpen, refreshButtonRef);
   const [editingSolicitud, setEditingSolicitud] = useState(null);
 
   // Form State
@@ -55,9 +58,10 @@ export default function M365View({ token, currentUser }) {
   const [useDigitalSignatures, setUseDigitalSignatures] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const hasLoaded = useRef(false);
 
   const fetchSolicitudes = async (query = '') => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     try {
       let url = `/api/m365?q=${encodeURIComponent(query)}`;
       const res = await fetch(url, {
@@ -65,8 +69,10 @@ export default function M365View({ token, currentUser }) {
       });
       if (res.ok) {
         const data = await res.json();
-        setSolicitudes(Array.isArray(data) ? data : []);
-        setCurrentPage(1);
+        const items = Array.isArray(data) ? data : [];
+        setSolicitudes(items);
+        setCurrentPage(page => Math.min(page, Math.max(1, Math.ceil(items.length / pageSize))));
+        hasLoaded.current = true;
       }
     } catch (err) {
       console.error('Error al obtener solicitudes M365:', err);
@@ -97,6 +103,7 @@ export default function M365View({ token, currentUser }) {
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setSearch(val);
+    setCurrentPage(1);
     fetchSolicitudes(val);
   };
 
@@ -302,6 +309,7 @@ export default function M365View({ token, currentUser }) {
         </div>
 
         <button
+          ref={refreshButtonRef}
           onClick={() => fetchSolicitudes(search)}
           className="p-2 text-gray-500 hover:bg-gray-100 rounded-xl transition"
           title="Actualizar lista"

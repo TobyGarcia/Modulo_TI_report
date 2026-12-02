@@ -8,6 +8,9 @@ node_modules/
 .env.development.local
 .env.test.local
 .env.production.local
+# Secretos específicos del servidor EC2
+/.env.ec2
+/.env.ec2.local
 
 # Compilación y builds
 dist/
@@ -26,8 +29,14 @@ logs/
 *.jks
 *.keystore
 
-# Caché local usada por Gradle durante las validaciones Android
-scratch/.gradle/
+# Archivos de trabajo y reportes temporales locales.
+# Los archivos ya versionados siguen en Git hasta retirarlos explícitamente.
+/scratch/
+/tmp/
+/qa-report.json
+
+# Cachés locales de Gradle; el wrapper y el proyecto Android sí se versionan.
+.gradle/
 
 # Editor y SO
 .vscode/

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search, Plus, FileSpreadsheet, Printer, Edit3, Trash2, QrCode, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
@@ -13,11 +13,16 @@ export default function EquipmentList({
   onAddClick,
   onEditClick,
   onImportClick,
-  onPrintLabelsClick
+  onPrintLabelsClick,
+  refreshVersion = 0
 }) {
   const dialog = useDialog();
   const [equipments, setEquipments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshError, setRefreshError] = useState(false);
+  const latestRequest = useRef(0);
+  const initialRefreshVersion = useRef(refreshVersion);
+  const searchRef = useRef(null);
   const [exporting, setExporting] = useState(false);
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
@@ -81,8 +86,9 @@ export default function EquipmentList({
       .catch(err => console.error('Error al cargar catálogos para filtros:', err));
   }, [token]);
 
-  const fetchEquipments = async (query = search, filter = statusFilter) => {
-    setLoading(true);
+  const fetchEquipments = async (query = search, filter = statusFilter, { preserveView = false } = {}) => {
+    const requestId = ++latestRequest.current;
+    if (!preserveView) setLoading(true);
     try {
       const headers = token ? { Authorization: `Bearer ${token}` } : {};
       let endpoint = filter === 'bajas'
@@ -97,6 +103,7 @@ export default function EquipmentList({
       }
 
       const res = await fetch(endpoint, { headers });
+      if (requestId !== latestRequest.current) return;
       if (res.status === 401 || res.status === 403) {
         setAuthError(true);
         setEquipments([]);
@@ -106,20 +113,37 @@ export default function EquipmentList({
         throw new Error(`HTTP error! status: ${res.status}`);
       }
       const data = await res.json();
+      if (requestId !== latestRequest.current) return;
+      const nextEquipments = Array.isArray(data) ? data : [];
+      const focusedElement = document.activeElement;
       setAuthError(false);
-      setEquipments(Array.isArray(data) ? data : []);
-      setCurrentPage(1);
+      setRefreshError(false);
+      setEquipments(nextEquipments);
+      setCurrentPage(page => preserveView ? Math.min(page, Math.max(1, Math.ceil(nextEquipments.length / pageSize))) : 1);
+      if (preserveView && focusedElement && focusedElement !== document.body) {
+        window.requestAnimationFrame(() => {
+          if (!focusedElement.isConnected && document.activeElement === document.body) searchRef.current?.focus();
+        });
+      }
     } catch (err) {
+      if (requestId !== latestRequest.current) return;
       console.error('Error al cargar datos:', err);
-      setEquipments([]);
+      if (preserveView) setRefreshError(true);
+      if (!preserveView) setEquipments([]);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     fetchEquipments(search, statusFilter);
   }, [token, statusFilter, filterTipoEquipo, filterEmpresa, filterCiudad, filterArea]);
+
+  useEffect(() => {
+    if (initialRefreshVersion.current === refreshVersion) return;
+    initialRefreshVersion.current = refreshVersion;
+    fetchEquipments(search, statusFilter, { preserveView: true });
+  }, [refreshVersion]);
 
   const handleSearchChange = (e) => {
     const val = e.target.value;
@@ -313,6 +337,7 @@ export default function EquipmentList({
           <div className="relative w-full md:w-96">
             <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
             <input
+              ref={searchRef}
               type="text"
               value={search}
               onChange={handleSearchChange}
@@ -413,6 +438,11 @@ export default function EquipmentList({
         )}
       </div>
 
+      {refreshError && (
+        <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+          No se pudo actualizar la lista. Usa Recargar para consultar los datos actuales.
+        </p>
+      )}
       {/* Tabla Principal */}
       <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
         {loading ? (

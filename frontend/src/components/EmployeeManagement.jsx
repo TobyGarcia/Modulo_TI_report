@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy } from 'lucide-react';
 import Pagination from './Pagination';
+import useModalFocusReturn from '../hooks/useModalFocusReturn';
 
 export default function EmployeeManagement({ token }) {
   const [employees, setEmployees] = useState([]);
@@ -9,6 +10,8 @@ export default function EmployeeManagement({ token }) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const refreshButtonRef = useRef(null);
+  useModalFocusReturn(isModalOpen, refreshButtonRef);
   const [editingEmployee, setEditingEmployee] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 20;
@@ -30,17 +33,20 @@ export default function EmployeeManagement({ token }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const csvInputRef = useRef(null);
+  const hasLoaded = useRef(false);
 
   const fetchEmployees = async (query = '') => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     try {
       const res = await fetch(`/api/empleados?q=${encodeURIComponent(query)}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (res.ok) {
         const data = await res.json();
-        setEmployees(Array.isArray(data) ? data : []);
-        setCurrentPage(1);
+        const items = Array.isArray(data) ? data : [];
+        setEmployees(items);
+        setCurrentPage(page => Math.min(page, Math.max(1, Math.ceil(items.length / pageSize))));
+        hasLoaded.current = true;
       }
     } catch (err) {
       console.error('Error al obtener empleados:', err);
@@ -63,6 +69,7 @@ export default function EmployeeManagement({ token }) {
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setSearch(val);
+    setCurrentPage(1);
     fetchEmployees(val);
   };
 
@@ -257,6 +264,7 @@ export default function EmployeeManagement({ token }) {
         </div>
 
         <button
+          ref={refreshButtonRef}
           onClick={() => fetchEmployees(search)}
           className="p-2.5 bg-white border rounded-xl hover:bg-gray-50 text-gray-600 transition"
           title="Recargar"

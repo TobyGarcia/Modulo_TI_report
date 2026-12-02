@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ExternalLink, Plus, Search, RefreshCw, FileText, Download, Edit3, Trash2, Calendar, User, MapPin, CheckCircle, X, ShieldAlert, PlusCircle, Printer } from 'lucide-react';
 import { generarFormatoSalidaPDF } from '../utils/pdfGenerator';
 import SignatureCanvas from './SignatureCanvas';
 import Pagination from './Pagination';
+import useModalFocusReturn from '../hooks/useModalFocusReturn';
 
 export default function SalidasView({ token, currentUser }) {
   const [salidas, setSalidas] = useState([]);
@@ -18,6 +19,8 @@ export default function SalidasView({ token, currentUser }) {
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const refreshButtonRef = useRef(null);
+  useModalFocusReturn(isModalOpen, refreshButtonRef);
   const [editingSalida, setEditingSalida] = useState(null);
 
   // Form State
@@ -49,9 +52,10 @@ export default function SalidasView({ token, currentUser }) {
   const [useDigitalSignatures, setUseDigitalSignatures] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const hasLoaded = useRef(false);
 
   const fetchSalidas = async (query = '', estado = '') => {
-    setLoading(true);
+    if (!hasLoaded.current) setLoading(true);
     try {
       let url = `/api/salidas?q=${encodeURIComponent(query)}`;
       if (estado) url += `&estado=${encodeURIComponent(estado)}`;
@@ -61,8 +65,10 @@ export default function SalidasView({ token, currentUser }) {
       });
       if (res.ok) {
         const data = await res.json();
-        setSalidas(Array.isArray(data) ? data : []);
-        setCurrentPage(1);
+        const items = Array.isArray(data) ? data : [];
+        setSalidas(items);
+        setCurrentPage(page => Math.min(page, Math.max(1, Math.ceil(items.length / pageSize))));
+        hasLoaded.current = true;
       }
     } catch (err) {
       console.error('Error al obtener pases de salida:', err);
@@ -99,12 +105,14 @@ export default function SalidasView({ token, currentUser }) {
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setSearch(val);
+    setCurrentPage(1);
     fetchSalidas(val, filterEstado);
   };
 
   const handleFilterEstadoChange = (e) => {
     const val = e.target.value;
     setFilterEstado(val);
+    setCurrentPage(1);
     fetchSalidas(search, val);
   };
 
@@ -384,6 +392,7 @@ export default function SalidasView({ token, currentUser }) {
           </select>
 
           <button
+            ref={refreshButtonRef}
             onClick={() => fetchSalidas(search, filterEstado)}
             className="p-2 text-gray-500 hover:bg-gray-100 rounded-xl transition"
             title="Actualizar tabla"

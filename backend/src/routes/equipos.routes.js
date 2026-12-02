@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const pool = require('../config/db');
 const { parseExcelBuffer, buildInventoryWorkbook } = require('../services/excel.service');
-const { generateQRDataUrl, getLocalIpAddress } = require('../services/qr.service');
+const { generateQRDataUrl, getLocalIpAddress, getQrBaseUrl } = require('../services/qr.service');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { saveDetail, quoteIdentifier, tableName } = require('../services/category-schema.service');
 
@@ -330,8 +330,11 @@ router.get('/:id/qr', authenticateToken, authorizeRoles('admin', 'supervisor', '
     }
 
     const equipo = result.rows[0];
-    const serverIp = host || getLocalIpAddress();
-    const targetUrl = `http://${serverIp}:5173/scan/${equipo.id}`;
+    const baseUrl = getQrBaseUrl(host);
+    if (!baseUrl) {
+      return res.status(503).json({ error: 'Configura una URL pública válida para generar códigos QR' });
+    }
+    const targetUrl = `${baseUrl}/scan/${encodeURIComponent(equipo.id)}`;
 
     const qrDataUrl = await generateQRDataUrl(targetUrl);
     res.json({ qrDataUrl, targetUrl, equipo });

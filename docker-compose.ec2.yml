@@ -1,0 +1,46 @@
+# Ejecutar con: docker compose --env-file .env.ec2 -f docker-compose.ec2.yml up -d --build
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.ec2
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      TRUST_PROXY_HOPS: "1"
+      DATABASE_URL: ${DATABASE_URL:?Configura una base de datos independiente en .env.ec2}
+      DB_SSL: "true"
+      DB_SSL_CA: ${DB_SSL_CA:-}
+      JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET en .env.ec2}
+      CORS_ORIGINS: https://${SITE_DOMAIN:?Configura SITE_DOMAIN},${CORS_ORIGINS:-}
+      PUBLIC_QR_BASE_URL: https://${SITE_DOMAIN:?Configura SITE_DOMAIN}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      TEAMS_NOTIFICATION_WEBHOOK_URL: ${TEAMS_NOTIFICATION_WEBHOOK_URL:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health', r => { r.resume(); process.exit(r.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Configura SITE_DOMAIN con tu dominio HTTPS en .env.ec2}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/ec2/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -37,6 +37,8 @@ services:
       # Ajustar al añadir dominios personalizados. No utilizar "*" en producción.
       - key: CORS_ORIGINS
         value: https://sistema-qr-admin.onrender.com,https://sistema-qr-tecnicos.onrender.com,https://sistema-qr-qr.onrender.com
+      - key: PUBLIC_QR_BASE_URL
+        value: https://sistema-qr-qr.onrender.com
       # Flujo de Power Automate que notifica al canal/chat de Teams.
       - key: TEAMS_NOTIFICATION_WEBHOOK_URL
         sync: false

@@ -10,7 +10,13 @@
     <meta id="theme-color-meta" name="theme-color" content="#1d4ed8" />
     <title id="page-title">Sistema de Inventario & Etiquetas QR</title>
 
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link id="pwa-manifest" rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // El técnico instala su propia entrada; supervisión conserva la PWA existente.
+      if (/^\/tecnico(?:\/|$)/i.test(window.location.pathname)) {
+        document.getElementById('pwa-manifest').href = '/manifest-tecnico.webmanifest';
+      }
+    </script>
     <script src="https://res.cdn.office.net/teams-js/2.19.0/js/MicrosoftTeams.min.js"></script>
     <script>
       // No altera el funcionamiento normal en navegador; al ejecutarse dentro de

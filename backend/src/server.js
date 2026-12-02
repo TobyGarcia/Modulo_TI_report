@@ -23,6 +23,9 @@ const { createDetailTable, DEFAULT_CATEGORY_ATTRIBUTES } = require('./services/c
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+// En EC2 la API solo es accesible a través de un proxy interno. Confiar
+// únicamente en ese salto conserva la IP del cliente para limitar accesos.
+if (process.env.TRUST_PROXY_HOPS === '1') app.set('trust proxy', 1);
 const configuredOrigins = (process.env.CORS_ORIGINS || '')
   .split(',')
   .map((origin) => origin.trim())

@@ -124,6 +124,7 @@ export default function App() {
   
   const [isFormModalOpen, setIsFormModalOpen] = useState(false);
   const [equipmentToEdit, setEquipmentToEdit] = useState(null);
+  const [equipmentRefreshVersion, setEquipmentRefreshVersion] = useState(0);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(() => {
     try {
@@ -153,8 +154,7 @@ export default function App() {
         setScanId(null);
         setPortalMode('admin');
         if (!isNativeApp && /^\/(aplicacion|tecnico|supervisor)(\/|$)/.test(path)) {
-          // Accesos con contexto: siguen siendo una sola PWA (mismo manifest y
-          // service worker), pero la URL deja claro el tipo de inicio de sesión.
+          // Accesos con contexto comparten service worker y el rol de inicio.
           if (path.startsWith('/aplicacion')) setShowClientPortal(true);
           if (path.startsWith('/tecnico')) setStaffLoginRole('tecnico');
           if (path.startsWith('/supervisor')) setStaffLoginRole('admin');
@@ -247,7 +247,7 @@ export default function App() {
       setIsFormModalOpen(false);
       setEquipmentToEdit(null);
       setCurrentView('main');
-      window.location.reload();
+      setEquipmentRefreshVersion(version => version + 1);
     } catch (err) {
       dialog.alert(err.message, { variant: 'danger', title: 'Error al guardar' });
     }
@@ -283,6 +283,8 @@ export default function App() {
         setShowClientPortal(false);
         setStaffLoginRole(role);
         window.history.pushState({}, '', role === 'tecnico' ? '/tecnico' : '/supervisor');
+        const manifest = document.getElementById('pwa-manifest');
+        if (manifest) manifest.href = role === 'tecnico' ? '/manifest-tecnico.webmanifest' : '/manifest.webmanifest';
       }}
     />;
   }
@@ -484,6 +486,7 @@ export default function App() {
               onEditClick={handleOpenEditModal}
               onImportClick={() => setIsImportModalOpen(true)}
               onPrintLabelsClick={handleOpenPrintView}
+              refreshVersion={equipmentRefreshVersion}
             />
           )}
           {activeTab === 'insumos' && (
@@ -520,7 +523,7 @@ export default function App() {
         onClose={() => setIsImportModalOpen(false)}
         onImportSuccess={() => {
           setIsImportModalOpen(false);
-          window.location.reload();
+          setEquipmentRefreshVersion(version => version + 1);
         }}
       />
 
