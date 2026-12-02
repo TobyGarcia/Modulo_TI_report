@@ -210,7 +210,7 @@ export default function MaintenanceReportModal({
         empleado_responsable: existingMaintenance?.empleado_responsable || activeEq.personal_asignado || '',
         area_responsable: existingMaintenance?.area_responsable || activeEq.area || '',
         tecnico_nombre: existingMaintenance?.tecnico_nombre || currentUser?.nombre || '',
-        tecnico_no_empleado: existingMaintenance?.tecnico_no_empleado || 'TI-01',
+        tecnico_no_empleado: existingMaintenance?.tecnico_no_empleado || '',
         obs_procesador: existingMaintenance?.obs_procesador || 'Operativo',
         obs_ram: existingMaintenance?.obs_ram || 'Sin fallas',
         obs_storage: existingMaintenance?.obs_storage || 'Salud OK',
@@ -1245,6 +1245,15 @@ export default function MaintenanceReportModal({
                 </h4>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <span className="block text-xs font-semibold text-gray-700 mb-1">
+                      Firma del usuario o responsable del equipo
+                    </span>
+                    <SignatureCanvas
+                      savedSignature={formData.firma_responsable}
+                      onSave={(sigData) => updateFormField('firma_responsable', sigData)}
+                    />
+                  </div>
                   <div>
                     <span className="block text-xs font-semibold text-gray-700 mb-1">
                       Firma del Técnico de TI

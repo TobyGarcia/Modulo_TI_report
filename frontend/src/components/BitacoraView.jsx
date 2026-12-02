@@ -360,7 +360,7 @@ export default function BitacoraView({ token, currentUser }) {
           </button>
 
           <button
-            onClick={() => generarBitacoraPDF(completados, "BITACORA DE MANTENIMIENTO SGI")}
+            onClick={() => generarBitacoraPDF(completados, "BITÁCORA DE MANTENIMIENTO")}
             className="px-4 py-2 bg-black hover:bg-neutral-800 text-white text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5 transition-colors border border-neutral-800"
           >
             <Download className="w-4 h-4 text-[#e6b520]" />
