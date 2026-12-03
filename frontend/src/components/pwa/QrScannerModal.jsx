@@ -388,8 +388,8 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       isOpen={isOpen}
       onClose={handleClose}
       titleId="qr-scanner-modal-title"
-      overlayClassName="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto animate-fade-in"
-      className="w-full max-w-md bg-slate-950 text-white rounded-3xl shadow-2xl border border-slate-800 overflow-hidden"
+      overlayClassName="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-sm sm:p-4 overflow-y-auto animate-fade-in"
+      className="w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90dvh] overflow-y-auto bg-slate-950 text-white sm:rounded-3xl shadow-2xl sm:border border-slate-800"
     >
       {/* Encabezado */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/90">
