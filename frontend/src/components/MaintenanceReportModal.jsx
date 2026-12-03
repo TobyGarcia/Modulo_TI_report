@@ -64,7 +64,7 @@ const WIZARD_STEPS = [
   { id: 'datos', title: 'Datos Generales', shortTitle: 'Datos' },
   { id: 'checklist', title: 'Checklist Operativo y Físico', shortTitle: 'Checklist' },
   { id: 'trabajo', title: 'Trabajo e Insumos', shortTitle: 'Trabajo' },
-  { id: 'evidencias', title: 'Evidencias, Firmas y Resumen', shortTitle: 'Evidencias' }
+  { id: 'evidencias', title: 'Evidencias, Firma y Resumen', shortTitle: 'Evidencias' }
 ];
 
 const OPERATIVE_CHECKLIST_ITEMS = [
@@ -80,7 +80,7 @@ const PHYSICAL_CHECKLIST_ITEMS = ['Teclado', 'Pantalla', 'Carcasa', 'Puertos', '
 const saveLightDraft = (key, data) => {
   if (!key) return;
   try {
-    const { imagenes_evidencia, firma_responsable, firma_tecnico, ...textOnly } = data;
+    const { imagenes_evidencia, firma_tecnico, ...textOnly } = data;
     localStorage.setItem(key, JSON.stringify(textOnly));
   } catch (err) {
     try {
@@ -150,7 +150,6 @@ export default function MaintenanceReportModal({
     insumos_usados: [],
     centro_stock_id: '',
     imagenes_evidencia: [],
-    firma_responsable: null,
     firma_tecnico: null,
     auto_programar_siguiente: true
   });
@@ -222,7 +221,6 @@ export default function MaintenanceReportModal({
         insumos_usados: existingMaintenance?.insumos_usados || [],
         centro_stock_id: existingMaintenance?.centro_stock_id || '',
         imagenes_evidencia: parseImagesEvidence(existingMaintenance?.imagenes_evidencia),
-        firma_responsable: existingMaintenance?.firma_responsable || null,
         firma_tecnico: existingMaintenance?.firma_tecnico || null,
         auto_programar_siguiente: true
       });
@@ -1237,32 +1235,21 @@ export default function MaintenanceReportModal({
                 </label>
               </div>
 
-              {/* Firmas Digitales de Conformidad */}
+              {/* Firma Digital de Conformidad */}
               <div className="space-y-3 pt-2 border-t border-slate-200">
                 <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center space-x-1.5">
                   <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                  <span>Firmas Digitales de Conformidad (SGI)</span>
+                  <span>Firma Digital de Conformidad (SGI)</span>
                 </h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <span className="block text-xs font-semibold text-gray-700 mb-1">
-                      Firma del usuario o responsable del equipo
-                    </span>
-                    <SignatureCanvas
-                      savedSignature={formData.firma_responsable}
-                      onSave={(sigData) => updateFormField('firma_responsable', sigData)}
-                    />
-                  </div>
-                  <div>
-                    <span className="block text-xs font-semibold text-gray-700 mb-1">
-                      Firma del Técnico de TI
-                    </span>
-                    <SignatureCanvas
-                      savedSignature={formData.firma_tecnico}
-                      onSave={(sigData) => updateFormField('firma_tecnico', sigData)}
-                    />
-                  </div>
+                <div>
+                  <span className="block text-xs font-semibold text-gray-700 mb-1">
+                    Firma del Técnico de TI
+                  </span>
+                  <SignatureCanvas
+                    savedSignature={formData.firma_tecnico}
+                    onSave={(sigData) => updateFormField('firma_tecnico', sigData)}
+                  />
                 </div>
               </div>
 
