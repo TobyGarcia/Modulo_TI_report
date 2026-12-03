@@ -26,6 +26,13 @@ import logoITZ from './assets/logotiposQR/ITZ.png';
 import { Wrench, ShieldCheck, Laptop, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useDialog } from './components/ui/DialogProvider';
+import {
+  getAuthToken,
+  getAuthUser,
+  setAuthSession,
+  clearAuthSession,
+  getAuthStorageKeys,
+} from './utils/authStorage';
 
 // El APK empaquetado no debe exponer el panel administrativo de escritorio.
 // Capacitor carga el mismo bundle local, por lo que se identifica aquí y se
@@ -72,22 +79,9 @@ class ErrorBoundary extends React.Component {
 
 export default function App() {
   const dialog = useDialog();
-  const [token, setToken] = useState(() => {
-    try {
-      return localStorage.getItem('jwt_token') || null;
-    } catch {
-      return null;
-    }
-  });
+  const [token, setToken] = useState(() => getAuthToken());
 
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('jwt_user');
-      return (saved && saved !== 'undefined') ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(() => getAuthUser());
 
   // Sólo el escaneo QR conserva una ruta con contexto propio. La PWA de
   // supervisión vive en /supervisor; el panel administrativo web conserva su
@@ -205,24 +199,59 @@ export default function App() {
   const handleLoginSuccess = (newToken, newUser) => {
     setToken(newToken);
     setUser(newUser);
-    try {
-      localStorage.setItem('jwt_token', newToken);
-      localStorage.setItem('jwt_user', JSON.stringify(newUser));
-    } catch (e) {
-      console.error('Error al guardar credenciales:', e);
-    }
+    setAuthSession(newToken, newUser);
   };
 
   const handleLogout = () => {
     setToken(null);
     setUser(null);
-    try {
-      localStorage.removeItem('jwt_token');
-      localStorage.removeItem('jwt_user');
-    } catch (e) {
-      console.error('Error al remover credenciales:', e);
-    }
+    clearAuthSession();
   };
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+
+    fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (res.status === 401 || res.status === 403) {
+          setToken(null);
+          setUser(null);
+          clearAuthSession();
+          return;
+        }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.user) {
+          setUser(data.user);
+          setAuthSession(token, data.user);
+        }
+      })
+      .catch((err) => {
+        if (err.name !== 'AbortError') {
+          console.error('Error al verificar sesión:', err);
+        }
+      });
+
+    return () => controller.abort();
+  }, [token]);
+
+  useEffect(() => {
+    const handleStorageChange = (event) => {
+      const { tokenKey, userKey } = getAuthStorageKeys();
+      if (event.key !== tokenKey && event.key !== userKey && event.key !== null) {
+        return;
+      }
+      setToken(getAuthToken());
+      setUser(getAuthUser());
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   const handleSaveEquipment = async (formData) => {
     try {

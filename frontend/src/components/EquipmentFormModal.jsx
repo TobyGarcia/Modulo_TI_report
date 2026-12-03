@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Layers } from 'lucide-react';
 import Modal from './ui/Modal';
+import { getAuthToken } from '../utils/authStorage';
 
 const ATTRIBUTE_OPTIONS = {
   tipo_impresora: ['Láser', 'Inyección de tinta', 'Térmica', 'Multifuncional'],
@@ -60,7 +61,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
 
   useEffect(() => {
     if (isOpen) {
-      const storedToken = token || localStorage.getItem('jwt_token');
+      const storedToken = token || getAuthToken();
       const headers = storedToken ? { Authorization: `Bearer ${storedToken}` } : {};
 
       // Cargar lista de empleados para la lista desplegable

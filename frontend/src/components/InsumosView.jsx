@@ -21,6 +21,7 @@ import {
   Info,
   X
 } from 'lucide-react';
+import { getAuthToken } from '../utils/authStorage';
 
 const PRESET_CATEGORIAS = [
   'General',
@@ -49,8 +50,8 @@ const PRESET_UNIDADES_MEDIDA = [
 export default function InsumosView({ token: tokenProp, user }) {
   const [activeTab, setActiveTab] = useState('inventario'); // 'inventario' | 'recetas' | 'reportes' | 'movimientos'
 
-  // Token robusto (prop > jwt_token > token)
-  const token = tokenProp || localStorage.getItem('jwt_token') || localStorage.getItem('token');
+  // Token robusto (prop > authStorage > token)
+  const token = tokenProp || getAuthToken() || localStorage.getItem('token');
 
   // Estados del inventario de insumos
   const [insumos, setInsumos] = useState([]);

@@ -18,6 +18,7 @@ import {
 import SignatureCanvas from './SignatureCanvas';
 import Modal from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
+import { getAuthToken } from '../utils/authStorage';
 
 const centroPorBase = (base) => {
   const value = String(base || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
@@ -169,7 +170,7 @@ export default function MaintenanceReportModal({
     setMaxVisitedStep(0);
     setStepError(null);
 
-    const token = localStorage.getItem('jwt_token') || localStorage.getItem('token');
+    const token = getAuthToken() || localStorage.getItem('token');
     fetch('/api/insumos/recetas/list', { headers: { Authorization: `Bearer ${token}` } })
       .then(res => res.json())
       .then(data => Array.isArray(data) && setCatalogRecetas(data))
@@ -251,7 +252,7 @@ export default function MaintenanceReportModal({
     if (!isOpen || !formData.centro_stock_id) { setCatalogInsumos([]); return; }
     const controller = new AbortController();
     setCatalogInsumos([]);
-    const token = localStorage.getItem('jwt_token') || localStorage.getItem('token');
+    const token = getAuthToken() || localStorage.getItem('token');
     fetch(`/api/insumos?centro_stock_id=${encodeURIComponent(formData.centro_stock_id)}`, { signal: controller.signal, headers: { Authorization: `Bearer ${token}` } })
       .then(res => res.json())
       .then(data => setCatalogInsumos(Array.isArray(data) ? data : []))
