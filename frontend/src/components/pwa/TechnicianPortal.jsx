@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, BellRing, CheckCircle, LogOut, Play, QrCode, RefreshCw, UserRound, Volume2, Wrench } from 'lucide-react';
+import { Bell, BellRing, CheckCircle, LogOut, Play, QrCode, RefreshCw, UserRound, Wrench } from 'lucide-react';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import ScanResultView from '../ScanResultView';
 import Modal from '../ui/Modal';
@@ -252,14 +252,6 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     }
   };
 
-  const testSound = async () => {
-    const unlocked = await unlockAudio();
-    setAudioUnlocked(unlocked);
-    await playSirenAlert();
-    navigator.vibrate?.([150, 80, 150]);
-    speakMessage('Tenemos una notificación nueva');
-  };
-
   const handleViewInPool = async () => {
     setTab('pool');
     setAlertNotifs([]);
@@ -328,7 +320,6 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800"><Bell className="w-4 h-4" />{unreadNotifs.length > 0 ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'}` : 'Sin alertas nuevas'}</span>
         <div className="flex flex-wrap items-center gap-2">
           {showActivateBtn && <button type="button" onClick={enableAlertsAndSound} className="rounded-lg bg-emerald-800 px-2.5 py-1.5 font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-600 outline-none">Activar alertas y sonido</button>}
-          <button type="button" onClick={testSound} className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 font-bold text-emerald-900 border border-emerald-200 focus-visible:ring-2 focus-visible:ring-emerald-600 outline-none"><Volume2 className="w-3.5 h-3.5" />Probar alerta</button>
           <span className="font-mono text-emerald-800">{APP_RELEASE_TAG}</span>
         </div>
       </div>
@@ -340,13 +331,13 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
       </div>
     </div>
     <main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-amber-500 text-slate-900 shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-black text-amber-950">Nuevo ticket recibido</p><p className="text-[11px] text-amber-800 truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-black transition">Ver en Pool</button></div>)}{error && <p role="alert" className="bg-red-50 text-red-700 rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-slate-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={setEquipmentTicket} onFinish={(t) => { setFinish(t); setConfirming(false); }} tick={tick} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">No hay tickets en esta bandeja.</p>}</main>
-    <nav aria-label="Navegación de tickets" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-      <div className="relative max-w-2xl mx-auto flex items-center justify-between px-8 h-16 text-xs font-bold">
-        <button type="button" onClick={() => setTab('pool')} aria-current={tab === 'pool' ? 'page' : undefined} className={tab === 'pool' ? 'text-amber-700' : 'text-slate-500'}>Pool</button>
-        {onOpenQrScanner && <button type="button" onClick={onOpenQrScanner} aria-label="Escanear código QR" className="absolute left-1/2 -translate-x-1/2 -top-6 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white bg-amber-500 text-slate-950 shadow-lg focus-visible:ring-2 focus-visible:ring-amber-700 outline-none"><QrCode className="w-5 h-5" /><span className="text-[10px]">QR</span></button>}
-        <button type="button" onClick={() => setTab('mine')} aria-current={tab === 'mine' ? 'page' : undefined} className={tab === 'mine' ? 'text-amber-700' : 'text-slate-500'}>Mis tickets</button>
-      </div>
-    </nav>
+    {onOpenQrScanner && (
+      <nav aria-label="Escáner QR" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+        <div className="relative max-w-2xl mx-auto flex items-center justify-center h-16 text-xs font-bold">
+          <button type="button" onClick={onOpenQrScanner} aria-label="Escanear código QR" className="absolute left-1/2 -translate-x-1/2 -top-6 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white bg-amber-500 text-slate-950 shadow-lg focus-visible:ring-2 focus-visible:ring-amber-700 outline-none"><QrCode className="w-5 h-5" /><span className="text-[10px]">QR</span></button>
+        </div>
+      </nav>
+    )}
     {finish && (
       <Modal
         isOpen={Boolean(finish)}

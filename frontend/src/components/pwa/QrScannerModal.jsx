@@ -5,7 +5,6 @@ import {
   Camera,
   Flashlight,
   FlashlightOff,
-  Keyboard,
   QrCode,
   RefreshCw,
   SwitchCamera,
@@ -26,7 +25,6 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
   const [cameraState, setCameraState] = useState('starting'); // 'starting' | 'permission-prompt' | 'permission-denied' | 'active' | 'error'
   const [cameraError, setCameraError] = useState('');
   const [scanError, setScanError] = useState('');
-  const [manualValue, setManualValue] = useState('');
   const [cameras, setCameras] = useState([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
   const [torchSupported, setTorchSupported] = useState(false);
@@ -59,7 +57,6 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
     stopStream();
     setScanError('');
     setCameraError('');
-    setManualValue('');
     lastInvalidValueRef.current = '';
     onClose?.();
   }, [onClose, stopStream]);
@@ -96,7 +93,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       if (typeof window !== 'undefined' && window.isSecureContext === false) {
         setCameraState('error');
         setCameraError(
-          'La cámara requiere una conexión segura (HTTPS o localhost). Abre la app por HTTPS o usa el ingreso manual.'
+          'La cámara requiere una conexión segura (HTTPS o localhost). Abre la app por HTTPS.'
         );
         return;
       }
@@ -104,7 +101,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState('error');
         setCameraError(
-          'Tu navegador o dispositivo no permite acceder a la cámara en este contexto. Usa el ingreso manual.'
+          'Tu navegador o dispositivo no permite acceder a la cámara en este contexto.'
         );
         return;
       }
@@ -175,7 +172,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
           );
         } else {
           setCameraState('error');
-          setCameraError('No fue posible iniciar la cámara. Puedes ingresar el ID del equipo manualmente.');
+          setCameraError('No fue posible iniciar la cámara. Verifica los permisos e intenta de nuevo.');
         }
       }
     },
@@ -212,7 +209,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       if (typeof window !== 'undefined' && window.isSecureContext === false) {
         setCameraState('error');
         setCameraError(
-          'La cámara requiere una conexión segura (HTTPS o localhost). Abre la app por HTTPS o usa el ingreso manual.'
+          'La cámara requiere una conexión segura (HTTPS o localhost). Abre la app por HTTPS.'
         );
         return;
       }
@@ -220,7 +217,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState('error');
         setCameraError(
-          'Tu navegador o dispositivo no permite acceder a la cámara en este contexto. Usa el ingreso manual.'
+          'Tu navegador o dispositivo no permite acceder a la cámara en este contexto.'
         );
         return;
       }
@@ -368,19 +365,6 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
     if (nextCamera?.deviceId) {
       startCamera(nextCamera.deviceId);
     }
-  };
-
-  const handleManualSubmit = (e) => {
-    e.preventDefault();
-    const equipmentId = parseEquipmentQrPayload(manualValue);
-    if (!equipmentId) {
-      setScanError('Ingresa un ID numérico válido (ej. 123) o una URL con /scan/123.');
-      return;
-    }
-    isActiveRef.current = false;
-    stopStream();
-    setScanError('');
-    onScanSuccess?.(equipmentId);
   };
 
   return (
@@ -551,36 +535,6 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
             <span>{scanError}</span>
           </div>
         )}
-
-        {/* Entrada manual de respaldo */}
-        <form onSubmit={handleManualSubmit} className="space-y-2 pt-1 border-t border-slate-800">
-          <label
-            htmlFor="manual-qr-input"
-            className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400"
-          >
-            <Keyboard className="w-3.5 h-3.5 text-amber-400" />
-            Ingreso manual (ID o URL del QR)
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="manual-qr-input"
-              type="text"
-              value={manualValue}
-              onChange={(e) => {
-                setManualValue(e.target.value);
-                if (scanError) setScanError('');
-              }}
-              placeholder="Ej. 123 o /scan/123"
-              className="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-amber-400 focus:border-amber-400 outline-none"
-            />
-            <button
-              type="submit"
-              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition shrink-0 focus-visible:ring-2 focus-visible:ring-amber-300 outline-none"
-            >
-              Abrir
-            </button>
-          </div>
-        </form>
       </div>
     </Modal>
   );
