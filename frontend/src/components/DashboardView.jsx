@@ -545,7 +545,7 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
 
           <button
-            onClick={() => onNavigateTab && onNavigateTab('bitacora')}
+            onClick={() => onNavigateTab && onNavigateTab('agenda')}
             className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 self-start sm:self-auto"
           >
             Ver agenda completa <ArrowRight className="w-3.5 h-3.5" />

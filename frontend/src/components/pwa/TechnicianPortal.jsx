@@ -3,7 +3,7 @@ import { AlertTriangle, Bell, BellRing, CheckCircle, LogOut, Play, QrCode, Refre
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import ScanResultView from '../ScanResultView';
 import Modal from '../ui/Modal';
-import TicketMessages from './TicketMessages';
+import TicketChat from './TicketChat';
 import { unlockAudio } from '../../utils/voiceNotifier';
 import { toApiUrl } from '../../utils/apiBaseUrl';
 
@@ -60,7 +60,6 @@ const elapsed = (date) => { const value = workMinutes(date); return `${Math.floo
 const stamp = (date) => date ? new Date(date).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'Pendiente';
 
 function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, token, tick }) {
-  const [showMessages, setShowMessages] = useState(false);
   return (
     <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
       <div className="flex justify-between">
@@ -84,8 +83,7 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
           </>
         )}
       </div>
-      <button type="button" onClick={() => setShowMessages(!showMessages)} className="text-xs font-bold text-amber-800 underline">{showMessages ? 'Ocultar mensajes' : 'Ver mensajes'}</button>
-      {showMessages && <TicketMessages ticketId={ticket.id} token={token} />}
+      <TicketChat ticketId={ticket.id} folio={ticket.folio} token={token} />
       {isPool ? (
         <button
           onClick={() => onTake(ticket)}

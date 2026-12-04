@@ -16,7 +16,7 @@ import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCh
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
 import Pagination from './Pagination';
 import Modal from './ui/Modal';
-import TicketMessages from './pwa/TicketMessages';
+import TicketChat from './pwa/TicketChat';
 
 const COLUMNS = [
   { key: 'nuevo', title: 'Nuevos', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-900', accent: 'text-amber-800 bg-amber-50' },
@@ -597,7 +597,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               </p>
             )}
           </div>
-          <TicketMessages ticketId={selected.id} token={token} />
+          <TicketChat ticketId={selected.id} folio={selected.folio} token={token} />
           <button
             type="button"
             onClick={() => setSelected(null)}

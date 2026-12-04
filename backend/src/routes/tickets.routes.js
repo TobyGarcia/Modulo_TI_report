@@ -286,10 +286,10 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
         await client.query('ROLLBACK');
         return res.status(400).json({ error: 'Tu cuenta no tiene una base asignada. Solicita al administrador que la registre.' });
       }
-      const pending = await client.query("SELECT id FROM tickets_mantenimiento WHERE empleado_id = $1 AND calificacion_pendiente LIMIT 1", [eqEmpId]);
+      const pending = await client.query("SELECT id, folio, calificacion_pendiente FROM tickets_mantenimiento WHERE empleado_id = $1 AND (calificacion_pendiente OR estado IN ('nuevo', 'pendiente_aprobacion', 'abierto', 'asignado', 'en_proceso', 'resuelto')) ORDER BY created_at DESC LIMIT 1", [eqEmpId]);
       if (pending.rows.length) {
         await client.query('ROLLBACK');
-        return res.status(409).json({ error: 'Califica tus tickets finalizados antes de crear otro.' });
+        return res.status(409).json({ error: pending.rows[0].calificacion_pendiente ? 'Califica tu ticket finalizado antes de crear otro.' : 'Ya tienes un ticket en atención. Espera a que finalice y califícalo antes de crear otro.', ticket_pendiente: pending.rows[0] });
       }
       const result = await client.query(query, [...values, owner.rows[0].base_id]);
       ticket = result.rows[0];
@@ -687,6 +687,26 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async 
   } catch (err) {
     console.error('Error al listar tickets:', err);
     res.status(500).json({ error: 'Error al consultar tickets' });
+  }
+});
+
+// Cursor de mensajes visibles para avisos, incluso con el chat cerrado.
+router.get('/mensajes/avisos', authenticateToken, authorizeRoles('admin', 'supervisor', 'cliente'), async (req, res) => {
+  const raw = req.query.after;
+  const after = raw === undefined ? null : Number(raw);
+  if (after !== null && (!Number.isSafeInteger(after) || after < 0)) return res.status(400).json({ error: 'Cursor inválido' });
+  if (req.user.role === 'cliente' && !req.user.empleado_id) return res.status(403).json({ error: 'Cuenta sin empleado vinculado' });
+  try {
+    const scope = "($1 <> 'cliente' OR t.empleado_id = $2)";
+    if (after === null) {
+      const result = await pool.query(`SELECT COALESCE(MAX(m.id), 0) AS cursor FROM mensajes_tickets m JOIN tickets_mantenimiento t ON t.id = m.ticket_id WHERE ${scope}`, [req.user.role, req.user.empleado_id || null]);
+      return res.json({ cursor: Number(result.rows[0].cursor), mensajes: [] });
+    }
+    const result = await pool.query(`SELECT m.id, m.autor_id, m.ticket_id, t.folio FROM mensajes_tickets m JOIN tickets_mantenimiento t ON t.id = m.ticket_id WHERE ${scope} AND m.id > $3 ORDER BY m.id ASC LIMIT 100`, [req.user.role, req.user.empleado_id || null, after]);
+    res.json({ cursor: result.rows.length ? Number(result.rows[result.rows.length - 1].id) : after, mensajes: result.rows });
+  } catch (err) {
+    console.error('Error al consultar avisos de mensajes:', err);
+    res.status(500).json({ error: 'No fue posible consultar avisos de mensajes' });
   }
 });
 

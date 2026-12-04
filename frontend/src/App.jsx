@@ -26,6 +26,7 @@ import logoITZ from './assets/logotiposQR/ITZ.png';
 import { Wrench, ShieldCheck, Laptop, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useDialog } from './components/ui/DialogProvider';
+import useMessageAlerts from './hooks/useMessageAlerts';
 import {
   getAuthToken,
   getAuthUser,
@@ -109,6 +110,8 @@ export default function App() {
       return isNativeApp && !getAuthToken() && Boolean(clientSession?.token);
     } catch { return false; }
   });
+  const staffMessageAlerts = !showClientPortal && ['admin', 'supervisor'].includes(user?.role);
+  useMessageAlerts(staffMessageAlerts ? token : null, staffMessageAlerts ? user?.id : null);
   const [staffLoginRole, setStaffLoginRole] = useState(() => {
     try {
       if (isNativeApp) return null;
