@@ -41,9 +41,13 @@ const triggerClientWebNotification = async (title, body) => {
 };
 
 export default function ClientPortal({ onBackRole }) {
-  const { clearChats } = useTicketChats();
+  const { clearChats, openChat } = useTicketChats();
   const [session, setSession] = useState(() => { try { return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null'); } catch { return null; } });
-  useMessageAlerts(session?.token, session?.user?.id);
+  useMessageAlerts(session?.token, session?.user?.id, messages => {
+    messages.filter(message => ['admin', 'supervisor'].includes(message.autor_rol)).forEach(message => {
+      openChat({ ticketId: message.ticket_id, folio: message.folio, token: session.token });
+    });
+  });
   const [pin, setPin] = useState(''); const [loginError, setLoginError] = useState('');
   const [page, setPage] = useState('inicio'); const [step, setStep] = useState(1); const [menuOpen, setMenuOpen] = useState(false);
   const [records, setRecords] = useState(saved()); const [tickets, setTickets] = useState([]); const [created, setCreated] = useState(null);
