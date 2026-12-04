@@ -778,6 +778,7 @@ async function initDatabase() {
     `);
 
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261204_tickets_flujo.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261204_reportes_tickets.sql'), 'utf8'));
 
     // Sólo se crea la primera cuenta cuando el administrador la configura explícitamente.
     // Nunca se generan credenciales conocidas en un despliegue nuevo.

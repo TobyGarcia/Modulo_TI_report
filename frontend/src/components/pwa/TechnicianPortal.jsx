@@ -6,6 +6,7 @@ import Modal from '../ui/Modal';
 import TicketChat from './TicketChat';
 import { unlockAudio } from '../../utils/voiceNotifier';
 import { toApiUrl } from '../../utils/apiBaseUrl';
+import { ticketBoardLabel } from '../../utils/ticketBoard';
 
 const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.0.7';
 
@@ -55,16 +56,14 @@ const triggerSystemTicketNotification = async (freshNotifications) => {
   }
 };
 
-const workMinutes = (from, to = new Date()) => { if (!from) return 0; let cursor = new Date(from); const end = new Date(to); let total = 0; while (cursor < end) { const open = new Date(cursor); open.setHours(8, 0, 0, 0); const close = new Date(cursor); close.setHours(17, 0, 0, 0); const start = new Date(Math.max(cursor, open)); const finish = new Date(Math.min(end, close)); if (![0, 6].includes(cursor.getDay()) && finish > start) total += (finish - start) / 60000; cursor.setDate(cursor.getDate() + 1); cursor.setHours(0, 0, 0, 0); } return Math.floor(total); };
-const elapsed = (date) => { const value = workMinutes(date); return `${Math.floor(value / 60)} h ${value % 60} min`; };
 const stamp = (date) => date ? new Date(date).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'Pendiente';
 
-function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, token, tick }) {
+function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, token }) {
   return (
     <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
       <div className="flex justify-between">
         <b className="font-mono text-sm text-amber-700">{ticket.folio}</b>
-        <span className="text-[10px] font-bold rounded-full px-2 py-1 bg-slate-100">{ticket.estado.replace('_', ' ')}</span>
+        <span className="text-[10px] font-bold rounded-full px-2 py-1 bg-slate-100">{ticketBoardLabel(ticket.estado)}</span>
       </div>
       <h3 className="font-bold text-sm">{ticket.categoria_falla}</h3>
       <p className="text-xs text-slate-600">{ticket.descripcion_problema}</p>
@@ -75,11 +74,6 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
           <>
             <span>Abierto: {stamp(ticket.fecha_abierto)}</span>
             <span>Iniciado: {stamp(ticket.fecha_inicio_atencion)}</span>
-            {ticket.estado === 'en_proceso' && (
-              <span className="font-bold text-indigo-700">
-                Tiempo útil: {elapsed(ticket.fecha_inicio_atencion)}{tick < 0 ? '' : ''}
-              </span>
-            )}
           </>
         )}
       </div>
@@ -141,7 +135,6 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   const [observaciones, setObservaciones] = useState('');
   const [finishReminder, setFinishReminder] = useState(null);
   const [equipmentTicket, setEquipmentTicket] = useState(null);
-  const [tick, setTick] = useState(0);
   const [unreadNotifs, setUnreadNotifs] = useState([]);
   const [alertNotifs, setAlertNotifs] = useState([]);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
@@ -216,7 +209,6 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
       load({ silent: true });
       checkNotifications();
     }, 15000);
-    const tickId = setInterval(() => setTick((v) => v + 1), 60000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         load({ silent: true });
@@ -227,7 +219,6 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
 
     return () => {
       clearInterval(pollId);
-      clearInterval(tickId);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [token, load, checkNotifications]);
@@ -347,7 +338,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         <button type="button" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')} className={`flex-1 rounded-xl py-3 transition ${tab === 'mine' ? 'bg-[#1c1917] text-amber-400' : 'text-slate-500 hover:bg-slate-50'}`}>Mis tickets ({mine.length})</button>
       </div>
     </div>
-    <main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-amber-500 text-slate-900 shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-black text-amber-950">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ticket asignado' : 'Nuevo ticket recibido'}</p><p className="text-[11px] text-amber-800 truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-black transition">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ver mis tickets' : 'Ver en Pool'}</button></div>)}{error && <p role="alert" className="bg-red-50 text-red-700 rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-slate-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} token={token} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={isNativeApp ? undefined : setEquipmentTicket} onFinish={(t) => { if (isNativeApp) setFinishReminder(t); else { setFinish(t); setConfirming(false); } }} tick={tick} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">No hay tickets en esta bandeja.</p>}</main>
+    <main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-amber-500 text-slate-900 shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-black text-amber-950">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ticket asignado' : 'Nuevo ticket recibido'}</p><p className="text-[11px] text-amber-800 truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-black transition">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ver mis tickets' : 'Ver en Pool'}</button></div>)}{error && <p role="alert" className="bg-red-50 text-red-700 rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-slate-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} token={token} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={isNativeApp ? undefined : setEquipmentTicket} onFinish={(t) => { if (isNativeApp) setFinishReminder(t); else { setFinish(t); setConfirming(false); } }} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">No hay tickets en esta bandeja.</p>}</main>
     {onOpenQrScanner && (
       <nav aria-label="Escáner QR" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         <div className="relative max-w-2xl mx-auto flex items-center justify-center h-16 text-xs font-bold">

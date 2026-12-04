@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS reportes_tickets (
+  ticket_id INT PRIMARY KEY REFERENCES tickets_mantenimiento(id) ON DELETE CASCADE,
+  pdf BYTEA NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

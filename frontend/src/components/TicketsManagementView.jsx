@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Clock, Eye, LogOut, RefreshCw, Star, Ticket } from 'lucide-react';
 import { businessMinutes, stateStart } from '../utils/businessTime';
+import { ticketBoardLabel, ticketBoardState } from '../utils/ticketBoard';
 import {
   CLOSED_TICKETS_PAGE_SIZE,
   aggregateClosedByCategory,
@@ -20,10 +21,8 @@ import TicketChat from './pwa/TicketChat';
 
 const COLUMNS = [
   { key: 'nuevo', title: 'Nuevos', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-900', accent: 'text-amber-800 bg-amber-50' },
-  { key: 'abierto', title: 'Abiertos', classes: 'bg-blue-50 border-blue-200', header: 'bg-blue-100 text-blue-900', accent: 'text-blue-800 bg-blue-50' },
   { key: 'asignado', title: 'Asignados', classes: 'bg-cyan-50 border-cyan-200', header: 'bg-cyan-100 text-cyan-900', accent: 'text-cyan-800 bg-cyan-50' },
   { key: 'en_proceso', title: 'En progreso', classes: 'bg-indigo-50 border-indigo-200', header: 'bg-indigo-100 text-indigo-900', accent: 'text-indigo-800 bg-indigo-50' },
-  { key: 'resuelto', title: 'Resueltos', classes: 'bg-emerald-50 border-emerald-200', header: 'bg-emerald-100 text-emerald-900', accent: 'text-emerald-800 bg-emerald-50' },
 ];
 const minutes = (from, to = new Date()) => businessMinutes(from, to) ?? 0;
 const duration = (value) => (value >= 60 ? `${Math.floor(value / 60)} h ${value % 60} min` : `${value} min`);
@@ -141,7 +140,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
   }, []);
 
   const closed = useMemo(
-    () => filteredTickets.filter((ticket) => ticket.estado === 'cerrado'),
+    () => filteredTickets.filter((ticket) => ticketBoardState(ticket.estado) === 'cerrado'),
     [filteredTickets]
   );
 
@@ -184,7 +183,9 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
     };
   }, [closed]);
 
-  const stateDistribution = useMemo(() => aggregateTicketStates(filteredTickets), [filteredTickets]);
+  const stateDistribution = useMemo(() => aggregateTicketStates(
+    filteredTickets.map((ticket) => ({ ...ticket, estado: ticketBoardState(ticket.estado) }))
+  ).filter((state) => !['abierto', 'resuelto'].includes(state.key)), [filteredTickets]);
   const closedByTech = useMemo(() => aggregateClosedByTechnician(closed), [closed]);
   const closedByCategory = useMemo(() => aggregateClosedByCategory(closed), [closed]);
   const closedByRating = useMemo(() => aggregateClosedByRating(closed), [closed]);
@@ -295,9 +296,9 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
       {loading ? (
         <div className="text-center p-12 text-sm text-slate-400">Cargando tickets…</div>
       ) : tab === 'activos' ? (
-        <div className="grid md:grid-cols-2 xl:grid-cols-5 gap-4">
+        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
           {COLUMNS.map((column) => {
-            const items = tickets.filter((ticket) => ticket.estado === column.key);
+            const items = tickets.filter((ticket) => ticketBoardState(ticket.estado) === column.key);
             return (
               <section key={column.key} className={`rounded-2xl border overflow-hidden ${column.classes}`}>
                 <div className={`px-4 py-3 flex justify-between ${column.header}`}>
@@ -335,7 +336,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
             <Metric label="Tickets cerrados" value={kpi.total} totalReference={filteredTickets.length || 1} />
             <Metric label="Nuevo · tiempo de respuesta" value={duration(kpi.response)} />
-            <Metric label="Abierto · análisis" value={duration(kpi.analysis)} />
+            <Metric label="Asignado · análisis" value={duration(kpi.analysis)} />
             <Metric label="En progreso · ejecución" value={duration(kpi.execution)} />
             <Metric label="Total acumulado medido" value={duration(kpi.accumulated)} />
             <Metric
@@ -388,7 +389,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
 
           <TimeSeriesDotChart
             title="Comportamiento de tiempos de tickets"
-            subtitle="Promedios y picos por semana o mes en Respuesta, Abiertos, Proceso y Finalizados"
+            subtitle="Promedios y picos por semana o mes en Respuesta, Asignados, Proceso y Finalizados"
             tickets={filteredTickets}
           />
 
@@ -535,7 +536,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               <h2 id="ticket-detail-title" className="font-black">
                 {selected.folio}
               </h2>
-              <p className="text-xs text-slate-500">{selected.estado.replace('_', ' ')}</p>
+              <p className="text-xs text-slate-500">{ticketBoardLabel(selected.estado)}</p>
             </div>
             <button
               type="button"

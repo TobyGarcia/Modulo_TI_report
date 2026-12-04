@@ -11,6 +11,7 @@ import TicketsManagementView from '../TicketsManagementView';
 import Modal from '../ui/Modal';
 import { useDialog } from '../ui/DialogProvider';
 import { playAlertChime, speakMessage, unlockAudio } from '../../utils/voiceNotifier';
+import { ticketBoardLabel } from '../../utils/ticketBoard';
 
 export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess, onOpenQrScanner }) {
   const dialog = useDialog();
@@ -89,8 +90,8 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             if (!prev && t.estado === 'nuevo') {
               detected = { type: 'new', folio: t.folio, message: 'Nuevo ticket recibido' };
             } else if (prev && prev !== t.estado) {
-              if (t.estado === 'resuelto') {
-                detected = { type: 'resolved', folio: t.folio, message: 'Tu orden ha sido resuelta, favor de cerrar ticket' };
+              if (['resuelto', 'cerrado'].includes(t.estado)) {
+                detected = { type: 'resolved', folio: t.folio, message: 'El ticket ha sido finalizado' };
               } else if (['pendiente_aprobacion', 'nuevo'].includes(prev) && ['abierto', 'asignado', 'en_proceso'].includes(t.estado)) {
                 detected = { type: 'accepted', folio: t.folio, message: 'Tu orden ha sido aceptada' };
               }
@@ -656,7 +657,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
 
             <div className="space-y-2">
               {todosLosTickets
-                .filter((t) => ['asignado', 'en_proceso', 'resuelto'].includes(t.estado))
+                .filter((t) => ['abierto', 'asignado', 'en_proceso', 'resuelto', 'cerrado'].includes(t.estado))
                 .slice(0, 20)
                 .map((tck) => (
                   <div
@@ -677,12 +678,12 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         tck.estado === 'en_proceso'
                           ? 'bg-indigo-100 text-indigo-800'
-                          : tck.estado === 'resuelto'
+                          : ['resuelto', 'cerrado'].includes(tck.estado)
                           ? 'bg-emerald-100 text-emerald-800'
                           : 'bg-blue-100 text-blue-800'
                       }`}
                     >
-                      {tck.estado}
+                      {ticketBoardLabel(tck.estado)}
                     </span>
                   </div>
                 ))}
@@ -699,16 +700,16 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 <span className="text-2xl font-black text-slate-800">{stats.total || 0}</span>
               </div>
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-amber-500 uppercase">Pendientes</span>
-                <span className="text-2xl font-black text-amber-600">{stats.abiertos || 0}</span>
+                <span className="block text-[11px] font-bold text-amber-500 uppercase">Asignados</span>
+                <span className="text-2xl font-black text-amber-600">{Number(stats.abiertos || 0) + Number(stats.asignados || 0)}</span>
               </div>
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
                 <span className="block text-[11px] font-bold text-indigo-500 uppercase">En Proceso</span>
                 <span className="text-2xl font-black text-indigo-600">{stats.en_proceso || 0}</span>
               </div>
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-emerald-500 uppercase">Resueltos</span>
-                <span className="text-2xl font-black text-emerald-600">{stats.resueltos || 0}</span>
+                <span className="block text-[11px] font-bold text-emerald-500 uppercase">Cerrados</span>
+                <span className="text-2xl font-black text-emerald-600">{Number(stats.resueltos || 0) + Number(stats.cerrados || 0)}</span>
               </div>
             </div>
 

@@ -5,8 +5,53 @@ const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
+const { createTicketReportPdf } = require('../utils/ticketReportPdf');
 
 const router = express.Router();
+
+async function saveRatedTicketReport(client, ticketId) {
+  const result = await client.query(`
+    SELECT t.*, e.hostname AS equipo_hostname, e.marca AS equipo_marca,
+      e.modelo AS equipo_modelo, e.serial AS equipo_serial, b.nombre AS base_nombre
+    FROM tickets_mantenimiento t
+    LEFT JOIN equipos e ON e.id = t.equipo_id
+    LEFT JOIN catalogos_bases b ON b.id = t.base_id
+    WHERE t.id = $1
+  `, [ticketId]);
+  const pdf = await createTicketReportPdf(result.rows[0]);
+  await client.query('INSERT INTO reportes_tickets (ticket_id, pdf) VALUES ($1, $2)', [ticketId, pdf]);
+}
+
+router.get('/reportes', authenticateToken, authorizeRoles('admin', 'supervisor'), async (_req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT t.id, t.folio, t.solicitante_nombre, t.tecnico_nombre, t.categoria_falla,
+             t.fecha_calificacion, r.created_at
+      FROM reportes_tickets r JOIN tickets_mantenimiento t ON t.id = r.ticket_id
+      ORDER BY r.created_at DESC, t.id DESC
+    `);
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error al listar reportes de tickets:', err);
+    res.status(500).json({ error: 'No fue posible consultar los reportes de tickets' });
+  }
+});
+
+router.get('/reportes/:id/pdf', authenticateToken, authorizeRoles('admin', 'supervisor'), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Ticket inválido' });
+    const result = await pool.query('SELECT pdf FROM reportes_tickets WHERE ticket_id = $1', [id]);
+    if (!result.rows.length) return res.status(404).json({ error: 'Reporte no encontrado' });
+    res.set('Content-Type', 'application/pdf');
+    res.set('Content-Disposition', `attachment; filename="reporte-ticket-${id}.pdf"`);
+    res.set('Cache-Control', 'private, no-store');
+    res.send(result.rows[0].pdf);
+  } catch (err) {
+    console.error('Error al descargar reporte de ticket:', err);
+    res.status(500).json({ error: 'No fue posible descargar el reporte' });
+  }
+});
 
 const publicTicketCreateRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -446,6 +491,7 @@ router.get('/cliente', publicTicketReadRateLimit, async (req, res) => {
 // El cliente autenticado puede calificar solicitudes propias aun si las creó
 // desde otro teléfono y no conserva el código privado local.
 router.post('/cliente/:id/calificar', authenticateToken, authorizeRoles('cliente'), async (req, res) => {
+  let client;
   try {
     const employeeId = parseInt(req.user.empleado_id, 10);
     const califNum = parseInt(req.body.calificacion, 10);
@@ -454,18 +500,28 @@ router.post('/cliente/:id/calificar', authenticateToken, authorizeRoles('cliente
       return res.status(400).json({ error: 'La calificación debe ser un valor del 1 al 5' });
     }
 
-    const result = await pool.query(`
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(`
       UPDATE tickets_mantenimiento
       SET calificacion_servicio = $1, comentarios_cierre = $2, fecha_calificacion = CURRENT_TIMESTAMP, calificacion_pendiente = FALSE, updated_at = CURRENT_TIMESTAMP
       WHERE id = $3 AND empleado_id = $4 AND estado = 'cerrado' AND calificacion_pendiente
       RETURNING *
     `, [califNum, req.body.comentarios_cierre ? req.body.comentarios_cierre.trim() : null, parseInt(req.params.id, 10), employeeId]);
 
-    if (!result.rows.length) return res.status(404).json({ error: 'Ticket no encontrado' });
+    if (!result.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Ticket no encontrado' });
+    }
+    await saveRatedTicketReport(client, result.rows[0].id);
+    await client.query('COMMIT');
     res.json({ message: '¡Muchas gracias! Tu calificación y comentarios han sido registrados.', ticket: result.rows[0] });
   } catch (err) {
+    if (client) await client.query('ROLLBACK');
     console.error('Error al calificar ticket de cliente:', err);
     res.status(500).json({ error: 'Error al registrar calificación' });
+  } finally {
+    if (client) client.release();
   }
 });
 
@@ -1158,6 +1214,7 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
 
 // 12. Cliente califica el servicio y cierra el ticket
 router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
+  let client;
   try {
     const { id } = req.params;
     const { calificacion, comentarios_cierre, access_token: accessToken } = req.body;
@@ -1183,7 +1240,9 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
       RETURNING *;
     `;
 
-    const result = await pool.query(query, [
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(query, [
       califNum,
       comentarios_cierre ? comentarios_cierre.trim() : null,
       parseInt(id, 10),
@@ -1191,16 +1250,23 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
     ]);
 
     if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
+
+    await saveRatedTicketReport(client, result.rows[0].id);
+    await client.query('COMMIT');
 
     res.json({
       message: '¡Muchas gracias! Tu calificación y comentarios han sido registrados.',
       ticket: result.rows[0]
     });
   } catch (err) {
+    if (client) await client.query('ROLLBACK');
     console.error('Error al calificar ticket:', err);
     res.status(500).json({ error: 'Error al registrar calificación' });
+  } finally {
+    if (client) client.release();
   }
 });
 

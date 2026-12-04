@@ -36,6 +36,10 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const [equipos, setEquipos] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [historialAsignaciones, setHistorialAsignaciones] = useState([]);
+  const [reportesTickets, setReportesTickets] = useState([]);
+  const [reportesError, setReportesError] = useState('');
+  const [reportesLoading, setReportesLoading] = useState(false);
+  const [currentReportesPage, setCurrentReportesPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(bitacoraOnly ? 'bitacora' : 'agenda');
   const [month, setMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; });
@@ -108,6 +112,37 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       console.error('Error al obtener historial de asignaciones:', e);
     }
   };
+
+  const fetchReportesTickets = async () => {
+    setReportesLoading(true);
+    setReportesError('');
+    try {
+      const res = await fetch('/api/tickets/reportes', { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('No fue posible consultar los reportes de tickets.');
+      const data = await res.json();
+      setReportesTickets(Array.isArray(data) ? data : []);
+    } catch (err) { setReportesError(err.message); }
+    finally { setReportesLoading(false); }
+  };
+
+  const downloadTicketReport = async (ticket) => {
+    try {
+      const res = await fetch(`/api/tickets/reportes/${ticket.id}/pdf`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('No fue posible descargar el reporte.');
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `reporte-ticket-${ticket.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { setReportesError(err.message); }
+  };
+
+  useEffect(() => {
+    if (!bitacoraOnly && activeTab === 'reportes_tickets') fetchReportesTickets();
+  }, [token, bitacoraOnly, activeTab]);
 
   useEffect(() => {
     fetchMantenimientos();
@@ -448,6 +483,13 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
             <ArrowRightLeft className="w-4 h-4 text-[#c68a1d]" />
             <span>Historial Asignaciones &amp; PDFs ({historialAsignaciones.length})</span>
           </button>
+          <button
+            onClick={() => setActiveTab('reportes_tickets')}
+            className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${activeTab === 'reportes_tickets' ? 'bg-[#0f172a] text-[#e6b520] font-bold shadow-sm' : 'text-slate-600 hover:text-[#0f172a]'}`}
+          >
+            <FileText className="w-4 h-4 text-[#c68a1d]" />
+            <span>Reportes de tickets</span>
+          </button>
         </div>}
 
         {/* Buscador & Filtro */}
@@ -467,6 +509,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
             onClick={() => {
               fetchMantenimientos();
               fetchHistorialAsignaciones();
+              if (activeTab === 'reportes_tickets') fetchReportesTickets();
             }}
             className="p-2 text-slate-700 hover:text-[#0f172a] bg-slate-50 hover:bg-[#e6b520] rounded-xl border border-slate-200 transition-colors"
             title="Recargar datos"
@@ -475,6 +518,19 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
           </button>
         </div>
       </div>
+
+      {activeTab === 'reportes_tickets' && (() => {
+        const query = searchTerm.trim().toLocaleLowerCase();
+        const filtered = reportesTickets.filter((ticket) => [ticket.folio, ticket.solicitante_nombre, ticket.tecnico_nombre, ticket.categoria_falla].some((value) => String(value || '').toLocaleLowerCase().includes(query)));
+        const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+        const page = Math.min(currentReportesPage, totalPages);
+        return <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+          <div className="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between gap-3"><h2 className="font-bold text-sm">Reportes de tickets calificados</h2><span className="text-xs">{filtered.length} reportes</span></div>
+          {reportesError && <p role="alert" className="p-4 text-sm text-red-700">{reportesError}</p>}
+          {reportesLoading ? <p className="p-6 text-sm text-slate-500">Cargando reportes…</p> : !filtered.length ? <p className="p-6 text-sm text-slate-500">No hay reportes para mostrar.</p> : <div className="divide-y divide-slate-100">{filtered.slice((page - 1) * pageSize, page * pageSize).map((ticket) => <div key={ticket.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs"><div className="space-y-1"><p className="font-bold text-slate-900">{ticket.folio} · {ticket.solicitante_nombre}</p><p className="text-slate-500">{ticket.categoria_falla} · Técnico: {ticket.tecnico_nombre || 'No disponible'} · Calificado: {safeFormatDate(ticket.fecha_calificacion)}</p></div><button type="button" onClick={() => downloadTicketReport(ticket)} className="inline-flex items-center gap-1 rounded-lg bg-[#0f172a] px-3 py-2 font-bold text-amber-400"><Download className="w-4 h-4" /> Descargar PDF</button></div>)}</div>}
+          {filtered.length > pageSize && <Pagination currentPage={page} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setCurrentReportesPage} />}
+        </section>;
+      })()}
 
       {/* CONTENIDO PESTAÑA 1: CALENDARIO MENSUAL DE CICLO DE VIDA */}
       {activeTab === 'calendar' && (
