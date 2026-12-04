@@ -21,6 +21,8 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
     if (q.startsWith('select e.id from empleados e join tickets_mantenimiento')) return { rows: [] };
     if (q.startsWith('select t.*, e.hostname as equipo_hostname')) return { rows: [{ ...ticket }] };
     if (q.startsWith('insert into reportes_tickets')) { if (failReport) throw new Error('fallo de almacenamiento'); report = params[1]; return { rows: [] }; }
+    if (q.startsWith('select ticket_id from reportes_tickets')) return { rows: report && ticket.id === params[0] ? [{ ticket_id: params[0] }] : [] };
+    if (q.startsWith('update reportes_tickets set pdf')) { if (failReport) throw new Error('fallo de almacenamiento'); report = params[1]; return { rows: [] }; }
     if (q.startsWith('select pdf from reportes_tickets')) return { rows: report ? [{ pdf: report }] : [] };
     if (q.includes('from reportes_tickets r join tickets_mantenimiento')) return { rows: report ? [{ id: ticket.id, folio: ticket.folio }] : [] };
     if (q.startsWith('select id from tickets_mantenimiento')) return { rows: ticket.id === params[0] && ticket.tecnico_id === params[1] ? [ticket] : [] };
@@ -106,4 +108,14 @@ test('sólo TI autorizado consulta y descarga los reportes', async () => {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /application\/pdf/);
   assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+});
+test('el administrador puede regenerar un reporte existente sin alterar la calificación', async () => {
+  reset('cerrado');
+  assert.equal((await request('/reportes/1/regenerar', 'POST', admin)).status, 404);
+  assert.equal((await request('/cliente/1/calificar', 'POST', cliente, { calificacion: 4 })).status, 200);
+  assert.equal((await request('/reportes/1/regenerar', 'POST', tecnico)).status, 403);
+  assert.equal((await request('/reportes/1/regenerar', 'POST', admin)).status, 200);
+  assert.equal(ticket.calificacion_servicio, 4);
+  assert.equal(ticket.estado, 'cerrado');
+  assert.equal(report.subarray(0, 5).toString(), '%PDF-');
 });

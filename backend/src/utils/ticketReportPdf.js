@@ -2,144 +2,185 @@ const { jsPDF } = require('jspdf');
 const fs = require('fs');
 const path = require('path');
 
+const BLUE = [23, 54, 93];
+const PALE = [219, 229, 241];
 const SATISFACTION = ['Muy insatisfecho', 'Insatisfecho', 'Neutral', 'Satisfecho', 'Muy satisfecho'];
-const show = (value) => value == null || String(value).trim() === '' ? 'No registrado' : String(value).trim();
+const present = (value) => value == null ? '' : String(value).trim();
+const normalize = (value) => present(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const date = (value) => {
-  if (!value) return 'No registrada';
+  if (!value) return '';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? 'No registrada' : new Intl.DateTimeFormat('es-MX', {
-    timeZone: 'America/Mexico_City', dateStyle: 'short', timeStyle: 'short',
+  return Number.isNaN(parsed.getTime()) ? '' : new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(parsed);
 };
 
-/** Generate the rated ticket's R4PTI1 report on the server; returns PDF bytes. */
+// Both fields are recorded when the technician completes the ticket; the
+// application does not store separate diagnosis and solution dates.
+const completionDateParts = (value) => {
+  const formatted = date(value);
+  if (!formatted) return { day: '', month: '', year: '' };
+  const [day, month, year] = formatted.split('/');
+  return { day, month, year };
+};
+
 function createTicketReportPdf(ticket) {
   const rating = Number(ticket?.calificacion_servicio);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    throw new Error('El reporte requiere una calificación de 1 a 5');
-  }
-
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('El reporte requiere una calificación de 1 a 5');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true });
-  const margin = 12;
-  const width = doc.internal.pageSize.getWidth();
-  const height = doc.internal.pageSize.getHeight();
+  const margin = 12, width = doc.internal.pageSize.getWidth(), height = doc.internal.pageSize.getHeight();
   const body = width - 2 * margin;
   let y;
 
+  function font(size = 7.2, style = 'normal') { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(0, 0, 0); }
   function header() {
-    doc.setDrawColor(15, 23, 42);
-    doc.setTextColor(15, 23, 42);
-    doc.setLineWidth(0.3);
-    doc.rect(margin, margin, body, 22);
-    const x1 = margin + 45, x2 = width - margin - 52, x3 = width - margin - 26;
-    for (const x of [x1, x2, x3]) doc.line(x, margin, x, margin + 22);
-    doc.line(x2, margin + 7.3, width - margin, margin + 7.3);
-    doc.line(x2, margin + 14.6, width - margin, margin + 14.6);
-    const company = String(ticket.empresa || '').toUpperCase();
-    const isMos = /MCCLICK|\bMOS\b/.test(company);
-    const isItz = /\bITZ\b/.test(company);
+    const top = 8, h = 18, x1 = margin + body * 0.24, x2 = margin + body * 0.74, x3 = margin + body * 0.87;
+    doc.setDrawColor(0); doc.setLineWidth(0.15); doc.rect(margin, top, body, h);
+    [x1, x2, x3].forEach((x) => doc.line(x, top, x, top + h));
+    doc.line(x2, top + 6, margin + body, top + 6); doc.line(x2, top + 12, margin + body, top + 12);
+    const company = present(ticket.empresa).toUpperCase();
+    const asset = /MCCLICK|\bMOS\b/.test(company) ? 'ticket-report-logo-mos.jpg' : /\bITZ\b/.test(company) ? 'ticket-report-logo.jpg' : null;
     try {
-      if (!isMos && !isItz) throw new Error('No hay logotipo identificado para esta empresa');
-      const logo = fs.readFileSync(path.join(__dirname, isMos ? '../assets/ticket-report-logo-mos.jpg' : '../assets/ticket-report-logo.jpg'));
-      const logoWidth = isMos ? 23 : 40;
-      doc.addImage(logo.toString('base64'), 'JPEG', margin + (45 - logoWidth) / 2, margin + 2.5, logoWidth, 17);
-    } catch {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-      doc.text(doc.splitTextToSize(show(ticket.empresa), 40).slice(0, 3), margin + 22.5, margin + 8, { align: 'center' });
-    }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
-    doc.text('CÓDIGO', (x1 + x2) / 2, margin + 9, { align: 'center' });
-    doc.text('R4PTI1', (x1 + x2) / 2, margin + 16, { align: 'center' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-    doc.text('Sistema:', x2 + 2, margin + 5); doc.text('SGI', x3 + 3, margin + 5);
-    doc.text('Versión:', x2 + 2, margin + 12.2); doc.text('00', x3 + 3, margin + 12.2);
-    doc.text('Página:', x2 + 2, margin + 19.4);
-    doc.setFillColor(245, 175, 0); doc.rect(margin, margin + 22, body, 7, 'FD');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
-    doc.text('SOLICITUD DE ORDEN DE TRABAJO DE TI', width / 2, margin + 26.8, { align: 'center' });
-    y = margin + 32;
+      if (!asset) throw new Error('Sin logotipo identificado');
+      const bytes = fs.readFileSync(path.join(__dirname, '../assets', asset));
+      const logoWidth = asset.includes('-mos') ? 20 : 37;
+      doc.addImage(bytes.toString('base64'), 'JPEG', margin + (x1 - margin - logoWidth) / 2, top + 1, logoWidth, 16);
+    } catch { font(7, 'bold'); doc.text(doc.splitTextToSize(present(ticket.empresa), x1 - margin - 3).slice(0, 2), (margin + x1) / 2, top + 8, { align: 'center' }); }
+    font(10, 'bold'); doc.text('CÓDIGO', (x1 + x2) / 2, top + 7.5, { align: 'center' });
+    doc.text('R4PTI1', (x1 + x2) / 2, top + 13, { align: 'center' });
+    font(7.3); ['Sistema:', 'Versión:', 'Página:'].forEach((label, i) => doc.text(label, x2 + 2, top + 4 + i * 6));
+    doc.text('SGI', (x3 + margin + body) / 2, top + 4, { align: 'center' });
+    doc.text('00', (x3 + margin + body) / 2, top + 10, { align: 'center' });
+    doc.setFillColor(...BLUE); doc.rect(margin, top + h, body, 7, 'FD');
+    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text('SOLICITUD DE ORDEN DE TRABAJO DE TI', width / 2, top + h + 5, { align: 'center' });
+    doc.setTextColor(0); y = top + h + 14;
   }
   function nextPage() { doc.addPage(); header(); }
-  function ensure(space) { if (y + space > height - margin) nextPage(); }
+  function ensure(space) { if (y + space > height - 11) nextPage(); }
   function section(title) {
-    ensure(13); doc.setFillColor(233, 238, 243); doc.rect(margin, y, body, 6, 'FD');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-    doc.text(title, width / 2, y + 4, { align: 'center' }); y += 6;
+    ensure(8); doc.setFillColor(...PALE); doc.rect(margin, y, body, 5, 'FD');
+    font(9, 'bold'); doc.text(title, width / 2, y + 3.7, { align: 'center' }); y += 5;
   }
-  function block(label, value) {
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
-    const lines = doc.splitTextToSize(`${label}: ${show(value)}`.replace(/\r\n?/g, '\n'), body - 5);
-    let offset = 0;
-    while (offset < lines.length) {
-      ensure(8);
-      const count = Math.max(1, Math.min(lines.length - offset, Math.floor((height - margin - y - 3) / 4)));
-      const h = Math.max(7, count * 4 + 3);
-      doc.setDrawColor(15, 23, 42); doc.setFillColor(255, 255, 255); doc.rect(margin, y, body, h, 'FD');
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(15, 23, 42);
-      doc.text(lines.slice(offset, offset + count), margin + 2.5, y + 4.5, { lineHeightFactor: 4 / (8 * 0.352778) });
-      offset += count; y += h;
-      if (offset < lines.length) nextPage();
+  function row(cells, minHeight = 8) {
+    font();
+    const layouts = cells.map((cell) => ({ ...cell, lines: doc.splitTextToSize(`${cell.label || ''}${present(cell.value)}`, body * cell.w - 3) }));
+    const n = Math.max(1, ...layouts.map((item) => item.lines.length));
+    const lineHeight = 3.15;
+    // Divide oversized rows without dropping any text. Other cells remain blank on continuation pages.
+    let start = 0;
+    while (start < n) {
+      ensure(Math.min(minHeight, 9));
+      const available = Math.max(1, Math.floor((height - 11 - y - 2) / lineHeight));
+      const count = Math.min(n - start, available);
+      const h = Math.max(start === 0 && count === n ? minHeight : 5, count * lineHeight + 2);
+      let x = margin;
+      for (const item of layouts) {
+        const w = body * item.w;
+        doc.setDrawColor(0); doc.rect(x, y, w, h);
+        font();
+        const lines = item.lines.slice(start, start + count);
+        if (lines.length) doc.text(lines, x + 1.5, y + 3.1, { lineHeightFactor: lineHeight / (7.2 * 0.352778) });
+        x += w;
+      }
+      y += h; start += count;
+      if (start < n) nextPage();
     }
+  }
+  const categories = [
+    { title: 'Soporte Técnico', options: ['No prende / No inicia', 'Se reinicia', 'Malware (virus)', 'Archivos perdidos', 'Internet', 'Contraseñas', 'Bloqueo / lentitud', 'Mensaje de error', 'Conexión de red', 'Configuración de impresora / escáner', 'Otros'] },
+    { title: 'Revisión y Mantenimiento', options: ['Impresora', 'Teclado / mouse', 'Pantalla', 'Regulador', 'Interno', 'Sonido', 'Escáner', 'Otros'] },
+    { title: 'Instalar / reinstalar programas', options: ['Todos (completa)', 'Antivirus', 'Office 365', 'Cliente de correo', 'Lector PDF', 'Teams', 'Otros'] },
+    { title: 'Copia de seguridad', options: ['Mis documentos', 'Mis imágenes', 'Favoritos', 'Descargas', 'Correo electrónico', 'Escritorio', 'Nube personal', 'Otro'] },
+    { title: 'Solicitud de equipo de informática', options: ['Laptop', 'Impresora multifuncional', 'Teclado', 'Escáner o lector', 'Mouse', 'Otro'] },
+    { title: 'Correo institucional', options: ['Alta', 'Baja', 'Modificación', 'Suspensión', 'Configuración cliente de correo'] },
+  ];
+  const [selectedGroup = '', ...rest] = present(ticket.categoria_falla).split('·');
+  const selectedOption = rest.join('·').trim();
+  function categoryRow(groups) {
+    const headingH = 6.2, cellWidth = body / 3;
+    font(5.7);
+    const columns = groups.map((group) => {
+      const half = Math.ceil(group.options.length / 2);
+      return [group.options.slice(0, half), group.options.slice(half)].map((options) => options.map((option) => ({
+        option,
+        lines: doc.splitTextToSize(`[ ] ${option}`, cellWidth / 2 - 2),
+      })));
+    });
+    const optionH = Math.max(21, ...columns.flat().map((column) => column.reduce((sum, item) => sum + item.lines.length * 2.9, 1.5)));
+    ensure(headingH + optionH);
+    groups.forEach((group, col) => {
+      const x = margin + col * cellWidth;
+      doc.setFillColor(...PALE); doc.rect(x, y, cellWidth, headingH, 'FD');
+      const groupSelected = normalize(group.title) === normalize(selectedGroup);
+      font(7, 'bold'); doc.text(`${groupSelected ? '[X]' : '[ ]'} ${group.title}`, x + 1.2, y + 3.8, { maxWidth: cellWidth - 2 });
+      doc.rect(x, y + headingH, cellWidth, optionH);
+      font(5.7);
+      columns[col].forEach((column, columnIndex) => {
+        let optY = y + headingH + 3;
+        column.forEach(({ option, lines }) => {
+          const checked = groupSelected && normalize(option) === normalize(selectedOption);
+          const textLines = [...lines];
+          if (checked) textLines[0] = textLines[0].replace('[ ]', '[X]');
+          doc.text(textLines, x + 1.3 + columnIndex * cellWidth / 2, optY, { lineHeightFactor: 2.9 / (5.7 * 0.352778) });
+          optY += lines.length * 2.9;
+        });
+      });
+    });
+    y += headingH + optionH;
   }
   function faces() {
-    ensure(31);
-    doc.rect(margin, y, body, 29);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8);
-    doc.text('¿Qué tan satisfecho estás con nuestro servicio?', width / 2, y + 5, { align: 'center' });
+    ensure(27);
+    doc.rect(margin, y, body, 27);
+    font(6.5); doc.text('Por favor, dedique un tiempo en responder esta encuesta. La cara enojada a la izquierda indica “Muy insatisfecho” y la cara sonriente a la derecha indica “muy satisfecho”.', margin + 3, y + 3.5, { maxWidth: body - 6 });
+    font(8, 'bolditalic'); doc.text('¿Qué tan satisfecho estás con nuestro servicio?', width / 2, y + 10, { align: 'center' });
     const cell = body / 5;
     for (let i = 0; i < 5; i++) {
-      const x = margin + cell * (i + 0.5), cy = y + 13;
+      const x = margin + cell * (i + 0.5), cy = y + 16;
       const selected = rating === i + 1;
-      doc.setDrawColor(...(selected ? [180, 120, 0] : [130, 140, 150]));
-      doc.setLineWidth(selected ? 0.7 : 0.35);
-      doc.circle(x, cy, 4.5); doc.circle(x - 1.5, cy - 1, 0.25, 'F'); doc.circle(x + 1.5, cy - 1, 0.25, 'F');
-      if (i === 2) doc.line(x - 1.8, cy + 1.7, x + 1.8, cy + 1.7);
-      else if (i < 2) doc.lines([[1.8, -1], [1.8, 1]], x - 1.8, cy + 2.4);
-      else doc.lines([[1.8, 1], [1.8, -1]], x - 1.8, cy + 1.4);
-      doc.setTextColor(...(selected ? [140, 90, 0] : [90, 100, 110]));
-      doc.setFont('helvetica', selected ? 'bold' : 'normal'); doc.setFontSize(6.2);
-      doc.text(SATISFACTION[i], x, y + 24, { align: 'center', maxWidth: cell - 2 });
-      if (selected) doc.text('SELECCIONADO', x, y + 27.2, { align: 'center' });
+      doc.setDrawColor(selected ? 23 : 145, selected ? 54 : 145, selected ? 93 : 145);
+      doc.setLineWidth(selected ? 0.55 : 0.3); doc.circle(x, cy, 3.1);
+      doc.circle(x - 1, cy - 0.7, 0.16, 'F'); doc.circle(x + 1, cy - 0.7, 0.16, 'F');
+      if (i === 2) doc.line(x - 1.2, cy + 1.2, x + 1.2, cy + 1.2);
+      else if (i < 2) doc.lines([[1.2, -0.7], [1.2, 0.7]], x - 1.2, cy + 1.7);
+      else doc.lines([[1.2, 0.7], [1.2, -0.7]], x - 1.2, cy + 0.8);
+      font(5.3, selected ? 'bold' : 'normal'); doc.setTextColor(selected ? 23 : 100, selected ? 54 : 100, selected ? 93 : 100);
+      doc.text(SATISFACTION[i], x, y + 23, { align: 'center', maxWidth: cell - 2 });
+      if (selected) doc.text('SELECCIONADO', x, y + 25.5, { align: 'center' });
     }
-    doc.setTextColor(15, 23, 42); doc.setLineWidth(0.3); y += 29;
+    doc.setDrawColor(0); doc.setLineWidth(0.15); y += 27;
   }
 
   header();
-  section('1. INFORMACIÓN DEL USUARIO');
-  block('Nombre del solicitante', ticket.solicitante_nombre);
-  block('Área / puesto', [ticket.area_solicitante, ticket.solicitante_puesto].filter(Boolean).join(' / '));
-  block('Correo electrónico', ticket.solicitante_email);
-  block('Proyecto / base / empresa', [ticket.proyecto_nombre, ticket.base_nombre, ticket.empresa].filter(Boolean).join(' / '));
-  block('No. de orden / ticket', [ticket.numero_orden, ticket.folio].filter(Boolean).join(' / '));
-  block('Fecha de solicitud', date(ticket.created_at));
-  section('2. INFORMACIÓN DEL SOPORTE');
-  block('Inventario del equipo', ticket.equipo_hostname || ticket.hostname);
-  block('Marca / modelo / serie', [ticket.equipo_marca || ticket.marca, ticket.equipo_modelo || ticket.modelo, ticket.equipo_serial || ticket.serial].filter(Boolean).join(' / '));
-  block('Motivo de la solicitud', ticket.categoria_falla);
-  block('Descripción / observaciones', ticket.descripcion_problema);
-  section('3. DIAGNÓSTICO Y SOLUCIONES');
-  block('Técnico responsable', ticket.tecnico_nombre);
-  block('Fecha de finalización', date(ticket.fecha_resolucion));
-  block('Diagnóstico', ticket.diagnostico_tecnico);
-  block('Solución y observaciones', ticket.solucion_tecnico);
-  section('4. SATISFACCIÓN DEL SERVICIO');
+  section('1.- INFORMACIÓN DEL USUARIO');
+  row([{ w: 0.74, label: 'Nombre del solicitante: ', value: ticket.solicitante_nombre }, { w: 0.26, label: 'No. de Orden: ', value: ticket.numero_orden }], 8);
+  row([{ w: 0.74, label: 'Área Solicitante: ', value: ticket.area_solicitante }, { w: 0.26, label: 'No. de Ticket: ', value: ticket.folio }], 8);
+  row([{ w: 0.37, label: 'Email: ', value: ticket.solicitante_email }, { w: 0.37, label: 'Nombre del Proyecto: ', value: ticket.proyecto_nombre }, { w: 0.26, label: 'Fecha de Solicitud: ', value: date(ticket.created_at) }], 8);
+  section('2.- INFORMACIÓN DEL SOPORTE');
+  row([{ w: 0.225, label: 'Inventario del equipo: ', value: ticket.equipo_hostname || ticket.hostname }, { w: 0.25, label: 'Marca: ', value: ticket.equipo_marca || ticket.marca }, { w: 0.26, label: 'Modelo: ', value: ticket.equipo_modelo || ticket.modelo }, { w: 0.265, label: 'Serie: ', value: ticket.equipo_serial || ticket.serial }], 8);
+  ensure(5); doc.rect(margin, y, body, 5); font(6.4, 'bolditalic'); doc.text('Motivo de la solicitud: opción seleccionada', width / 2, y + 3.3, { align: 'center' }); y += 5;
+  categoryRow(categories.slice(0, 3));
+  row([{ w: 1, label: 'Observaciones: ', value: '' }], 7);
+  categoryRow(categories.slice(3));
+  row([{ w: 1, label: 'Observaciones: ', value: '' }], 6);
+  row([{ w: 1, label: 'Otros / motivo registrado: ', value: ticket.categoria_falla }], 6);
+  row([{ w: 1, label: 'Descripción: ', value: ticket.descripcion_problema }], 7);
+  section('3.- DIAGNÓSTICO Y SOLUCIONES');
+  const completed = completionDateParts(ticket.fecha_resolucion);
+  const dateCells = () => [{ w: 0.08, label: 'Día: ', value: completed.day }, { w: 0.08, label: 'Mes: ', value: completed.month }, { w: 0.10, label: 'Año: ', value: completed.year }];
+  row([{ w: 0.74, label: 'Diagnóstico: ', value: ticket.diagnostico_tecnico }, ...dateCells()], 10);
+  row([{ w: 0.74, label: 'Solución: ', value: ticket.solucion_tecnico }, ...dateCells()], 10);
+  row([{ w: 1, label: 'Observaciones: ', value: [ticket.tecnico_nombre && `Técnico: ${ticket.tecnico_nombre}`, ticket.fecha_resolucion && `Finalizado: ${date(ticket.fecha_resolucion)}`].filter(Boolean).join(' · ') }], 6);
   faces();
-  block('Observación o sugerencia', ticket.comentarios_cierre);
-  ensure(26);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
-  const signatureWidth = body / 3;
-  for (let i = 0; i < 3; i++) {
-    const x = margin + i * signatureWidth;
-    doc.line(x + 4, y + 15, x + signatureWidth - 4, y + 15);
-    const label = ['Solicitante / coordinador', 'Tecnología de la Información', 'Nombre y firma'][i];
-    doc.text(label, x + signatureWidth / 2, y + 19, { align: 'center', maxWidth: signatureWidth - 4 });
-  }
+  row([{ w: 1, label: 'Observación o Sugerencia: ', value: ticket.comentarios_cierre }], 9);
+  ensure(17);
+  const signatures = ['Nombre y Firma\n(COORDINADOR DEL ÁREA QUE LO SOLICITA)', 'Nombre y firma\nTecnología de la Información', 'Nombre y Firma'];
+  signatures.forEach((label, i) => { const w = body / 3, x = margin + i * w; doc.rect(x, y, w, 17); font(6.5); doc.text(label.split('\n'), x + w / 2, y + 11, { align: 'center' }); });
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
-    doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5);
-    doc.text(`${i} de ${pages}`, width - margin - 23, margin + 19.4);
+    doc.setPage(i); font(7.3); doc.text(`${i} de ${pages}`, margin + body * 0.935, 24, { align: 'center' });
   }
   return Buffer.from(doc.output('arraybuffer'));
 }
 
-module.exports = { createTicketReportPdf };
+module.exports = { createTicketReportPdf, completionDateParts };

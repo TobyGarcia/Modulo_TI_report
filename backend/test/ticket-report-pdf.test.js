@@ -1,6 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createTicketReportPdf } = require('../src/utils/ticketReportPdf');
+const { createTicketReportPdf, completionDateParts } = require('../src/utils/ticketReportPdf');
+
+test('usa la fecha de finalización en la zona de México sin inventar fechas faltantes', () => {
+  assert.deepEqual(completionDateParts('2026-12-05T04:30:00Z'), { day: '04', month: '12', year: '2026' });
+  assert.deepEqual(completionDateParts(null), { day: '', month: '', year: '' });
+  assert.deepEqual(completionDateParts('fecha inválida'), { day: '', month: '', year: '' });
+});
 
 test('genera un PDF persistible al recibir una calificación y campos extensos', () => {
   const pdf = createTicketReportPdf({

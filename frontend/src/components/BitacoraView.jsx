@@ -39,6 +39,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const [reportesTickets, setReportesTickets] = useState([]);
   const [reportesError, setReportesError] = useState('');
   const [reportesLoading, setReportesLoading] = useState(false);
+  const [regeneratingTicketId, setRegeneratingTicketId] = useState(null);
   const [currentReportesPage, setCurrentReportesPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(bitacoraOnly ? 'bitacora' : 'agenda');
@@ -138,6 +139,21 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) { setReportesError(err.message); }
+  };
+
+  const regenerateTicketReport = async (ticket) => {
+    const confirmed = await dialog.confirm(`Se actualizará el PDF de ${ticket.folio} con el formato actual y los datos registrados del ticket.`, {
+      title: 'Actualizar reporte', confirmText: 'Actualizar PDF'
+    });
+    if (!confirmed) return;
+    setReportesError('');
+    setRegeneratingTicketId(ticket.id);
+    try {
+      const res = await fetch(`/api/tickets/reportes/${ticket.id}/regenerar`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('No fue posible actualizar el reporte.');
+      await downloadTicketReport(ticket);
+    } catch (err) { setReportesError(err.message); }
+    finally { setRegeneratingTicketId(null); }
   };
 
   useEffect(() => {
@@ -527,7 +543,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
         return <section className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
           <div className="bg-[#0f172a] text-white px-4 py-3 flex items-center justify-between gap-3"><h2 className="font-bold text-sm">Reportes de tickets calificados</h2><span className="text-xs">{filtered.length} reportes</span></div>
           {reportesError && <p role="alert" className="p-4 text-sm text-red-700">{reportesError}</p>}
-          {reportesLoading ? <p className="p-6 text-sm text-slate-500">Cargando reportes…</p> : !filtered.length ? <p className="p-6 text-sm text-slate-500">No hay reportes para mostrar.</p> : <div className="divide-y divide-slate-100">{filtered.slice((page - 1) * pageSize, page * pageSize).map((ticket) => <div key={ticket.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs"><div className="space-y-1"><p className="font-bold text-slate-900">{ticket.folio} · {ticket.solicitante_nombre}</p><p className="text-slate-500">{ticket.categoria_falla} · Técnico: {ticket.tecnico_nombre || 'No disponible'} · Calificado: {safeFormatDate(ticket.fecha_calificacion)}</p></div><button type="button" onClick={() => downloadTicketReport(ticket)} className="inline-flex items-center gap-1 rounded-lg bg-[#0f172a] px-3 py-2 font-bold text-amber-400"><Download className="w-4 h-4" /> Descargar PDF</button></div>)}</div>}
+          {reportesLoading ? <p className="p-6 text-sm text-slate-500">Cargando reportes…</p> : !filtered.length ? <p className="p-6 text-sm text-slate-500">No hay reportes para mostrar.</p> : <div className="divide-y divide-slate-100">{filtered.slice((page - 1) * pageSize, page * pageSize).map((ticket) => <div key={ticket.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs"><div className="space-y-1"><p className="font-bold text-slate-900">{ticket.folio} · {ticket.solicitante_nombre}</p><p className="text-slate-500">{ticket.categoria_falla} · Técnico: {ticket.tecnico_nombre || 'No disponible'} · Calificado: {safeFormatDate(ticket.fecha_calificacion)}</p></div><div className="flex flex-wrap gap-2">{currentUser?.role === 'admin' && <button type="button" disabled={regeneratingTicketId !== null} onClick={() => regenerateTicketReport(ticket)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-2 font-bold text-slate-700 disabled:opacity-50"><RefreshCw className="w-4 h-4" /> {regeneratingTicketId === ticket.id ? 'Actualizando…' : 'Actualizar PDF'}</button>}<button type="button" onClick={() => downloadTicketReport(ticket)} className="inline-flex items-center gap-1 rounded-lg bg-[#0f172a] px-3 py-2 font-bold text-amber-400"><Download className="w-4 h-4" /> Descargar PDF</button></div></div>)}</div>}
           {filtered.length > pageSize && <Pagination currentPage={page} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setCurrentReportesPage} />}
         </section>;
       })()}

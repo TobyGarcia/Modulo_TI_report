@@ -9,7 +9,7 @@ const { createTicketReportPdf } = require('../utils/ticketReportPdf');
 
 const router = express.Router();
 
-async function saveRatedTicketReport(client, ticketId) {
+async function saveRatedTicketReport(client, ticketId, replace = false) {
   const result = await client.query(`
     SELECT t.*, e.hostname AS equipo_hostname, e.marca AS equipo_marca,
       e.modelo AS equipo_modelo, e.serial AS equipo_serial, b.nombre AS base_nombre
@@ -19,7 +19,11 @@ async function saveRatedTicketReport(client, ticketId) {
     WHERE t.id = $1
   `, [ticketId]);
   const pdf = await createTicketReportPdf(result.rows[0]);
-  await client.query('INSERT INTO reportes_tickets (ticket_id, pdf) VALUES ($1, $2)', [ticketId, pdf]);
+  if (replace) {
+    await client.query('UPDATE reportes_tickets SET pdf = $2 WHERE ticket_id = $1', [ticketId, pdf]);
+  } else {
+    await client.query('INSERT INTO reportes_tickets (ticket_id, pdf) VALUES ($1, $2)', [ticketId, pdf]);
+  }
 }
 
 router.get('/reportes', authenticateToken, authorizeRoles('admin', 'supervisor'), async (_req, res) => {
@@ -50,6 +54,31 @@ router.get('/reportes/:id/pdf', authenticateToken, authorizeRoles('admin', 'supe
   } catch (err) {
     console.error('Error al descargar reporte de ticket:', err);
     res.status(500).json({ error: 'No fue posible descargar el reporte' });
+  }
+});
+
+// Rebuild an existing report from its rated ticket; never change its rating or closure.
+router.post('/reportes/:id/regenerar', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ error: 'Ticket inválido' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const existing = await client.query('SELECT ticket_id FROM reportes_tickets WHERE ticket_id = $1 FOR UPDATE', [id]);
+    if (!existing.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Reporte no encontrado' });
+    }
+    await saveRatedTicketReport(client, id, true);
+    await client.query('COMMIT');
+    res.json({ message: 'Reporte actualizado correctamente' });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK');
+    console.error('Error al regenerar reporte de ticket:', err);
+    res.status(500).json({ error: 'No fue posible actualizar el reporte' });
+  } finally {
+    if (client) client.release();
   }
 });
 
