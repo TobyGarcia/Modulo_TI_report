@@ -317,8 +317,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   });
 
   const programados = filteredMantenimientos.filter(m => m.estado === 'programado');
-  const todosCompletados = filteredMantenimientos.filter(m => ['completado', 'realizado'].includes(m.estado));
-  const completados = todosCompletados.filter(m => String(m.fecha_realizado || '').slice(0, 7) === month);
+  const completados = filteredMantenimientos.filter(m => ['completado', 'realizado'].includes(m.estado) && String(m.fecha_realizado || '').slice(0, 7) === month);
 
   const totalProgramadosPages = Math.ceil(programados.length / pageSize) || 1;
   const currentProgramados = programados.slice((currentProgramadosPage - 1) * pageSize, currentProgramadosPage * pageSize);
@@ -335,15 +334,15 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
             <span className="p-2 rounded-xl bg-[#0f172a] text-[#e6b520]">
               <Wrench className="w-5 h-5" />
             </span>
-            <span>Bitácora, Agenda &amp; Asignaciones SGI</span>
+            <span>{bitacoraOnly ? 'Bitácora de mantenimiento SGI' : 'Agenda y Asignaciones SGI'}</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1.5">
-            Calendario de mantenimientos, bitácora mensual y control de PDFs de asignación/desasignación
+            {bitacoraOnly ? 'Consulta mensual de mantenimientos realizados' : 'Calendario y control de PDFs de asignación/desasignación'}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
+          {!bitacoraOnly && <button
             onClick={() => {
               setSelectedDateForSchedule(null);
               setSelectedEquipment(equipos[0] || null);
@@ -353,17 +352,17 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
           >
             <CalendarIcon className="w-4 h-4 text-[#e6b520]" />
             <span>Agendar Mantenimiento</span>
-          </button>
+          </button>}
 
-          <button
+          {!bitacoraOnly && <button
             onClick={handleNuevoReporteDirecto}
             className="px-4 py-2.5 bg-[#e6b520] hover:bg-[#d0a11b] text-[#0f172a] text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5 transition-colors border border-[#c68a1d]"
           >
             <Plus className="w-4 h-4 text-[#0f172a] stroke-[3]" />
             <span>Levantar Reporte Directo</span>
-          </button>
+          </button>}
 
-          {activeTab === 'bitacora' && <button
+          {bitacoraOnly && <button
             onClick={() => generarBitacoraPDF(completados, "BITÁCORA DE MANTENIMIENTO")}
             className="px-4 py-2.5 bg-white hover:bg-slate-50 text-[#0f172a] text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5 transition-colors border border-slate-200"
           >
@@ -374,7 +373,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       </div>
 
       {/* Tarjetas de Métricas Rápidas */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {!bitacoraOnly && <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center space-x-3">
           <div className="p-3 bg-[#fffbeb] rounded-xl text-[#b45309] border border-amber-200/70">
             <Clock className="w-5 h-5" />
@@ -391,7 +390,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
           </div>
           <div>
             <span className="text-xs text-slate-500 font-semibold block">Completados</span>
-            <span className="text-xl font-bold text-[#0f172a]">{todosCompletados.length}</span>
+            <span className="text-xl font-bold text-[#0f172a]">{completados.length}</span>
           </div>
         </div>
 
@@ -414,12 +413,12 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
             <span className="text-xl font-bold text-[#0f172a]">{mantenimientos.length}</span>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Barra de Control y Navegación entre Pestañas */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white p-3 rounded-2xl shadow-sm border border-slate-200">
         {/* Pestañas de Vista */}
-        <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full sm:w-auto text-xs font-semibold gap-1">
+        {!bitacoraOnly && <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full sm:w-auto text-xs font-semibold gap-1">
           <button
             onClick={() => setActiveTab('calendar')}
             className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${
@@ -441,16 +440,6 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
           </button>
 
           <button
-            onClick={() => setActiveTab('bitacora')}
-            className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${
-              activeTab === 'bitacora' ? 'bg-[#0f172a] text-[#e6b520] font-bold shadow-sm' : 'text-slate-600 hover:text-[#0f172a]'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4 text-[#c68a1d]" />
-            <span>Bitácora SGI ({completados.length})</span>
-          </button>
-
-          <button
             onClick={() => setActiveTab('asignaciones')}
             className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${
               activeTab === 'asignaciones' ? 'bg-[#e6b520] text-[#0f172a] font-bold shadow-sm' : 'text-slate-600 hover:text-[#0f172a]'
@@ -459,7 +448,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
             <ArrowRightLeft className="w-4 h-4 text-[#c68a1d]" />
             <span>Historial Asignaciones &amp; PDFs ({historialAsignaciones.length})</span>
           </button>
-        </div>
+        </div>}
 
         {/* Buscador & Filtro */}
         <div className="flex items-center space-x-2 w-full sm:w-auto">
