@@ -30,14 +30,15 @@ const safeFormatDate = (rawDate) => {
   }
 };
 
-export default function BitacoraView({ token, currentUser }) {
+export default function BitacoraView({ token, currentUser, bitacoraOnly = false }) {
   const dialog = useDialog();
   const [mantenimientos, setMantenimientos] = useState([]);
   const [equipos, setEquipos] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [historialAsignaciones, setHistorialAsignaciones] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('agenda'); // 'agenda' | 'calendar' | 'bitacora' | 'asignaciones'
+  const [activeTab, setActiveTab] = useState(bitacoraOnly ? 'bitacora' : 'agenda');
+  const [month, setMonth] = useState(() => { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`; });
   const [searchTerm, setSearchTerm] = useState('');
   const [tipoFilter, setTipoFilter] = useState('todos'); // 'todos' | 'preventivo' | 'correctivo'
   const [selectedDateForSchedule, setSelectedDateForSchedule] = useState(null);
@@ -316,7 +317,7 @@ export default function BitacoraView({ token, currentUser }) {
   });
 
   const programados = filteredMantenimientos.filter(m => m.estado === 'programado');
-  const completados = filteredMantenimientos.filter(m => m.estado === 'completado');
+  const completados = filteredMantenimientos.filter(m => ['completado', 'realizado'].includes(m.estado) && String(m.fecha_realizado || '').slice(0, 7) === month);
 
   const totalProgramadosPages = Math.ceil(programados.length / pageSize) || 1;
   const currentProgramados = programados.slice((currentProgramadosPage - 1) * pageSize, currentProgramadosPage * pageSize);
@@ -333,15 +334,15 @@ export default function BitacoraView({ token, currentUser }) {
             <span className="p-2 rounded-xl bg-[#0f172a] text-[#e6b520]">
               <Wrench className="w-5 h-5" />
             </span>
-            <span>Bitácora, Agenda &amp; Asignaciones SGI</span>
+            <span>{bitacoraOnly ? 'Bitácora de mantenimiento SGI' : 'Agenda y Asignaciones SGI'}</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1.5">
-            Calendario de mantenimientos, bitácora oficial y control de PDFs de asignación/desasignación
+            {bitacoraOnly ? 'Consulta mensual de mantenimientos realizados' : 'Calendario y control de PDFs de asignación/desasignación'}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button
+          {!bitacoraOnly && <button
             onClick={() => {
               setSelectedDateForSchedule(null);
               setSelectedEquipment(equipos[0] || null);
@@ -351,28 +352,28 @@ export default function BitacoraView({ token, currentUser }) {
           >
             <CalendarIcon className="w-4 h-4 text-[#e6b520]" />
             <span>Agendar Mantenimiento</span>
-          </button>
+          </button>}
 
-          <button
+          {!bitacoraOnly && <button
             onClick={handleNuevoReporteDirecto}
             className="px-4 py-2.5 bg-[#e6b520] hover:bg-[#d0a11b] text-[#0f172a] text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5 transition-colors border border-[#c68a1d]"
           >
             <Plus className="w-4 h-4 text-[#0f172a] stroke-[3]" />
             <span>Levantar Reporte Directo</span>
-          </button>
+          </button>}
 
-          <button
+          {bitacoraOnly && <button
             onClick={() => generarBitacoraPDF(completados, "BITÁCORA DE MANTENIMIENTO")}
             className="px-4 py-2.5 bg-white hover:bg-slate-50 text-[#0f172a] text-xs font-bold rounded-xl shadow-sm flex items-center space-x-1.5 transition-colors border border-slate-200"
           >
             <Download className="w-4 h-4 text-[#c68a1d]" />
             <span>Descargar Bitácora PDF (A1PTI1)</span>
-          </button>
+          </button>}
         </div>
       </div>
 
       {/* Tarjetas de Métricas Rápidas */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {!bitacoraOnly && <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center space-x-3">
           <div className="p-3 bg-[#fffbeb] rounded-xl text-[#b45309] border border-amber-200/70">
             <Clock className="w-5 h-5" />
@@ -412,12 +413,12 @@ export default function BitacoraView({ token, currentUser }) {
             <span className="text-xl font-bold text-[#0f172a]">{mantenimientos.length}</span>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Barra de Control y Navegación entre Pestañas */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 bg-white p-3 rounded-2xl shadow-sm border border-slate-200">
         {/* Pestañas de Vista */}
-        <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full sm:w-auto text-xs font-semibold gap-1">
+        {!bitacoraOnly && <div className="flex flex-wrap bg-slate-100 p-1 rounded-xl w-full sm:w-auto text-xs font-semibold gap-1">
           <button
             onClick={() => setActiveTab('calendar')}
             className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${
@@ -439,16 +440,6 @@ export default function BitacoraView({ token, currentUser }) {
           </button>
 
           <button
-            onClick={() => setActiveTab('bitacora')}
-            className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${
-              activeTab === 'bitacora' ? 'bg-[#0f172a] text-[#e6b520] font-bold shadow-sm' : 'text-slate-600 hover:text-[#0f172a]'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4 text-[#c68a1d]" />
-            <span>Bitácora SGI ({completados.length})</span>
-          </button>
-
-          <button
             onClick={() => setActiveTab('asignaciones')}
             className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${
               activeTab === 'asignaciones' ? 'bg-[#e6b520] text-[#0f172a] font-bold shadow-sm' : 'text-slate-600 hover:text-[#0f172a]'
@@ -457,7 +448,7 @@ export default function BitacoraView({ token, currentUser }) {
             <ArrowRightLeft className="w-4 h-4 text-[#c68a1d]" />
             <span>Historial Asignaciones &amp; PDFs ({historialAsignaciones.length})</span>
           </button>
-        </div>
+        </div>}
 
         {/* Buscador & Filtro */}
         <div className="flex items-center space-x-2 w-full sm:w-auto">
@@ -588,6 +579,7 @@ export default function BitacoraView({ token, currentUser }) {
       {/* CONTENIDO PESTAÑA 3: BITÁCORA CONSOLIDADA SGI (A1PTI1) */}
       {activeTab === 'bitacora' && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border bg-white p-4"><label className="text-xs font-bold text-slate-700">Mes de la bitácora<input type="month" value={month} onChange={e => setMonth(e.target.value)} className="mt-1 block rounded-xl border p-2 text-sm" /></label><p className="text-xs text-slate-500">Selecciona otro mes para consultar su historial. El PDF corresponde al mes seleccionado.</p></div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Columna Preventivos */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -665,6 +657,7 @@ export default function BitacoraView({ token, currentUser }) {
               </div>
             </div>
           </div>
+          {completados.some(m => !['preventivo', 'correctivo'].includes(m.tipo_mantenimiento)) && <section className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"><h3 className="bg-[#0f172a] p-3 text-[#e6b520] font-bold text-xs uppercase">Otros mantenimientos</h3><div className="divide-y p-3">{completados.filter(m => !['preventivo', 'correctivo'].includes(m.tipo_mantenimiento)).map(m => <div key={m.id} className="py-3 space-y-1 text-xs"><div className="flex justify-between"><b>{m.hostname || 'Equipo'} · {m.tipo_mantenimiento || 'Sin tipo'}</b><span>{safeFormatDate(m.fecha_realizado)}</span></div><p>{m.trabajo_realizado || 'Mantenimiento realizado'}</p><div className="flex justify-between"><span>Técnico: {m.tecnico_nombre || 'Sin registrar'}</span><button type="button" onClick={() => handleDownloadReportPDF(m)} className="font-bold text-amber-800">PDF R2PTI1</button></div></div>)}</div></section>}
         </div>
       )}
 

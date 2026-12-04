@@ -4,7 +4,7 @@ import { Lock, User, KeyRound, AlertCircle, ShieldCheck, QrCode } from 'lucide-r
 import bgLogin from '../assets/backgrounLog/loginBackground.jpg';
 import logoITZ from '../assets/logotiposQR/ITZ.png';
 
-export default function LoginPage({ onLoginSuccess, onClientAccess, staffLoginRole, isScanAccess }) {
+export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, staffLoginRole, isScanAccess }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
@@ -125,7 +125,7 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, staffLoginRo
             )}
           </button>
 
-          {!isScanAccess && <div className="pt-1 border-t border-gray-100 text-center">
+          {onClientAccess && !isScanAccess && <div className="pt-1 border-t border-gray-100 text-center">
             <p className="text-[11px] text-gray-500 mb-2">¿Eres cliente y quieres reportar una falla?</p>
             <button
               type="button"
@@ -139,6 +139,7 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, staffLoginRo
               Entrar con PIN de cliente
             </button>
           </div>}
+          {onBackRole && <button type="button" onClick={onBackRole} className="w-full text-xs font-bold text-gray-600 underline">Volver a elegir acceso</button>}
         </form>
       </div>
     </div>

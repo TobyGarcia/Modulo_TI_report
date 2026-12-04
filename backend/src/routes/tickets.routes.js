@@ -251,8 +251,9 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
         fotos_evidencia,
         prioridad,
         cliente_token_hash,
+        base_id,
         estado
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'nuevo')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'nuevo')
       RETURNING *;
     `;
 
@@ -276,15 +277,38 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
       hashClientToken(clientAccessToken)
     ];
 
-    const result = await pool.query(query, values);
-    const ticket = result.rows[0];
-    const technicians = await pool.query(`
-      SELECT u.id FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
-      WHERE e.role = 'tecnico' AND e.estado = 'activo'
-    `);
-    await Promise.all(technicians.rows.map(({ id }) => pool.query(
-      `INSERT INTO notificaciones_tickets (usuario_id, ticket_id, tipo) VALUES ($1, $2, 'nuevo_ticket')`, [id, ticket.id]
-    )));
+    const client = await pool.connect();
+    let ticket;
+    try {
+      await client.query('BEGIN');
+      const owner = await client.query('SELECT base_id FROM empleados WHERE id = $1 FOR UPDATE', [eqEmpId]);
+      if (!owner.rows[0]?.base_id) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ error: 'Tu cuenta no tiene una base asignada. Solicita al administrador que la registre.' });
+      }
+      const pending = await client.query("SELECT id FROM tickets_mantenimiento WHERE empleado_id = $1 AND calificacion_pendiente LIMIT 1", [eqEmpId]);
+      if (pending.rows.length) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Califica tus tickets finalizados antes de crear otro.' });
+      }
+      const result = await client.query(query, [...values, owner.rows[0].base_id]);
+      ticket = result.rows[0];
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
+    try {
+      const technicians = await pool.query(`
+        SELECT u.id FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
+        WHERE e.role = 'tecnico' AND e.estado = 'activo' AND e.base_id = $1
+      `, [ticket.base_id]);
+      await Promise.all(technicians.rows.map(({ id }) => pool.query(
+        `INSERT INTO notificaciones_tickets (usuario_id, ticket_id, tipo) VALUES ($1, $2, 'nuevo_ticket')`, [id, ticket.id]
+      )));
+    } catch (notificationError) {
+      console.error('Ticket creado, pero no se pudieron generar notificaciones:', notificationError);
+    }
     void sendTeamsNotification({
       event: 'ticket_nuevo',
       audience: 'tecnicos',
@@ -315,7 +339,9 @@ router.get('/tecnico/notificaciones', authenticateToken, authorizeRoles('tecnico
       SELECT n.id, n.ticket_id, n.tipo, n.leida, n.created_at, t.folio, t.prioridad
       FROM notificaciones_tickets n
       JOIN tickets_mantenimiento t ON t.id = n.ticket_id
-      WHERE n.usuario_id = $1
+      JOIN usuarios u ON u.id = n.usuario_id
+      JOIN empleados emp ON emp.id = u.empleado_id
+      WHERE n.usuario_id = $1 AND (n.tipo <> 'nuevo_ticket' OR (t.estado = 'nuevo' AND t.base_id = emp.base_id))
       ORDER BY n.leida ASC, n.created_at DESC
       LIMIT 20
     `, [req.user.id]);
@@ -370,10 +396,10 @@ router.get('/cliente/mis-tickets', authenticateToken, authorizeRoles('cliente'),
 
     const result = await pool.query(`
       SELECT
-        t.id, t.folio, t.tipo_servicio, t.categoria_falla, t.descripcion_problema,
+        t.id, t.folio, t.solicitante_nombre, t.tipo_servicio, t.categoria_falla, t.descripcion_problema,
         t.prioridad, t.estado, t.tecnico_nombre, t.fecha_programada_atencion,
         t.fecha_abierto, t.fecha_inicio_atencion, t.fecha_resolucion, t.motivo_rechazo,
-        t.diagnostico_tecnico, t.solucion_tecnico, t.calificacion_servicio, t.comentarios_cierre, t.created_at,
+        t.diagnostico_tecnico, t.solucion_tecnico, t.calificacion_servicio, t.calificacion_pendiente, t.comentarios_cierre, t.created_at,
         e.hostname, e.serial, e.marca, e.modelo
       FROM tickets_mantenimiento t
       LEFT JOIN equipos e ON t.equipo_id = e.id
@@ -396,10 +422,10 @@ router.get('/cliente', publicTicketReadRateLimit, async (req, res) => {
 
     const query = `
       SELECT 
-        t.id, t.folio, t.tipo_servicio, t.categoria_falla, t.descripcion_problema,
+        t.id, t.folio, t.solicitante_nombre, t.tipo_servicio, t.categoria_falla, t.descripcion_problema,
         t.prioridad, t.estado, t.tecnico_nombre, t.fecha_programada_atencion,
         t.fecha_abierto, t.fecha_inicio_atencion, t.fecha_resolucion, t.motivo_rechazo,
-        t.diagnostico_tecnico, t.solucion_tecnico, t.calificacion_servicio, t.comentarios_cierre, t.created_at,
+        t.diagnostico_tecnico, t.solucion_tecnico, t.calificacion_servicio, t.calificacion_pendiente, t.comentarios_cierre, t.created_at,
         e.hostname,
         e.serial,
         e.marca,
@@ -430,8 +456,8 @@ router.post('/cliente/:id/calificar', authenticateToken, authorizeRoles('cliente
 
     const result = await pool.query(`
       UPDATE tickets_mantenimiento
-      SET calificacion_servicio = $1, comentarios_cierre = $2, estado = 'cerrado', updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3 AND empleado_id = $4 AND estado = 'resuelto'
+      SET calificacion_servicio = $1, comentarios_cierre = $2, fecha_calificacion = CURRENT_TIMESTAMP, calificacion_pendiente = FALSE, updated_at = CURRENT_TIMESTAMP
+      WHERE id = $3 AND empleado_id = $4 AND estado = 'cerrado' AND calificacion_pendiente
       RETURNING *
     `, [califNum, req.body.comentarios_cierre ? req.body.comentarios_cierre.trim() : null, parseInt(req.params.id, 10), employeeId]);
 
@@ -451,9 +477,9 @@ router.get('/tecnico/pool', authenticateToken, authorizeRoles('admin', 'supervis
       SELECT t.*, e.hostname, e.serial, e.marca, e.modelo
       FROM tickets_mantenimiento t
       LEFT JOIN equipos e ON e.id = t.equipo_id
-      WHERE t.estado = 'nuevo'
+      WHERE t.estado = 'nuevo' AND ($2 <> 'tecnico' OR t.base_id = (SELECT emp.base_id FROM usuarios u JOIN empleados emp ON emp.id = u.empleado_id WHERE u.id = $1))
       ORDER BY CASE t.prioridad WHEN 'critica' THEN 1 WHEN 'alta' THEN 2 WHEN 'media' THEN 3 ELSE 4 END, t.created_at ASC
-    `);
+    `, [req.user.id, req.user.role]);
     res.json(result.rows);
   } catch (err) {
     console.error('Error al consultar pool de tickets:', err);
@@ -467,9 +493,9 @@ router.put('/:id/tomar', authenticateToken, authorizeRoles('admin', 'supervisor'
       UPDATE tickets_mantenimiento
       SET estado = 'abierto', tecnico_id = $1, tecnico_nombre = $2,
           fecha_abierto = COALESCE(fecha_abierto, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3 AND estado = 'nuevo'
+      WHERE id = $3 AND estado = 'nuevo' AND ($4 <> 'tecnico' OR base_id = (SELECT emp.base_id FROM usuarios u JOIN empleados emp ON emp.id = u.empleado_id WHERE u.id = $1))
       RETURNING *
-    `, [req.user.id, req.user.nombre, parseInt(req.params.id, 10)]);
+    `, [req.user.id, req.user.nombre, parseInt(req.params.id, 10), req.user.role]);
     if (!result.rows.length) return res.status(409).json({ error: 'Este ticket ya fue tomado por otro técnico' });
     const ticket = result.rows[0];
     notifyTeamsTicketStatus(ticket, {
@@ -535,7 +561,7 @@ router.get('/tecnico/mis-tickets', authenticateToken, authorizeRoles('admin', 's
         e.personal_asignado as equipo_asignado
       FROM tickets_mantenimiento t
       LEFT JOIN equipos e ON t.equipo_id = e.id
-      WHERE (t.tecnico_id = $1 OR LOWER(TRIM(t.tecnico_nombre)) = LOWER(TRIM($2)))
+      WHERE t.tecnico_id = $1
         AND t.estado IN ('abierto', 'asignado', 'en_proceso', 'resuelto')
       ORDER BY 
         CASE t.estado
@@ -548,7 +574,7 @@ router.get('/tecnico/mis-tickets', authenticateToken, authorizeRoles('admin', 's
         t.fecha_programada_atencion ASC NULLS LAST,
         t.created_at DESC;
     `;
-    const result = await pool.query(query, [userId, userNombre]);
+    const result = await pool.query(query, [userId]);
     res.json(result.rows);
   } catch (err) {
     console.error('Error al obtener tickets del técnico:', err);
@@ -617,9 +643,10 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async 
         e.serial,
         e.marca,
         e.modelo,
-        e.personal_asignado as equipo_asignado
+        e.personal_asignado as equipo_asignado, b.nombre AS base_nombre
       FROM tickets_mantenimiento t
       LEFT JOIN equipos e ON t.equipo_id = e.id
+      LEFT JOIN catalogos_bases b ON b.id = t.base_id
       WHERE 1=1
     `;
     const params = [];
@@ -663,6 +690,59 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async 
   }
 });
 
+async function canAccessMessages(user, ticketId) {
+  if (['admin', 'supervisor'].includes(user.role)) {
+    const result = await pool.query('SELECT id FROM tickets_mantenimiento WHERE id = $1', [ticketId]);
+    return result.rows.length > 0;
+  }
+  const result = await pool.query(`SELECT t.id FROM tickets_mantenimiento t
+    LEFT JOIN usuarios u ON u.id = $2 LEFT JOIN empleados emp ON emp.id = u.empleado_id
+    WHERE t.id = $1 AND (($3 = 'cliente' AND t.empleado_id = $4)
+      OR ($3 = 'tecnico' AND (t.tecnico_id = $2 OR (t.estado = 'nuevo' AND t.base_id IS NOT NULL AND t.base_id = emp.base_id))))`,
+    [ticketId, user.id, user.role, user.empleado_id || null]);
+  return result.rows.length > 0;
+}
+
+router.get('/:id/mensajes', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico', 'cliente'), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0 || !(await canAccessMessages(req.user, id))) return res.status(403).json({ error: 'No tienes acceso a esta conversación' });
+    const result = await pool.query('SELECT id, contenido, autor_nombre, autor_rol, created_at FROM mensajes_tickets WHERE ticket_id = $1 ORDER BY id', [id]);
+    res.json(result.rows);
+  } catch (err) { console.error('Error al consultar mensajes:', err); res.status(500).json({ error: 'No fue posible consultar los mensajes' }); }
+});
+
+router.post('/:id/mensajes', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico', 'cliente'), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const contenido = typeof req.body?.contenido === 'string' ? req.body.contenido.trim() : '';
+    if (!contenido || contenido.length > 4000) return res.status(400).json({ error: 'Escribe un mensaje de hasta 4000 caracteres' });
+    if (!Number.isInteger(id) || id <= 0 || !(await canAccessMessages(req.user, id))) return res.status(403).json({ error: 'No tienes acceso a esta conversación' });
+    const result = await pool.query('INSERT INTO mensajes_tickets (ticket_id, autor_id, autor_nombre, autor_rol, contenido) VALUES ($1, $2, $3, $4, $5) RETURNING id, contenido, autor_nombre, autor_rol, created_at', [id, req.user.id, req.user.nombre || 'Usuario', req.user.role, contenido]);
+    res.status(201).json(result.rows[0]);
+  } catch (err) { console.error('Error al enviar mensaje:', err); res.status(500).json({ error: 'No fue posible enviar el mensaje' }); }
+});
+
+router.put('/:id/reasignar', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  const ticketId = Number(req.params.id), tecnicoId = Number(req.body?.tecnico_id);
+  if (!Number.isInteger(ticketId) || ticketId <= 0 || !Number.isInteger(tecnicoId) || tecnicoId <= 0) return res.status(400).json({ error: 'Selecciona un técnico válido' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const ticket = await client.query('SELECT * FROM tickets_mantenimiento WHERE id = $1 FOR UPDATE', [ticketId]);
+    if (!ticket.rows.length || !['abierto', 'asignado', 'en_proceso'].includes(ticket.rows[0].estado)) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'El ticket no está disponible para reasignación' }); }
+    const technician = await client.query("SELECT u.id, e.nombre FROM usuarios u JOIN empleados e ON e.id = u.empleado_id WHERE u.id = $1 AND e.role = 'tecnico' AND e.estado = 'activo'", [tecnicoId]);
+    if (!technician.rows.length) { await client.query('ROLLBACK'); return res.status(400).json({ error: 'El técnico seleccionado no está activo' }); }
+    if (Number(ticket.rows[0].tecnico_id) === tecnicoId) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'El técnico ya tiene asignado este ticket' }); }
+    const result = await client.query("UPDATE tickets_mantenimiento SET tecnico_id = $1, tecnico_nombre = $2, fecha_asignado = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $3 RETURNING *", [tecnicoId, technician.rows[0].nombre, ticketId]);
+    await client.query('INSERT INTO reasignaciones_tickets (ticket_id, tecnico_anterior_id, tecnico_nuevo_id, autor_id) VALUES ($1, $2, $3, $4)', [ticketId, ticket.rows[0].tecnico_id, tecnicoId, req.user.id]);
+    await client.query("INSERT INTO notificaciones_tickets (usuario_id, ticket_id, tipo) VALUES ($1, $2, 'ticket_asignado')", [tecnicoId, ticketId]);
+    await client.query('COMMIT');
+    res.json({ message: 'Ticket reasignado', ticket: result.rows[0] });
+  } catch (err) { await client.query('ROLLBACK'); console.error('Error al reasignar:', err); res.status(500).json({ error: 'No fue posible reasignar el ticket' }); }
+  finally { client.release(); }
+});
+
 // 7. Obtener detalle de un ticket por ID o Folio
 router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
@@ -696,7 +776,9 @@ router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Ticket no encontrado' });
     }
-
+    if (req.user.role === 'tecnico' && !(await canAccessMessages(req.user, result.rows[0].id))) {
+      return res.status(403).json({ error: 'No tienes acceso a este ticket' });
+    }
     res.json(result.rows[0]);
   } catch (err) {
     console.error('Error al obtener detalle del ticket:', err);
@@ -867,21 +949,26 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
   let diagnostico = '';
   let solucion = '';
   let observaciones = '';
+  let client;
   try {
     diagnostico = String(req.body?.diagnostico || '').trim();
     solucion = String(req.body?.solucion || '').trim();
     observaciones = String(req.body?.observaciones || '').trim();
     if (!diagnostico || !solucion) return res.status(400).json({ error: 'Captura el diagnóstico y la solución' });
-    const result = await pool.query(`
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query('SELECT e.id FROM empleados e JOIN tickets_mantenimiento t ON t.empleado_id = e.id WHERE t.id = $1 FOR UPDATE OF e', [parseInt(req.params.id, 10)]);
+    const result = await client.query(`
       UPDATE tickets_mantenimiento
-      SET estado = 'resuelto', diagnostico_tecnico = $1,
+      SET estado = 'cerrado', calificacion_pendiente = TRUE, diagnostico_tecnico = $1,
           solucion_tecnico = $2,
           fecha_resolucion = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
       WHERE id = $3 AND estado = 'en_proceso'
       RETURNING *
     `, [diagnostico, solucion + (observaciones ? '\n\nObservaciones: ' + observaciones : ''), parseInt(req.params.id, 10)]);
-    if (!result.rows.length) return res.status(409).json({ error: 'El ticket debe estar en proceso antes de finalizarlo' });
+    if (!result.rows.length) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'El ticket debe estar en proceso antes de finalizarlo' }); }
     const ticket = result.rows[0];
+    await client.query('COMMIT');
     // El estado ya fue guardado. Un problema de notificaciones no debe impedir
     // finalizar ni dejar al técnico atrapado en el modal.
     void (async () => {
@@ -892,7 +979,7 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
         }
         notifyTeamsTicketStatus(ticket, {
           event: 'ticket_resuelto',
-          message: 'Tu orden ha sido resuelta, favor de cerrar ticket',
+          message: 'Tu ticket ha sido cerrado. Califica el servicio para crear otro.',
           recipient: { usuario_id: recipient.rows[0]?.id || null },
           extraTicket: { diagnostico, solucion }
         });
@@ -900,22 +987,10 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
     })();
     res.json({ message: 'Ticket finalizado y enviado al cliente para su confirmación', ticket });
   } catch (err) {
-    // Algunas instalaciones antiguas aún no tienen solucion_tecnico.
-    if (err.code === '42703') {
-      try {
-        const result = await pool.query(`UPDATE tickets_mantenimiento SET estado = 'resuelto', diagnostico_tecnico = $1, fecha_resolucion = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = $2 AND estado = 'en_proceso' RETURNING *`, [diagnostico + '\n\nSolución: ' + solucion + (observaciones ? '\n\nObservaciones: ' + observaciones : ''), parseInt(req.params.id, 10)]);
-        if (!result.rows.length) return res.status(409).json({ error: 'El ticket debe estar en proceso antes de finalizarlo' });
-        notifyTeamsTicketStatus(result.rows[0], {
-          event: 'ticket_resuelto',
-          message: 'Tu orden ha sido resuelta, favor de cerrar ticket',
-          extraTicket: { diagnostico, solucion }
-        });
-        return res.json({ message: 'Ticket finalizado y enviado al cliente para su confirmación', ticket: result.rows[0] });
-      } catch (fallbackErr) { console.error('Error al finalizar ticket:', fallbackErr); }
-    }
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Error al finalizar ticket:', err);
     res.status(500).json({ error: 'No fue posible finalizar el ticket' });
-  }
+  } finally { client?.release(); }
 });
 
 // 11. Técnico resuelve el ticket y registra el mantenimiento SGI
@@ -924,6 +999,7 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
   try {
     await client.query('BEGIN');
     const { id } = req.params;
+    await client.query('SELECT e.id FROM empleados e JOIN tickets_mantenimiento t ON t.empleado_id = e.id WHERE t.id = $1 FOR UPDATE OF e', [parseInt(id, 10)]);
     const {
       diagnostico_tecnico,
       trabajo_realizado,
@@ -1025,7 +1101,8 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
     const updQuery = `
       UPDATE tickets_mantenimiento
       SET 
-        estado = 'resuelto',
+        estado = 'cerrado',
+        calificacion_pendiente = TRUE,
         diagnostico_tecnico = $1,
         mantenimiento_id = $2,
         fecha_resolucion = CURRENT_TIMESTAMP,
@@ -1043,7 +1120,7 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
     await client.query('COMMIT');
     notifyTeamsTicketStatus(updRes.rows[0], {
       event: 'ticket_resuelto',
-      message: 'Tu orden ha sido resuelta, favor de cerrar ticket'
+      message: 'Tu ticket ha sido cerrado. Califica el servicio para crear otro.'
     });
     res.json({
       message: 'Ticket resuelto y reporte de mantenimiento SGI generado con éxito',
@@ -1079,9 +1156,10 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
       SET 
         calificacion_servicio = $1,
         comentarios_cierre = $2,
-        estado = 'cerrado',
+        fecha_calificacion = CURRENT_TIMESTAMP,
+        calificacion_pendiente = FALSE,
         updated_at = CURRENT_TIMESTAMP
-      WHERE id = $3 AND cliente_token_hash = $4 AND estado = 'resuelto'
+      WHERE id = $3 AND cliente_token_hash = $4 AND estado = 'cerrado' AND calificacion_pendiente
       RETURNING *;
     `;
 

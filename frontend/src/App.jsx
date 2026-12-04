@@ -100,13 +100,18 @@ export default function App() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [currentView, setCurrentView] = useState('main'); // 'main' | 'print'
   const [scanId, setScanId] = useState(null);
+  const [selectedNativeRole, setSelectedNativeRole] = useState(null);
   const [showScanLogin, setShowScanLogin] = useState(false);
   const [showClientPortal, setShowClientPortal] = useState(() => {
-    try { return window.location.pathname.toLowerCase().startsWith('/aplicacion'); } catch { return false; }
+    try {
+      if (window.location.pathname.toLowerCase().startsWith('/aplicacion')) return true;
+      const clientSession = JSON.parse(localStorage.getItem('cliente_pin_session') || 'null');
+      return isNativeApp && !getAuthToken() && Boolean(clientSession?.token);
+    } catch { return false; }
   });
   const [staffLoginRole, setStaffLoginRole] = useState(() => {
     try {
-      if (isNativeApp) return 'admin';
+      if (isNativeApp) return null;
       const path = window.location.pathname.toLowerCase();
       if (path.startsWith('/tecnico')) return 'tecnico';
       if (path.startsWith('/supervisor')) return 'admin';
@@ -133,10 +138,6 @@ export default function App() {
     const syncFromLocation = () => {
       try {
         const path = window.location.pathname.toLowerCase();
-        if (isNativeApp) {
-          // La navegación interna del APK permanece en la PWA de supervisión.
-          setStaffLoginRole('admin');
-        }
         if (path.startsWith('/scan/')) {
           const id = window.location.pathname.replace(/^\/scan\//i, '').replace(/\/+$/, '');
           if (id) {
@@ -206,6 +207,7 @@ export default function App() {
     setToken(null);
     setUser(null);
     clearAuthSession();
+    if (isNativeApp) { setSelectedNativeRole(null); setStaffLoginRole(null); }
   };
 
   useEffect(() => {
@@ -308,13 +310,10 @@ export default function App() {
   if (showClientPortal) {
     return <ClientPortal
       initialEquipmentId={scanId}
-      onStaffAccess={(role) => {
+      onBackRole={isNativeApp ? () => {
         setShowClientPortal(false);
-        setStaffLoginRole(role);
-        window.history.pushState({}, '', role === 'tecnico' ? '/tecnico' : '/supervisor');
-        const manifest = document.getElementById('pwa-manifest');
-        if (manifest) manifest.href = role === 'tecnico' ? '/manifest-tecnico.webmanifest' : '/manifest.webmanifest';
-      }}
+        setSelectedNativeRole(null);
+      } : undefined}
     />;
   }
 
@@ -402,9 +401,22 @@ export default function App() {
 
   // ================= ACCESO ÚNICO Y PANEL ADMINISTRATIVO =================
   if (!token) {
+    if (isNativeApp && !selectedNativeRole) return (
+      <div className="min-h-screen bg-stone-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+          <img src={logoITZ} alt="ITZ" className="mx-auto h-16 object-contain" />
+          <h1 className="text-center text-xl font-black">Selecciona tu acceso</h1>
+          <p className="text-center text-sm text-slate-600">Elige el tipo de cuenta para iniciar sesión.</p>
+          {[['admin', 'Administrador'], ['tecnico', 'Técnico'], ['cliente', 'Empleado']].map(([role, label]) => (
+            <button key={role} type="button" onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }} className="w-full rounded-xl bg-stone-900 px-4 py-3 text-sm font-bold text-amber-400 hover:bg-stone-800">{label}</button>
+          ))}
+        </div>
+      </div>
+    );
     return <LoginPage
       onLoginSuccess={handleLoginSuccess}
-      onClientAccess={() => { setStaffLoginRole(null); setShowClientPortal(true); }}
+      onClientAccess={isNativeApp ? undefined : () => { setStaffLoginRole(null); setShowClientPortal(true); }}
+      onBackRole={isNativeApp ? () => { setSelectedNativeRole(null); setStaffLoginRole(null); } : undefined}
       staffLoginRole={staffLoginRole}
       isScanAccess={false}
     />;
@@ -420,7 +432,8 @@ export default function App() {
           currentUser={user}
           onLogout={handleLogout}
           onLoginSuccess={handleLoginSuccess}
-          onOpenQrScanner={() => setIsQrScannerOpen(true)}
+          isNativeApp={isNativeApp}
+          onOpenQrScanner={isNativeApp ? () => setIsQrScannerOpen(true) : undefined}
           onNavigateEquipment={openScannedEquipment}
         />
         <QrScannerModal
@@ -469,7 +482,6 @@ export default function App() {
           onLogout={handleLogout}
           isCollapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-          onOpenQrScanner={() => setIsQrScannerOpen(true)}
         />
         <div className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300`}>
           <LabelPrintView
@@ -478,11 +490,6 @@ export default function App() {
             onBack={() => setCurrentView('main')}
           />
         </div>
-        <QrScannerModal
-          isOpen={isQrScannerOpen}
-          onClose={() => setIsQrScannerOpen(false)}
-          onScanSuccess={openScannedEquipment}
-        />
       </div>
     );
   }
@@ -496,7 +503,6 @@ export default function App() {
         onLogout={handleLogout}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-        onOpenQrScanner={() => setIsQrScannerOpen(true)}
       />
 
       <main className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300 min-w-0`}>
@@ -527,8 +533,11 @@ export default function App() {
           {activeTab === 'empleados' && (
             <EmployeeManagement token={token} />
           )}
+          {activeTab === 'agenda' && (
+            <BitacoraView key="agenda" token={token} currentUser={user} />
+          )}
           {activeTab === 'bitacora' && (
-            <BitacoraView token={token} currentUser={user} />
+            <BitacoraView key="bitacora" token={token} currentUser={user} bitacoraOnly />
           )}
           {activeTab === 'salidas' && (
             <SalidasView token={token} currentUser={user} />
@@ -556,11 +565,6 @@ export default function App() {
         }}
       />
 
-      <QrScannerModal
-        isOpen={isQrScannerOpen}
-        onClose={() => setIsQrScannerOpen(false)}
-        onScanSuccess={openScannedEquipment}
-      />
     </div>
   );
 }

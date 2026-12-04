@@ -26,7 +26,7 @@ import java.util.Locale;
 
 public class MainActivity extends BridgeActivity {
 
-    private static final String TICKET_CHANNEL_ID = "sistema_qr_tickets";
+    private static final String TICKET_CHANNEL_ID = "sistema_qr_tickets_beep_v1";
 
     private PermissionRequest pendingVideoPermissionRequest;
     private ActivityResultLauncher<String> cameraPermissionLauncher;
@@ -125,7 +125,7 @@ public class MainActivity extends BridgeActivity {
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build();
-        channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION), audioAttributes);
+        channel.setSound(Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ticket_beep), audioAttributes);
 
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) {
@@ -134,6 +134,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     private class SistemaQrAndroidBridge {
+
+        @JavascriptInterface
+        public boolean isEmployeeReminderLaunch() {
+            Intent intent = MainActivity.this.getIntent();
+            return intent != null && intent.getBooleanExtra("sistema_qr_employee_reminder", false);
+        }
 
         @JavascriptInterface
         public void requestNotificationPermission() {
@@ -166,7 +172,7 @@ public class MainActivity extends BridgeActivity {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
 
-            Uri soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            Uri soundUri = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ticket_beep);
             String safeTitle = (title != null && !title.trim().isEmpty()) ? title : "Nuevo ticket recibido";
             String safeBody = body != null ? body : "Tienes un nuevo ticket pendiente en Pool.";
 
@@ -213,6 +219,19 @@ public class MainActivity extends BridgeActivity {
             serviceIntent.setAction(TicketPollingService.ACTION_START);
             serviceIntent.putExtra(TicketPollingService.EXTRA_ENDPOINT_URL, endpointUrl.trim());
             serviceIntent.putExtra(TicketPollingService.EXTRA_AUTH_TOKEN, authToken.trim());
+            serviceIntent.putExtra(TicketPollingService.EXTRA_MODE, TicketPollingService.MODE_TECHNICIAN);
+            ContextCompat.startForegroundService(MainActivity.this, serviceIntent);
+        }
+
+        @JavascriptInterface
+        public void startBackgroundRatingPolling(String endpointUrl, String authToken) {
+            if (endpointUrl == null || endpointUrl.trim().isEmpty() || authToken == null || authToken.trim().isEmpty()) return;
+            requestNotificationPermission();
+            Intent serviceIntent = new Intent(MainActivity.this, TicketPollingService.class);
+            serviceIntent.setAction(TicketPollingService.ACTION_START);
+            serviceIntent.putExtra(TicketPollingService.EXTRA_ENDPOINT_URL, endpointUrl.trim());
+            serviceIntent.putExtra(TicketPollingService.EXTRA_AUTH_TOKEN, authToken.trim());
+            serviceIntent.putExtra(TicketPollingService.EXTRA_MODE, TicketPollingService.MODE_EMPLOYEE);
             ContextCompat.startForegroundService(MainActivity.this, serviceIntent);
         }
 

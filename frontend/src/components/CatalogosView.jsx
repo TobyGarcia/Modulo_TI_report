@@ -1,15 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Layers, Plus, Trash2, RefreshCw, FolderTree, Building2, MapPin, Briefcase, AlertCircle, CheckCircle2, Edit3, X } from 'lucide-react';
+import { Layers, Plus, Trash2, RefreshCw, FolderTree, Building2, MapPin, Briefcase, AlertCircle, CheckCircle2, Edit3, Wrench, X } from 'lucide-react';
 
 export default function CatalogosView({ token }) {
   const [catalogos, setCatalogos] = useState({
     tipos_equipo: [],
     empresas: [],
     bases: [],
-    areas: []
+    areas: [],
+    procedimientos_mantenimiento: []
   });
   const [loading, setLoading] = useState(true);
-  const [activeSubTab, setActiveSubTab] = useState('tipos'); // 'tipos' | 'empresas' | 'bases' | 'areas'
+  const [activeSubTab, setActiveSubTab] = useState('tipos'); // 'tipos' | 'empresas' | 'bases' | 'areas' | 'procedimientos'
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
@@ -18,8 +19,9 @@ export default function CatalogosView({ token }) {
   const [newEmpresa, setNewEmpresa] = useState({ nombre: '', acronimo: '' });
   const [newBase, setNewBase] = useState('');
   const [newArea, setNewArea] = useState('');
+  const [newProcedure, setNewProcedure] = useState({ nombre: '', categoria: 'preventivo' });
   const [editingCatalog, setEditingCatalog] = useState(null);
-  const [editForm, setEditForm] = useState({ nombre: '', descripcion: '', acronimo: '' });
+  const [editForm, setEditForm] = useState({ nombre: '', descripcion: '', acronimo: '', categoria: 'preventivo' });
   const [savingEdit, setSavingEdit] = useState(false);
 
   const fetchCatalogos = async () => {
@@ -35,7 +37,8 @@ export default function CatalogosView({ token }) {
         tipos_equipo: Array.isArray(data.tipos_equipo) ? data.tipos_equipo : [],
         empresas: Array.isArray(data.empresas) ? data.empresas : [],
         bases: Array.isArray(data.bases) ? data.bases : [],
-        areas: Array.isArray(data.areas) ? data.areas : []
+        areas: Array.isArray(data.areas) ? data.areas : [],
+        procedimientos_mantenimiento: Array.isArray(data.procedimientos_mantenimiento) ? data.procedimientos_mantenimiento : []
       });
     } catch (err) {
       setError(err.message);
@@ -134,7 +137,7 @@ export default function CatalogosView({ token }) {
   };
 
   const openEditCatalog = (type, item) => {
-    setEditForm({ nombre: item.nombre || '', descripcion: item.descripcion || '', acronimo: item.acronimo || '' });
+    setEditForm({ nombre: item.nombre || '', descripcion: item.descripcion || '', acronimo: item.acronimo || '', categoria: item.categoria || 'preventivo' });
     setEditingCatalog({ type, id: item.id });
   };
 
@@ -151,6 +154,7 @@ export default function CatalogosView({ token }) {
       payload.acronimo = editForm.acronimo.trim().toUpperCase();
     }
     if (type === 'tipos-equipo') payload.descripcion = editForm.descripcion.trim();
+    if (type === 'procedimientos-mantenimiento') payload.categoria = editForm.categoria;
     setSavingEdit(true);
     try {
       const res = await fetch(`/api/catalogos/${type}/${id}`, {
@@ -264,6 +268,26 @@ export default function CatalogosView({ token }) {
     }
   };
 
+  // --- Handlers for Maintenance Procedures ---
+  const handleAddProcedure = async (e) => {
+    e.preventDefault();
+    if (!newProcedure.nombre.trim()) return;
+    try {
+      const res = await fetch('/api/catalogos/procedimientos-mantenimiento', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ...newProcedure, nombre: newProcedure.nombre.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al guardar el procedimiento');
+      setNewProcedure({ nombre: '', categoria: 'preventivo' });
+      showNotification('Procedimiento de mantenimiento añadido al catálogo');
+      fetchCatalogos();
+    } catch (err) {
+      showNotification(err.message, true);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
       {/* Encabezado */}
@@ -275,7 +299,7 @@ export default function CatalogosView({ token }) {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Catálogos del Sistema</h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Administración libre de clasificaciones: Tipos de Equipo, Empresas, Bases y Áreas.
+              Administración libre de clasificaciones: equipos, empresas, ubicaciones, áreas y procedimientos de mantenimiento.
             </p>
           </div>
         </div>
@@ -353,6 +377,18 @@ export default function CatalogosView({ token }) {
           <Briefcase className="w-4 h-4" />
           <span>Áreas / Departamentos ({catalogos.areas.length})</span>
         </button>
+
+        <button
+          onClick={() => setActiveSubTab('procedimientos')}
+          className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+            activeSubTab === 'procedimientos'
+              ? 'bg-[#e6b520] text-black shadow-sm'
+              : 'bg-white text-gray-600 hover:bg-gray-100 border'
+          }`}
+        >
+          <Wrench className="w-4 h-4" />
+          <span>Procedimientos ({catalogos.procedimientos_mantenimiento.length})</span>
+        </button>
       </div>
 
       {loading ? (
@@ -371,6 +407,7 @@ export default function CatalogosView({ token }) {
                 {activeSubTab === 'empresas' && 'Añadir Nueva Empresa'}
                 {activeSubTab === 'bases' && 'Añadir Nueva Base / Ciudad'}
                 {activeSubTab === 'areas' && 'Añadir Nueva Área'}
+                {activeSubTab === 'procedimientos' && 'Añadir Procedimiento'}
               </span>
             </h3>
 
@@ -502,6 +539,36 @@ export default function CatalogosView({ token }) {
                 </button>
               </form>
             )}
+
+            {activeSubTab === 'procedimientos' && (
+              <form onSubmit={handleAddProcedure} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Nombre del procedimiento *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength="150"
+                    value={newProcedure.nombre}
+                    onChange={(e) => setNewProcedure({ ...newProcedure, nombre: e.target.value })}
+                    placeholder="Ej. Limpieza interna de laptop"
+                    className="w-full border rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Categoría *</label>
+                  <select value={newProcedure.categoria} onChange={(e) => setNewProcedure({ ...newProcedure, categoria: e.target.value })} className="w-full border rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-amber-500 outline-none">
+                    <option value="preventivo">Preventivo</option>
+                    <option value="correctivo">Correctivo</option>
+                    <option value="especializado">Especializado</option>
+                  </select>
+                </div>
+                <p className="rounded-xl bg-amber-50 p-3 text-[11px] text-amber-900">Después puedes asociar el procedimiento a una receta de insumos en Mantenimientos.</p>
+                <button type="submit" className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-xs shadow transition border border-amber-900/40">
+                  <Plus className="w-4 h-4" />
+                  <span>Guardar Procedimiento</span>
+                </button>
+              </form>
+            )}
           </div>
 
           {/* Lista de Registros a la Derecha */}
@@ -514,7 +581,8 @@ export default function CatalogosView({ token }) {
                 activeSubTab === 'tipos' ? catalogos.tipos_equipo.length :
                 activeSubTab === 'empresas' ? catalogos.empresas.length :
                 activeSubTab === 'bases' ? catalogos.bases.length :
-                catalogos.areas.length
+                activeSubTab === 'areas' ? catalogos.areas.length :
+                catalogos.procedimientos_mantenimiento.length
               }</span>
             </div>
 
@@ -623,6 +691,25 @@ export default function CatalogosView({ token }) {
                   ))
                 )
               )}
+
+              {activeSubTab === 'procedimientos' && (
+                catalogos.procedimientos_mantenimiento.length === 0 ? (
+                  <p className="p-8 text-center text-xs text-gray-400">No hay procedimientos de mantenimiento registrados.</p>
+                ) : (
+                  catalogos.procedimientos_mantenimiento.map(item => (
+                    <div key={item.id} className="p-4 flex items-center justify-between hover:bg-amber-50/30 transition">
+                      <div className="flex items-center space-x-2">
+                        <Wrench className="w-4 h-4 text-amber-700" />
+                        <div>
+                          <span className="font-semibold text-gray-900 text-sm">{item.nombre}</span>
+                          <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">{item.categoria}</p>
+                        </div>
+                      </div>
+                      <button onClick={() => openEditCatalog('procedimientos-mantenimiento', item)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Editar procedimiento"><Edit3 className="w-4 h-4" /></button>
+                    </div>
+                  ))
+                )
+              )}
             </div>
           </div>
         </div>
@@ -633,7 +720,7 @@ export default function CatalogosView({ token }) {
           <form onSubmit={handleEditCatalog} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Editar {editingCatalog.type === 'tipos-equipo' ? 'categoría' : editingCatalog.type === 'empresas' ? 'empresa' : editingCatalog.type === 'bases' ? 'base / ciudad' : 'área'}</h3>
+                <h3 className="text-lg font-bold text-gray-900">Editar {editingCatalog.type === 'tipos-equipo' ? 'categoría' : editingCatalog.type === 'empresas' ? 'empresa' : editingCatalog.type === 'bases' ? 'base / ciudad' : editingCatalog.type === 'procedimientos-mantenimiento' ? 'procedimiento' : 'área'}</h3>
                 <p className="text-xs text-gray-500 mt-0.5">Actualiza la información y guarda los cambios.</p>
               </div>
               <button type="button" onClick={() => setEditingCatalog(null)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Cerrar"><X className="h-5 w-5" /></button>
@@ -656,6 +743,17 @@ export default function CatalogosView({ token }) {
               <div>
                 <label className="mb-1 block text-xs font-semibold text-gray-700">Descripción (opcional)</label>
                 <textarea rows={3} value={editForm.descripcion} onChange={(e) => setEditForm({ ...editForm, descripcion: e.target.value })} className="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
+              </div>
+            )}
+
+            {editingCatalog.type === 'procedimientos-mantenimiento' && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-gray-700">Categoría *</label>
+                <select value={editForm.categoria} onChange={(e) => setEditForm({ ...editForm, categoria: e.target.value })} className="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500">
+                  <option value="preventivo">Preventivo</option>
+                  <option value="correctivo">Correctivo</option>
+                  <option value="especializado">Especializado</option>
+                </select>
               </div>
             )}
 

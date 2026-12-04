@@ -7,6 +7,7 @@ export default function EmployeeManagement({ token }) {
   const [employees, setEmployees] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [areas, setAreas] = useState([]);
+  const [bases, setBases] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -20,6 +21,7 @@ export default function EmployeeManagement({ token }) {
     nombre: '',
     area: 'General',
     empresa: 'ITZ OIL & GAS',
+    base_id: '',
     no_empleado: '',
     puesto: '',
     email: '',
@@ -62,6 +64,7 @@ export default function EmployeeManagement({ token }) {
       .then(data => {
         setCompanies(Array.isArray(data?.empresas) ? data.empresas : []);
         setAreas(Array.isArray(data?.areas) ? data.areas : []);
+        setBases(Array.isArray(data?.bases) ? data.bases : []);
       })
       .catch(err => console.error('Error al cargar catálogos:', err));
   }, [token]);
@@ -82,6 +85,7 @@ export default function EmployeeManagement({ token }) {
       nombre: '',
       area: 'General',
       empresa: 'ITZ OIL & GAS',
+      base_id: '',
       no_empleado: '',
       puesto: '',
       email: '',
@@ -99,6 +103,7 @@ export default function EmployeeManagement({ token }) {
       nombre: emp.nombre || '',
       area: emp.area || 'General',
       empresa: emp.empresa || 'ITZ OIL & GAS',
+      base_id: emp.base_id || '',
       no_empleado: emp.no_empleado || '',
       puesto: emp.puesto || '',
       email: emp.email || '',
@@ -294,6 +299,7 @@ export default function EmployeeManagement({ token }) {
                   <th className="p-4">Email M365 / Corporativo</th>
                   <th className="p-4">Área / Departamento</th>
                   <th className="p-4">Empresa</th>
+                  <th className="p-4">Base</th>
                   <th className="p-4">No. Empleado / Puesto</th>
                   <th className="p-4">Rol / Acceso PWA</th>
                   <th className="p-4 text-center">Acciones</th>
@@ -324,6 +330,7 @@ export default function EmployeeManagement({ token }) {
                     <td className="p-4 text-gray-700 font-medium">
                       {emp.empresa || 'ITZ OIL & GAS'}
                     </td>
+                    <td className="p-4 text-gray-700">{emp.base_nombre || bases.find(base => Number(base.id) === Number(emp.base_id))?.nombre || 'Sin asignar'}</td>
                     <td className="p-4 text-xs text-gray-500 font-mono">
                       <div>{emp.no_empleado ? `ID: ${emp.no_empleado}` : 'Sin código'}</div>
                       <div className="text-gray-400 font-sans">{emp.puesto || ''}</div>
@@ -390,7 +397,7 @@ export default function EmployeeManagement({ token }) {
       {/* Modal Alta / Edición de Empleado */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-md w-full space-y-4">
+          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
             <div className="flex justify-between items-center border-b pb-3">
               <h3 className="text-lg font-bold text-gray-800">
                 {editingEmployee ? 'Editar Empleado' : 'Nuevo Personal de Ingreso'}
@@ -468,6 +475,14 @@ export default function EmployeeManagement({ token }) {
                     {companies.map(company => <option key={company.id} value={company.nombre}>{company.nombre}</option>)}
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="font-bold text-gray-700 block mb-1" htmlFor="employee-base">Base *</label>
+                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="">Selecciona una base...</option>
+                  {bases.map(base => <option key={base.id} value={base.id}>{base.nombre}</option>)}
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-2">

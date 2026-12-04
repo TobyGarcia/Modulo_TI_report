@@ -16,6 +16,7 @@ import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCh
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
 import Pagination from './Pagination';
 import Modal from './ui/Modal';
+import TicketMessages from './pwa/TicketMessages';
 
 const COLUMNS = [
   { key: 'nuevo', title: 'Nuevos', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-900', accent: 'text-amber-800 bg-amber-50' },
@@ -39,6 +40,7 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
       <p className="text-[11px] text-slate-500">
         {ticket.solicitante_nombre} · {ticket.area_solicitante || 'General'}
       </p>
+      {ticket.tecnico_nombre && <p className="text-[11px] text-slate-700"><b>Técnico:</b> {ticket.tecnico_nombre}</p>}
       {elapsed && (
         <div className={`flex justify-between text-[11px] font-bold rounded-lg px-2 py-1.5 ${accent}`}>
           <span className="flex gap-1 items-center">
@@ -60,7 +62,7 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
   );
 }
 
-export default function TicketsManagementView({ token, onLogout }) {
+export default function TicketsManagementView({ token, onLogout, currentUser }) {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
@@ -69,6 +71,13 @@ export default function TicketsManagementView({ token, onLogout }) {
   const [closedPage, setClosedPage] = useState(1);
   const [hoveredClosedTicket, setHoveredClosedTicket] = useState(null);
   const [pinnedClosedTicket, setPinnedClosedTicket] = useState(null);
+  const [period, setPeriod] = useState('todos');
+  const [referenceDate, setReferenceDate] = useState(() => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; });
+  const [baseFilter, setBaseFilter] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('');
+  const [technicians, setTechnicians] = useState([]);
+  const [reassignId, setReassignId] = useState('');
+  const [actionError, setActionError] = useState('');
   const closePreviewTimerRef = useRef(null);
 
   const load = async () => {
@@ -85,7 +94,38 @@ export default function TicketsManagementView({ token, onLogout }) {
 
   useEffect(() => {
     load();
+    fetch('/api/usuarios/tecnicos', { headers: { Authorization: `Bearer ${token}` } })
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setTechnicians(Array.isArray(data) ? data : []))
+      .catch(() => setTechnicians([]));
   }, [token]);
+
+  const filteredTickets = useMemo(() => tickets.filter(ticket => {
+    if (baseFilter && String(ticket.base_id || '') !== baseFilter) return false;
+    if (companyFilter && ticket.empresa !== companyFilter) return false;
+    if (period === 'todos') return true;
+    const rawDate = ticket.fecha_resolucion || ticket.created_at;
+    if (!rawDate || !referenceDate) return false;
+    const date = new Date(rawDate);
+    const start = new Date(`${referenceDate}T00:00:00`);
+    if (Number.isNaN(date.getTime()) || Number.isNaN(start.getTime())) return false;
+    const end = new Date(start);
+    if (period === 'semana') { start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); end.setTime(start.getTime()); end.setDate(end.getDate() + 7); }
+    if (period === 'mes') { start.setDate(1); end.setTime(start.getTime()); end.setMonth(end.getMonth() + 1); }
+    if (period === 'anio') { start.setMonth(0, 1); end.setTime(start.getTime()); end.setFullYear(end.getFullYear() + 1); }
+    return date >= start && date < end;
+  }), [tickets, baseFilter, companyFilter, period, referenceDate]);
+
+  const reassign = async () => {
+    if (!reassignId) return;
+    setActionError('');
+    try {
+      const response = await fetch(`/api/tickets/${selected.id}/reasignar`, { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ tecnico_id: Number(reassignId) }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se pudo reasignar el ticket');
+      setSelected(null); setReassignId(''); await load();
+    } catch (err) { setActionError(err.message); }
+  };
 
   // Teams puede pausar intervalos largos en pestañas embebidas. Un pulso corto
   // mantiene el contador visible actualizado también dentro del iframe.
@@ -101,8 +141,8 @@ export default function TicketsManagementView({ token, onLogout }) {
   }, []);
 
   const closed = useMemo(
-    () => tickets.filter((ticket) => ticket.estado === 'cerrado'),
-    [tickets]
+    () => filteredTickets.filter((ticket) => ticket.estado === 'cerrado'),
+    [filteredTickets]
   );
 
   const closedPagination = useMemo(
@@ -144,7 +184,7 @@ export default function TicketsManagementView({ token, onLogout }) {
     };
   }, [closed]);
 
-  const stateDistribution = useMemo(() => aggregateTicketStates(tickets), [tickets]);
+  const stateDistribution = useMemo(() => aggregateTicketStates(filteredTickets), [filteredTickets]);
   const closedByTech = useMemo(() => aggregateClosedByTechnician(closed), [closed]);
   const closedByCategory = useMemo(() => aggregateClosedByCategory(closed), [closed]);
   const closedByRating = useMemo(() => aggregateClosedByRating(closed), [closed]);
@@ -272,7 +312,7 @@ export default function TicketsManagementView({ token, onLogout }) {
                         ticket={ticket}
                         accent={column.accent}
                         elapsed={timeInState(ticket)}
-                        onSelect={setSelected}
+                        onSelect={(ticket) => { setReassignId(''); setActionError(''); setSelected(ticket); }}
                       />
                     ))
                   ) : (
@@ -285,9 +325,15 @@ export default function TicketsManagementView({ token, onLogout }) {
         </div>
       ) : (
         <div className="space-y-5">
+          <div className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+            <label className="font-bold">Periodo<select value={period} onChange={e => { setPeriod(e.target.value); setClosedPage(1); }} className="mt-1 w-full rounded-xl border p-2"><option value="todos">Todos</option><option value="semana">Semana</option><option value="mes">Mes</option><option value="anio">Año</option></select></label>
+            <label className="font-bold">Fecha de referencia<input type="date" value={referenceDate} onChange={e => { setReferenceDate(e.target.value); setClosedPage(1); }} className="mt-1 w-full rounded-xl border p-2" /></label>
+            <label className="font-bold">Base<select value={baseFilter} onChange={e => { setBaseFilter(e.target.value); setClosedPage(1); }} className="mt-1 w-full rounded-xl border p-2"><option value="">Todas</option>{[...new Map(tickets.filter(t => t.base_id).map(t => [String(t.base_id), t.base_nombre || `Base ${t.base_id}`])).entries()].map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+            <label className="font-bold">Empresa<select value={companyFilter} onChange={e => { setCompanyFilter(e.target.value); setClosedPage(1); }} className="mt-1 w-full rounded-xl border p-2"><option value="">Todas</option>{[...new Set(tickets.map(t => t.empresa).filter(Boolean))].sort().map(name => <option key={name} value={name}>{name}</option>)}</select></label>
+          </div>
           {/* KPI Summary Cards */}
           <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-            <Metric label="Tickets cerrados" value={kpi.total} totalReference={tickets.length || 1} />
+            <Metric label="Tickets cerrados" value={kpi.total} totalReference={filteredTickets.length || 1} />
             <Metric label="Nuevo · tiempo de respuesta" value={duration(kpi.response)} />
             <Metric label="Abierto · análisis" value={duration(kpi.analysis)} />
             <Metric label="En progreso · ejecución" value={duration(kpi.execution)} />
@@ -306,7 +352,7 @@ export default function TicketsManagementView({ token, onLogout }) {
               subtitle="Comparativa de tickets cerrados frente al resto de etapas"
               data={stateDistribution}
               centerLabel="Tickets"
-              centerValue={tickets.length}
+              centerValue={filteredTickets.length}
               emptyMessage="No hay tickets registrados todavía."
             />
 
@@ -343,7 +389,7 @@ export default function TicketsManagementView({ token, onLogout }) {
           <TimeSeriesDotChart
             title="Comportamiento de tiempos de tickets"
             subtitle="Promedios y picos por semana o mes en Respuesta, Abiertos, Proceso y Finalizados"
-            tickets={tickets}
+            tickets={filteredTickets}
           />
 
           {/* Paginated Closed Tickets (10 per page) + Hover/Focus Individual Stats */}
@@ -482,7 +528,7 @@ export default function TicketsManagementView({ token, onLogout }) {
           onClose={() => setSelected(null)}
           titleId="ticket-detail-title"
           overlayClassName="fixed inset-0 z-50 bg-black/50 p-4 flex items-center justify-center animate-fade-in"
-          className="w-full max-w-lg bg-white rounded-3xl p-6 space-y-4 shadow-2xl"
+          className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-3xl p-6 space-y-4 shadow-2xl"
         >
           <div className="flex justify-between">
             <div>
@@ -511,6 +557,7 @@ export default function TicketsManagementView({ token, onLogout }) {
             <p>
               <b>Técnico:</b> {selected.tecnico_nombre || 'Aún no tomado'}
             </p>
+            {(currentUser?.role === 'admin' && ['abierto', 'asignado', 'en_proceso'].includes(selected.estado)) && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2"><label className="block font-bold">Reasignar técnico<select value={reassignId} onChange={e => setReassignId(e.target.value)} className="mt-1 block w-full rounded-lg border bg-white p-2"><option value="">Selecciona un técnico</option>{technicians.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>{actionError && <p role="alert" className="text-red-700">{actionError}</p>}<button type="button" disabled={!reassignId} onClick={reassign} className="rounded-lg bg-black px-3 py-2 font-bold text-amber-400 disabled:opacity-50">Reasignar</button></div>}
             <p>
               <b>Calificación:</b> {selected.calificacion_servicio || 'Sin calificación'}
               {selected.comentarios_cierre ? ` · ${selected.comentarios_cierre}` : ''}
@@ -550,6 +597,7 @@ export default function TicketsManagementView({ token, onLogout }) {
               </p>
             )}
           </div>
+          <TicketMessages ticketId={selected.id} token={token} />
           <button
             type="button"
             onClick={() => setSelected(null)}

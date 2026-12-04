@@ -52,16 +52,22 @@ public class TicketPollingService extends Service {
     public static final String ACTION_STOP = "com.sistemaqr.inventario.action.STOP_TICKET_POLLING";
     public static final String EXTRA_ENDPOINT_URL = "endpoint_url";
     public static final String EXTRA_AUTH_TOKEN = "auth_token";
+    public static final String EXTRA_MODE = "poll_mode";
+    public static final String MODE_EMPLOYEE = "employee";
+    public static final String MODE_TECHNICIAN = "technician";
 
     public static final String PREFS_NAME = "sistema_qr_ticket_polling";
     public static final String KEY_ENDPOINT_URL = "endpoint_url";
     public static final String KEY_AUTH_TOKEN = "auth_token";
+    private static final String KEY_MODE = "poll_mode";
+    private static final String KEY_LAST_REMINDER = "last_rating_reminder";
     private static final String KEY_SEEN_IDS = "seen_notif_ids";
 
     private static final String BG_CHANNEL_ID = "sistema_qr_bg_monitor";
-    private static final String ALERT_CHANNEL_ID = "sistema_qr_tickets_siren";
+    private static final String ALERT_CHANNEL_ID = "sistema_qr_tickets_beep_background_v1";
     private static final int FOREGROUND_NOTIF_ID = 1001;
     private static final long POLL_INTERVAL_SECONDS = 20L;
+    private static final long RATING_REMINDER_INTERVAL_MS = 10 * 60 * 1000L;
     private static final String ALERT_SPEECH_TEXT = "Tenemos una notificación nueva";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -101,9 +107,14 @@ public class TicketPollingService extends Service {
             endpointUrl = intent.getStringExtra(EXTRA_ENDPOINT_URL);
             authToken = intent.getStringExtra(EXTRA_AUTH_TOKEN);
             if (isNonEmpty(endpointUrl) && isNonEmpty(authToken)) {
+                String mode = MODE_EMPLOYEE.equals(intent.getStringExtra(EXTRA_MODE)) ? MODE_EMPLOYEE : MODE_TECHNICIAN;
+                if (!authToken.trim().equals(prefs.getString(KEY_AUTH_TOKEN, "")) || !mode.equals(prefs.getString(KEY_MODE, ""))) {
+                    prefs.edit().remove(KEY_SEEN_IDS).remove(KEY_LAST_REMINDER).apply();
+                }
                 prefs.edit()
                     .putString(KEY_ENDPOINT_URL, endpointUrl.trim())
                     .putString(KEY_AUTH_TOKEN, authToken.trim())
+                    .putString(KEY_MODE, mode)
                     .apply();
             }
         }
@@ -175,7 +186,11 @@ public class TicketPollingService extends Service {
             .edit()
             .remove(KEY_AUTH_TOKEN)
             .remove(KEY_ENDPOINT_URL)
+            .remove(KEY_MODE)
+            .remove(KEY_LAST_REMINDER)
+            .remove(KEY_SEEN_IDS)
             .apply();
+        NotificationManagerCompat.from(context).cancel(1002);
     }
 
     private void stopForegroundCompat() {
@@ -239,6 +254,11 @@ public class TicketPollingService extends Service {
             conn.setRequestProperty("Accept", "application/json");
 
             int status = conn.getResponseCode();
+            if ((status == 401 || status == 403) && authToken.equals(prefs.getString(KEY_AUTH_TOKEN, null))) {
+                clearStoredCredentials(this);
+                mainHandler.post(() -> { stopForegroundCompat(); stopSelf(); });
+                return;
+            }
             if (status < 200 || status >= 300) {
                 return;
             }
@@ -254,6 +274,13 @@ public class TicketPollingService extends Service {
             }
 
             JSONArray array = new JSONArray(body.toString());
+            // Una respuesta que llegó después de cerrar sesión o cambiar de cuenta
+            // nunca debe mostrar información de la sesión anterior.
+            if (!authToken.equals(prefs.getString(KEY_AUTH_TOKEN, null))) return;
+            if (MODE_EMPLOYEE.equals(prefs.getString(KEY_MODE, MODE_TECHNICIAN))) {
+                checkPendingRatings(array, prefs, authToken);
+                return;
+            }
             Set<String> seenIds = new HashSet<>(prefs.getStringSet(KEY_SEEN_IDS, new HashSet<>()));
             List<String> freshFolios = new ArrayList<>();
             int freshCount = 0;
@@ -289,6 +316,41 @@ public class TicketPollingService extends Service {
         }
     }
 
+    private void checkPendingRatings(JSONArray tickets, SharedPreferences prefs, String authToken) {
+        String folio = null;
+        for (int i = 0; i < tickets.length(); i++) {
+            JSONObject item = tickets.optJSONObject(i);
+            if (item != null && item.optBoolean("calificacion_pendiente", false)) {
+                folio = item.optString("folio", "").trim();
+                break;
+            }
+        }
+        if (folio == null) {
+            prefs.edit().remove(KEY_LAST_REMINDER).apply();
+            NotificationManagerCompat.from(this).cancel(1002);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long last = prefs.getLong(KEY_LAST_REMINDER, 0L);
+        if (last != 0L && now - last < RATING_REMINDER_INTERVAL_MS && now >= last) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+        if (!authToken.equals(prefs.getString(KEY_AUTH_TOKEN, null)) || !MODE_EMPLOYEE.equals(prefs.getString(KEY_MODE, ""))) return;
+        Intent intent = new Intent(this, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra("sistema_qr_employee_reminder", true);
+        PendingIntent pendingIntent = PendingIntent.getActivity(this, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        String body = folio.isEmpty() ? "Califica tu ticket para poder crear otro." : "Califica el ticket " + folio + " para poder crear otro.";
+        Uri sound = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ticket_beep);
+        Notification notification = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Calificación pendiente")
+            .setContentText(body).setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setSound(sound)
+            .setAutoCancel(true).setContentIntent(pendingIntent).build();
+        NotificationManagerCompat.from(this).notify(1002, notification);
+        prefs.edit().putLong(KEY_LAST_REMINDER, now).apply();
+    }
+
     private void triggerAlert(int freshCount, List<String> freshFolios) {
         if (wakeLock != null) {
             try {
@@ -298,8 +360,6 @@ public class TicketPollingService extends Service {
         }
         try {
             postHighPriorityNotification(freshCount, freshFolios);
-            playNativeSiren();
-            speakAlert(ALERT_SPEECH_TEXT);
         } finally {
             if (wakeLock != null && wakeLock.isHeld()) {
                 try {
@@ -341,10 +401,7 @@ public class TicketPollingService extends Service {
             ? "Folios: " + String.join(", ", freshFolios) + ". Toca para revisar en Pool."
             : "Tenemos una notificación nueva en Pool.";
 
-        Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (alarmSound == null) {
-            alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-        }
+        Uri alarmSound = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ticket_beep);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
@@ -352,7 +409,7 @@ public class TicketPollingService extends Service {
             .setContentText(body)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSound(alarmSound)
             .setVibrate(new long[] { 0, 400, 150, 400, 150, 400 })
@@ -496,10 +553,11 @@ public class TicketPollingService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        boolean employee = MODE_EMPLOYEE.equals(getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_MODE, MODE_TECHNICIAN));
         return new NotificationCompat.Builder(this, BG_CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Mesa de Ayuda · Técnico")
-            .setContentText("Monitoreando tickets nuevos en segundo plano")
+            .setContentTitle(employee ? "Mesa de Ayuda · Empleado" : "Mesa de Ayuda · Técnico")
+            .setContentText(employee ? "Revisando calificaciones pendientes" : "Monitoreando tickets nuevos en segundo plano")
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
             .setSilent(true)
@@ -528,19 +586,16 @@ public class TicketPollingService extends Service {
 
         NotificationChannel alertChannel = new NotificationChannel(
             ALERT_CHANNEL_ID,
-            "Alertas de sirena para nuevos tickets",
+            "Alertas de nuevos tickets",
             NotificationManager.IMPORTANCE_HIGH
         );
-        alertChannel.setDescription("Alertas urgentes con sirena, voz y vibración en pantalla bloqueada");
+        alertChannel.setDescription("Avisos breves de nuevos tickets");
         alertChannel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         alertChannel.enableVibration(true);
         alertChannel.setVibrationPattern(new long[] { 0, 400, 150, 400, 150, 400 });
-        Uri alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (alarmSound == null) {
-            alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
-        }
+        Uri alarmSound = Uri.parse("android.resource://" + getPackageName() + "/" + R.raw.ticket_beep);
         AudioAttributes audioAttributes = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build();
         alertChannel.setSound(alarmSound, audioAttributes);

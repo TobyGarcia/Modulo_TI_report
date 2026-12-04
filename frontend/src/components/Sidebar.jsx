@@ -14,8 +14,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Ticket,
-  QrCode
+  Ticket
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -24,8 +23,7 @@ export default function Sidebar({
   user,
   onLogout,
   isCollapsed: controlledCollapsed,
-  onToggleCollapse,
-  onOpenQrScanner
+  onToggleCollapse
 }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
@@ -39,7 +37,8 @@ export default function Sidebar({
     { id: 'insumos', label: 'Insumos & Consumos', icon: Package },
     { id: 'catalogos', label: 'Catálogos', icon: FolderTree },
     { id: 'empleados', label: 'Personal', icon: UserPlus },
-    { id: 'bitacora', label: 'Bitácora & Agenda', icon: ClipboardList },
+    { id: 'agenda', label: 'Agenda', icon: ClipboardList },
+    { id: 'bitacora', label: 'Bitácora mensual', icon: ClipboardList },
     { id: 'salidas', label: 'Salidas Equipos', icon: ExternalLink },
     { id: 'm365', label: 'Cuentas M365', icon: Mail },
   ];
@@ -65,17 +64,6 @@ export default function Sidebar({
         </div>
 
         <div className="flex items-center gap-2">
-          {onOpenQrScanner && (
-            <button
-              type="button"
-              onClick={onOpenQrScanner}
-              className="px-2.5 py-1.5 rounded-lg bg-[#e6b520] hover:bg-[#ffcb24] text-black font-bold text-xs flex items-center gap-1.5 transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
-              aria-label="Escanear QR"
-            >
-              <QrCode className="w-4 h-4 stroke-[2.5]" />
-              <span>Escanear QR</span>
-            </button>
-          )}
           <button
             onClick={() => setIsMobileOpen(!isMobileOpen)}
             className="p-2 rounded-lg bg-neutral-800 text-amber-400 hover:text-white transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
@@ -130,22 +118,6 @@ export default function Sidebar({
 
           {/* Menú de Navegación Vertical */}
           <nav className="p-3 space-y-1.5 overflow-y-auto max-h-[calc(100vh-180px)]">
-            {onOpenQrScanner && (
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMobileOpen(false);
-                  onOpenQrScanner();
-                }}
-                title={isCollapsed ? 'Escanear QR' : undefined}
-                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 mb-2 rounded-xl text-xs font-extrabold bg-neutral-900 border border-[#e6b520]/50 text-[#e6b520] hover:bg-[#e6b520] hover:text-black transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
-                  isCollapsed && !isMobileOpen ? 'justify-center px-0' : ''
-                }`}
-              >
-                <QrCode className="w-5 h-5 shrink-0" />
-                {(!isCollapsed || isMobileOpen) && <span className="truncate">Escanear QR</span>}
-              </button>
-            )}
             {menuItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, FileSpreadsheet, Printer, Edit3, Trash2, QrCode, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck } from 'lucide-react';
+import { Search, Plus, FileSpreadsheet, Printer, Edit3, Trash2, QrCode, Eye, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
@@ -27,6 +27,9 @@ export default function EquipmentList({
   const [search, setSearch] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
   const [qrModalEquipo, setQrModalEquipo] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const detailRequest = useRef(0);
+  const [showBitlockerKey, setShowBitlockerKey] = useState(false);
   const [bajaModalEquipo, setBajaModalEquipo] = useState(null);
   const [statusFilter, setStatusFilter] = useState('activos'); // 'activos' | 'bajas'
   const [currentPage, setCurrentPage] = useState(1);
@@ -226,6 +229,20 @@ export default function EquipmentList({
   const handlePrintSelected = () => {
     const selectedList = equipments.filter(eq => selectedIds.includes(eq.id));
     onPrintLabelsClick(selectedList, effectiveBaseUrl);
+  };
+
+  const openDetail = async (equipment) => {
+    const requestId = ++detailRequest.current;
+    setShowBitlockerKey(false);
+    setDetail({ loading: true, equipment: null, error: '' });
+    try {
+      const res = await fetch(`/api/equipos/${equipment.id}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('No fue posible consultar la información del equipo.');
+      const data = await res.json();
+      if (requestId === detailRequest.current) setDetail({ loading: false, equipment: data, error: '' });
+    } catch (err) {
+      if (requestId === detailRequest.current) setDetail({ loading: false, equipment: null, error: err.message });
+    }
   };
 
   const handleExport = async () => {
@@ -642,11 +659,12 @@ export default function EquipmentList({
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center space-x-1.5">
                           <button
-                            onClick={() => setQrModalEquipo(eq)}
+                            onClick={() => openDetail(eq)}
                             className="p-1.5 text-indigo-600 hover:bg-indigo-100 rounded-lg transition"
-                            title="Ver Código QR"
+                            title="Ver información del equipo"
+                            aria-label={`Ver información de ${eq.hostname || eq.serial || 'equipo'}`}
                           >
-                            <QrCode className="w-4 h-4" />
+                            <Eye className="w-4 h-4" />
                           </button>
 
                           <button
@@ -690,7 +708,36 @@ export default function EquipmentList({
         )}
       </div>
 
-      {/* Modal de Previsualización de QR Individual */}
+      {detail && (
+        <Modal isOpen onClose={() => { detailRequest.current++; setDetail(null); }} title="Información del equipo" showCloseButton className="w-full max-w-3xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+          <div className="overflow-y-auto p-5 sm:p-6">
+            {detail.loading && <p role="status" className="text-sm text-gray-500">Cargando información del equipo…</p>}
+            {detail.error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{detail.error}</p>}
+            {detail.equipment && (() => {
+              const eq = detail.equipment;
+              const category = catalogosOptions.tipos_equipo.find(item => Number(item.id) === Number(eq.tipo_equipo_id));
+              let extra = eq.especificaciones_extra || {};
+              if (typeof extra === 'string') { try { extra = JSON.parse(extra); } catch { extra = {}; } }
+              const sections = [
+                ['Identificación', [['Número de inventario', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
+                ['Asignación y ubicación', [['Personal asignado', eq.empleado_nombre || eq.personal_asignado], ['Número de empleado', eq.no_empleado], ['Empresa', eq.empresa], ['Base / ciudad', eq.ciudad], ['Área', eq.area]]],
+                ['Especificaciones', [['Sistema operativo', eq.so], ['Procesador', eq.cpu], ['Memoria RAM', eq.ram_capacidad], ['Almacenamiento', eq.disco_capacidad], ['Tipo de GPU', eq.gpu_tipo], ['Modelo de GPU', eq.gpu_modelo], ['MAC Wi-Fi', eq.mac_wifi], ['Uso recomendado', eq.uso_recomendado], ['Observaciones', eq.observaciones], ['BitLocker habilitado', eq.bitlocker_habilitado == null ? null : eq.bitlocker_habilitado ? 'Sí' : 'No'], ['Identificador BitLocker', eq.bitlocker_identificador]]],
+                ['Atributos de la categoría', Object.entries(eq.atributos_categoria || {}).map(([key, value]) => [category?.atributos?.find(item => item.clave === key)?.nombre || key.replace(/_/g, ' '), value])],
+                ['Especificaciones adicionales', Object.entries(extra && typeof extra === 'object' ? extra : {}).map(([key, value]) => [key.replace(/_/g, ' '), value])],
+              ];
+              const present = value => value !== null && value !== undefined && value !== '';
+              const display = value => typeof value === 'boolean' ? (value ? 'Sí' : 'No') : typeof value === 'object' ? JSON.stringify(value) : String(value);
+              return <div className="space-y-6">{sections.map(([title, fields]) => {
+                const available = fields.filter(([, value]) => present(value));
+                if (!available.length) return null;
+                return <section key={title} aria-label={title}><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">{title}</h3><dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{available.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-semibold text-gray-500 capitalize">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-900">{display(value)}</dd></div>)}</dl></section>;
+              })}{eq.bitlocker_clave && <section><h3 className="mb-2 border-b pb-2 text-sm font-bold text-gray-900">Clave de recuperación BitLocker</h3><p className="break-all text-sm text-gray-900">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 text-xs font-bold text-amber-800 underline">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
+            })()}
+          </div>
+        </Modal>
+      )}
+
+      {/* Modal de Previsualización de QR Individual para bajas */}
       {qrModalEquipo && (
         <Modal
           isOpen={Boolean(qrModalEquipo)}

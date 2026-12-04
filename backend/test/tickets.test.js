@@ -9,24 +9,26 @@ const dbPath = require.resolve('../src/config/db');
 let ticket = {};
 const accessToken = 'test-private-token';
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
+  async connect() { return { query: this.query.bind(this), release() {} }; },
   async query(sql, params) {
     const q = sql.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (['begin', 'commit', 'rollback'].includes(q) || q.startsWith('select e.id from empleados e join tickets_mantenimiento')) return { rows: [] };
     if (q.startsWith('select id from tickets_mantenimiento')) return { rows: ticket.id === params[0] && ticket.tecnico_id === params[1] ? [ticket] : [] };
     if (q.startsWith('select id from usuarios')) return { rows: [] };
     if (q.startsWith('update tickets_mantenimiento')) {
       let allowed = false;
       if (q.includes("set estado = 'abierto'")) allowed = ticket.id === params[2] && ticket.estado === 'nuevo';
       else if (q.includes("set estado = 'en_proceso'")) allowed = ticket.id === params[0] && ['abierto', 'asignado'].includes(ticket.estado);
-      else if (q.includes("set estado = 'resuelto'")) allowed = ticket.id === params[2] && ticket.estado === 'en_proceso';
+      else if (q.includes("set estado = 'cerrado'")) allowed = ticket.id === params[2] && ticket.estado === 'en_proceso';
       else if (q.includes('calificacion_servicio = $1')) {
         const owner = q.includes('empleado_id = $4') ? params[3] === ticket.empleado_id : params[3] === ticket.cliente_token_hash;
-        allowed = ticket.id === params[2] && owner && (!q.includes("estado = 'resuelto'") || ticket.estado === 'resuelto');
+        allowed = ticket.id === params[2] && owner && ticket.estado === 'cerrado' && ticket.calificacion_servicio == null;
       } else throw new Error('Unexpected UPDATE: ' + q);
       if (!allowed) return { rows: [] };
       if (q.includes("estado = 'abierto'")) { ticket.estado = 'abierto'; ticket.tecnico_id = params[0]; }
       else if (q.includes("set estado = 'en_proceso'")) ticket.estado = 'en_proceso';
-      else if (q.includes("set estado = 'resuelto'")) ticket.estado = 'resuelto';
-      else ticket.estado = 'cerrado';
+      else if (q.includes("set estado = 'cerrado'")) ticket.estado = 'cerrado';
+      else ticket.calificacion_servicio = params[0];
       return { rows: [{ ...ticket }] };
     }
     throw new Error('Unexpected query: ' + q);
@@ -61,16 +63,16 @@ test('finalización exige diagnóstico, solución y estado en proceso', async ()
   ticket.estado = 'en_proceso';
   assert.equal((await request('/1/finalizar', 'POST', tecnico, { diagnostico: 'D', solucion: 'S' })).status, 200);
 });
-test('cliente sólo puede calificar tickets resueltos propios', async () => {
+test('cliente sólo puede calificar una vez tickets cerrados propios', async () => {
   reset('nuevo');
   assert.notEqual((await request('/cliente/1/calificar', 'POST', cliente, { calificacion: 5 })).status, 200);
-  ticket.estado = 'resuelto';
+  ticket.estado = 'cerrado';
   assert.equal((await request('/cliente/1/calificar', 'POST', cliente, { calificacion: 5 })).status, 200);
   assert.notEqual((await request('/cliente/1/calificar', 'POST', cliente, { calificacion: 5 })).status, 200);
 });
-test('código privado sólo permite calificar tickets resueltos', async () => {
+test('código privado sólo permite calificar tickets cerrados', async () => {
   reset('en_proceso');
   assert.notEqual((await request('/1/calificar', 'POST', null, { calificacion: 4, access_token: accessToken })).status, 200);
-  ticket.estado = 'resuelto';
+  ticket.estado = 'cerrado';
   assert.equal((await request('/1/calificar', 'POST', null, { calificacion: 4, access_token: accessToken })).status, 200);
 });

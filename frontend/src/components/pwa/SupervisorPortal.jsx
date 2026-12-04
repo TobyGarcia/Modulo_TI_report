@@ -511,7 +511,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
           </div>
         )}
         {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
-        {activeTab === 'tablero' && <TicketsManagementView token={token} />}
+        {activeTab === 'tablero' && <TicketsManagementView token={token} currentUser={currentUser} />}
         {activeTab === 'gestion' && (
           <div className="flex rounded-xl border border-emerald-200 bg-white p-1 shadow-sm">
             <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-emerald-50'}`}>

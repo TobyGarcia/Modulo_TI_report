@@ -22,12 +22,14 @@ router.get('/', authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, re
     const empresas = await pool.query('SELECT * FROM catalogos_empresas ORDER BY nombre ASC');
     const bases = await pool.query('SELECT * FROM catalogos_bases ORDER BY nombre ASC');
     const areas = await pool.query('SELECT * FROM catalogos_areas ORDER BY nombre ASC');
+    const procedimientos = await pool.query('SELECT id, nombre, categoria FROM tipos_servicio_mantenimiento WHERE activo ORDER BY categoria, nombre ASC');
 
     res.json({
       tipos_equipo: tipos.rows,
       empresas: empresas.rows,
       bases: bases.rows,
-      areas: areas.rows
+      areas: areas.rows,
+      procedimientos_mantenimiento: procedimientos.rows
     });
   } catch (err) {
     console.error('Error al obtener catálogos:', err);
@@ -317,5 +319,50 @@ router.delete('/areas/:id', async (req, res) => {
 });
 
 router.put('/areas/:id', (req, res) => updateSimpleCatalog(req, res, 'catalogos_areas', 'el área'));
+
+// --- CRUD PROCEDIMIENTOS DE MANTENIMIENTO ---
+const PROCEDURE_CATEGORIES = ['preventivo', 'correctivo', 'especializado'];
+
+function validateProcedure({ nombre, categoria }) {
+  return typeof nombre === 'string'
+    && nombre.trim().length > 0
+    && nombre.trim().length <= 150
+    && PROCEDURE_CATEGORIES.includes(categoria);
+}
+
+router.post('/procedimientos-mantenimiento', async (req, res) => {
+  if (!validateProcedure(req.body)) {
+    return res.status(400).json({ error: 'Indica un nombre y categoría válidos para el procedimiento' });
+  }
+  try {
+    const result = await pool.query(
+      'INSERT INTO tipos_servicio_mantenimiento (nombre, categoria) VALUES ($1, $2) RETURNING id, nombre, categoria',
+      [req.body.nombre.trim(), req.body.categoria]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un procedimiento con ese nombre' });
+    console.error('Error al crear procedimiento de mantenimiento:', err);
+    res.status(500).json({ error: 'Error al crear el procedimiento de mantenimiento' });
+  }
+});
+
+router.put('/procedimientos-mantenimiento/:id', async (req, res) => {
+  if (!validateProcedure(req.body)) {
+    return res.status(400).json({ error: 'Indica un nombre y categoría válidos para el procedimiento' });
+  }
+  try {
+    const result = await pool.query(
+      'UPDATE tipos_servicio_mantenimiento SET nombre = $1, categoria = $2 WHERE id = $3 AND activo RETURNING id, nombre, categoria',
+      [req.body.nombre.trim(), req.body.categoria, req.params.id]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Procedimiento no encontrado' });
+    res.json(result.rows[0]);
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Ya existe un procedimiento con ese nombre' });
+    console.error('Error al actualizar procedimiento de mantenimiento:', err);
+    res.status(500).json({ error: 'Error al actualizar el procedimiento de mantenimiento' });
+  }
+});
 
 module.exports = router;

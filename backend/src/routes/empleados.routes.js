@@ -232,7 +232,7 @@ router.get('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
 // Crear nuevo empleado ("Nuevo Personal de Ingreso") (Protegido)
 router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
-    const { nombre, area, empresa, no_empleado, puesto, email, role, username, password } = req.body;
+    const { nombre, area, empresa, no_empleado, puesto, email, role, username, password, base_id } = req.body;
 
     if (!nombre || !nombre.trim()) {
       return res.status(400).json({ error: 'El nombre del empleado es obligatorio' });
@@ -249,8 +249,8 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
 
     const empresaNombre = await getCompanyForEmployee(empresa);
     const query = `
-      INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, role, estado)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, 'activo')
+      INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, role, estado, base_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 'activo', $8)
       RETURNING *;
     `;
 
@@ -261,7 +261,7 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
       no_empleado ? no_empleado.trim() : null,
       puesto ? puesto.trim() : null,
       email ? email.trim() : null,
-      accessRole(role)
+      accessRole(role), base_id || null
     ];
 
     const client = await pool.connect();
@@ -285,13 +285,13 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
 router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
     const { id } = req.params;
-    const { nombre, area, empresa, no_empleado, puesto, email, estado, role, username, password } = req.body;
+    const { nombre, area, empresa, no_empleado, puesto, email, estado, role, username, password, base_id } = req.body;
 
     const empresaNombre = await getCompanyForEmployee(empresa);
     const query = `
       UPDATE empleados SET
         nombre = $1, area = $2, empresa = $3, no_empleado = $4, puesto = $5, email = $6,
-        role = COALESCE($7, role), estado = COALESCE($8, estado), updated_at = CURRENT_TIMESTAMP
+        role = COALESCE($7, role), estado = COALESCE($8, estado), base_id = $10, updated_at = CURRENT_TIMESTAMP
       WHERE id = $9
       RETURNING *;
     `;
@@ -304,7 +304,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
       puesto ? puesto.trim() : null,
       email ? email.trim() : null,
       accessRole(role),
-      estado || 'activo', id
+      estado || 'activo', id, base_id || null
     ];
 
     const client = await pool.connect();

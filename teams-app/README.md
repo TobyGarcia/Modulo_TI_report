@@ -5,9 +5,8 @@ instancia alojada en Render:
 
 `https://sistema-qr-inventario.onrender.com/supervisor`
 
-La pestaña de Teams se mantiene deliberadamente en la PWA de supervisión; el
-panel administrativo de escritorio se abre sólo desde un navegador en
-`/admin`.
+El paquete incluye una pestaña de supervisión y otra de mesa de ayuda para
+empleados. El panel administrativo de escritorio se abre desde `/admin`.
 
 ## Crear el paquete
 

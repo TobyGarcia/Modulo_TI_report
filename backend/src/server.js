@@ -777,6 +777,8 @@ async function initDatabase() {
         ON notificaciones_tickets (usuario_id, leida, created_at DESC);
     `);
 
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261204_tickets_flujo.sql'), 'utf8'));
+
     // Sólo se crea la primera cuenta cuando el administrador la configura explícitamente.
     // Nunca se generan credenciales conocidas en un despliegue nuevo.
     const users = await pool.query('SELECT COUNT(*)::int AS total FROM usuarios');

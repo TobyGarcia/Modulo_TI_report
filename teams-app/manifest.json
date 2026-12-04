@@ -1,7 +1,7 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
   "manifestVersion": "1.19",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "id": "0f33964c-b463-4fa1-aa6f-c81ebf2f8d03",
   "developer": {
     "name": "Sistema QR",
@@ -25,9 +25,16 @@
   "staticTabs": [
     {
       "entityId": "sistema-qr-demo",
-      "name": "Sistema QR",
+      "name": "Supervisión",
       "contentUrl": "https://sistema-qr-inventario.onrender.com/supervisor",
       "websiteUrl": "https://sistema-qr-inventario.onrender.com/supervisor",
+      "scopes": ["personal"]
+    },
+    {
+      "entityId": "sistema-qr-empleado",
+      "name": "Mesa de ayuda",
+      "contentUrl": "https://sistema-qr-inventario.onrender.com/aplicacion",
+      "websiteUrl": "https://sistema-qr-inventario.onrender.com/aplicacion",
       "scopes": ["personal"]
     }
   ],
