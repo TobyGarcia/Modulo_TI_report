@@ -1,8 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { playAlertChime, unlockAudio } from '../utils/voiceNotifier';
 
 // Una consulta por sesión detecta mensajes aunque ninguna conversación esté abierta.
-export default function useMessageAlerts(token, userId) {
+export default function useMessageAlerts(token, userId, onMessages) {
+  const onMessagesRef = useRef(onMessages);
+  onMessagesRef.current = onMessages;
   useEffect(() => {
     if (!token || !userId) return undefined;
     let cancelled = false;
@@ -20,8 +22,12 @@ export default function useMessageAlerts(token, userId) {
         if (!response.ok) return;
         const data = await response.json();
         if (cancelled || !Number.isSafeInteger(data.cursor)) return;
-        if (cursor !== null && Array.isArray(data.mensajes) && data.mensajes.some(message => Number(message.autor_id) !== Number(userId))) {
-          void playAlertChime('new').catch(() => {});
+        if (cursor !== null && Array.isArray(data.mensajes)) {
+          const incoming = data.mensajes.filter(message => Number(message.autor_id) !== Number(userId));
+          if (incoming.length) {
+            void playAlertChime('new').catch(() => {});
+            onMessagesRef.current?.(incoming);
+          }
         }
         cursor = data.cursor;
       } catch {

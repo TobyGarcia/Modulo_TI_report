@@ -16,7 +16,7 @@ export default function TicketMessages({ ticketId, token }) {
   }, [ticketId, token]);
   useEffect(() => {
     load();
-    const timer = window.setInterval(load, 15000);
+    const timer = window.setInterval(load, 5000);
     return () => window.clearInterval(timer);
   }, [load]);
   const send = async (event) => {

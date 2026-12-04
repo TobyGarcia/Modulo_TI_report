@@ -3,6 +3,7 @@ import { BellRing, CheckCircle, Clock, KeyRound, LogOut, Menu, Send, Star, Volum
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import Modal from '../ui/Modal';
 import TicketChat from './TicketChat';
+import { useTicketChats } from './TicketChatProvider';
 import { playAlertChime, speakMessage, unlockAudio } from '../../utils/voiceNotifier';
 import { toApiUrl } from '../../utils/apiBaseUrl';
 import useMessageAlerts from '../../hooks/useMessageAlerts';
@@ -40,6 +41,7 @@ const triggerClientWebNotification = async (title, body) => {
 };
 
 export default function ClientPortal({ onBackRole }) {
+  const { clearChats } = useTicketChats();
   const [session, setSession] = useState(() => { try { return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null'); } catch { return null; } });
   useMessageAlerts(session?.token, session?.user?.id);
   const [pin, setPin] = useState(''); const [loginError, setLoginError] = useState('');
@@ -207,7 +209,7 @@ export default function ClientPortal({ onBackRole }) {
     setVoiceActivated(true);
   };
   const login = async (event) => { event.preventDefault(); setLoginError(''); setLoading(true); try { const res = await fetch('/api/auth/cliente-pin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error || 'No fue posible iniciar sesión'); const next = { token: data.token, user: data.user }; localStorage.setItem('cliente_pin_session', JSON.stringify(next)); setSession(next); setPin(''); } catch (e) { setLoginError(e.message); } finally { setLoading(false); } };
-  const logout = () => { window.SistemaQrAndroid?.stopBackgroundTicketPolling?.(); localStorage.removeItem('cliente_pin_session'); setSession(null); setPage('inicio'); setCreated(null); onBackRole?.(); };
+  const logout = () => { clearChats(); window.SistemaQrAndroid?.stopBackgroundTicketPolling?.(); localStorage.removeItem('cliente_pin_session'); setSession(null); setPage('inicio'); setCreated(null); onBackRole?.(); };
   const submit = async (event) => { event.preventDefault(); setError(''); if (pendingRatings.length || activeTicket) { setError(pendingRatings.length ? 'Califica el ticket pendiente antes de crear otro.' : 'Espera a que finalice tu ticket antes de crear otro.'); return; } setLoading(true); try { const res = await fetch('/api/tickets', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ equipo_id: form.equipo_id || null, solicitante_nombre: form.nombre, solicitante_email: form.email, solicitante_telefono: form.telefono, solicitante_puesto: form.puesto, area_solicitante: form.area, proyecto_nombre: form.proyecto, numero_orden: `ORD-${Date.now().toString().slice(-6)}`, categoria_falla: `${form.menu} · ${form.submenu || 'Otro'}`, descripcion_problema: form.observaciones, tipo_servicio: 'correctivo', prioridad: form.prioridad, fotos_evidencia: [] }) }); const data = await res.json(); if (!res.ok) { if (res.status === 409) load({ silent: true }); throw new Error(data.error || 'No se pudo crear el ticket'); } if (data?.ticket?.id) { prevStatusesRef.current.set(data.ticket.id, data.ticket.estado || 'nuevo'); setTickets((old) => [data.ticket, ...old.filter((item) => item.id !== data.ticket.id)]); } const next = [{ folio: data.ticket.folio, token: data.access_token }, ...records]; localStorage.setItem(KEY, JSON.stringify(next)); setRecords(next); setCreated(data.ticket); setStep(1); } catch (e) { setError(e.message); } finally { setLoading(false); } };
   const rate = async () => { if (!rating) { setError('Selecciona una calificación antes de finalizar.'); return; } const res = await fetch(`/api/tickets/cliente/${rateTicket.id}/calificar`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` }, body: JSON.stringify({ calificacion: rating, comentarios_cierre: comments }) }); if (res.ok) { setError(''); setComments(''); setRateTicket(null); load(); } else { const data = await res.json().catch(() => ({})); setError(data.error || 'No fue posible guardar la evaluación.'); } };
   const states = { nuevo: 'Nuevo', pendiente_aprobacion: 'Pendiente', abierto: 'Abierto', asignado: 'Asignado', en_proceso: 'En Progreso', resuelto: 'Resuelto', cerrado: 'Cerrado' };

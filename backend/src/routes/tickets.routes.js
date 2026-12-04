@@ -702,7 +702,7 @@ router.get('/mensajes/avisos', authenticateToken, authorizeRoles('admin', 'super
       const result = await pool.query(`SELECT COALESCE(MAX(m.id), 0) AS cursor FROM mensajes_tickets m JOIN tickets_mantenimiento t ON t.id = m.ticket_id WHERE ${scope}`, [req.user.role, req.user.empleado_id || null]);
       return res.json({ cursor: Number(result.rows[0].cursor), mensajes: [] });
     }
-    const result = await pool.query(`SELECT m.id, m.autor_id, m.ticket_id, t.folio FROM mensajes_tickets m JOIN tickets_mantenimiento t ON t.id = m.ticket_id WHERE ${scope} AND m.id > $3 ORDER BY m.id ASC LIMIT 100`, [req.user.role, req.user.empleado_id || null, after]);
+    const result = await pool.query(`SELECT m.id, m.autor_id, m.autor_rol, m.ticket_id, t.folio FROM mensajes_tickets m JOIN tickets_mantenimiento t ON t.id = m.ticket_id WHERE ${scope} AND m.id > $3 ORDER BY m.id ASC LIMIT 100`, [req.user.role, req.user.empleado_id || null, after]);
     res.json({ cursor: result.rows.length ? Number(result.rows[result.rows.length - 1].id) : after, mensajes: result.rows });
   } catch (err) {
     console.error('Error al consultar avisos de mensajes:', err);

@@ -71,6 +71,8 @@ export default function Modal({
       }
 
       if (event.key === 'Tab') {
+        // El chat flotante vive fuera del diálogo y debe seguir siendo accesible.
+        if (document.activeElement?.closest?.('[data-ticket-chat]')) return;
         const panel = panelRef.current;
         if (!panel) return;
         const focusables = Array.from(panel.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
