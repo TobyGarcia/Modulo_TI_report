@@ -71,9 +71,10 @@ const connectionConfig = parsedUrl
 
 const forceSSL = process.env.DB_SSL === 'true';
 const disableSSL = process.env.DB_SSL === 'false';
+const isDockerServiceHost = connectionConfig.host === 'postgres';
 const isRemoteHost = Boolean(connectionConfig.host && connectionConfig.host !== 'localhost' && connectionConfig.host !== '127.0.0.1');
 
-if (forceSSL || (!disableSSL && (isProduction || isRemoteHost))) {
+if (forceSSL || (!disableSSL && !isDockerServiceHost && (isProduction || isRemoteHost))) {
   connectionConfig.ssl = { rejectUnauthorized: true };
   // Permite configurar la CA del proveedor como PEM (los saltos de línea
   // pueden representarse como \\n en variables de entorno).

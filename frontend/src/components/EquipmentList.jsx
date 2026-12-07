@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, FileSpreadsheet, Printer, Edit3, Trash2, QrCode, Eye, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck } from 'lucide-react';
+import { Search, Plus, FileSpreadsheet, FileJson, Printer, Edit3, Trash2, QrCode, Eye, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
@@ -13,6 +13,7 @@ export default function EquipmentList({
   onAddClick,
   onEditClick,
   onImportClick,
+  onAuditImportClick,
   onPrintLabelsClick,
   refreshVersion = 0
 }) {
@@ -239,7 +240,9 @@ export default function EquipmentList({
       const res = await fetch(`/api/equipos/${equipment.id}`, { headers: { Authorization: `Bearer ${token}` } });
       if (!res.ok) throw new Error('No fue posible consultar la información del equipo.');
       const data = await res.json();
-      if (requestId === detailRequest.current) setDetail({ loading: false, equipment: data, error: '' });
+      const auditResponse = await fetch(`/api/auditorias/equipo/${equipment.id}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+      const auditData = auditResponse?.ok ? await auditResponse.json().catch(() => ({ auditorias: [] })) : { auditorias: [] };
+      if (requestId === detailRequest.current) setDetail({ loading: false, equipment: { ...data, auditorias: auditData.auditorias || [] }, error: '' });
     } catch (err) {
       if (requestId === detailRequest.current) setDetail({ loading: false, equipment: null, error: err.message });
     }
@@ -308,6 +311,17 @@ export default function EquipmentList({
             <FileSpreadsheet className="w-4 h-4" />
             <span>Importar Excel</span>
           </button>
+
+          {(currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
+            <button
+              onClick={onAuditImportClick}
+              className="flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition shadow-sm"
+              title="Cruza auditorías de equipos Windows y conserva el historial"
+            >
+              <FileJson className="w-4 h-4" />
+              <span>Auditorías ITZ</span>
+            </button>
+          )}
 
           <button
             onClick={onAddClick}
@@ -719,7 +733,7 @@ export default function EquipmentList({
               let extra = eq.especificaciones_extra || {};
               if (typeof extra === 'string') { try { extra = JSON.parse(extra); } catch { extra = {}; } }
               const sections = [
-                ['Identificación', [['Número de inventario', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
+                ['Identificación', [['Número de inventario', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['UUID de hardware', eq.uuid_hardware], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
                 ['Asignación y ubicación', [['Personal asignado', eq.empleado_nombre || eq.personal_asignado], ['Número de empleado', eq.no_empleado], ['Empresa', eq.empresa], ['Base / ciudad', eq.ciudad], ['Área', eq.area]]],
                 ['Especificaciones', [['Sistema operativo', eq.so], ['Procesador', eq.cpu], ['Memoria RAM', eq.ram_capacidad], ['Almacenamiento', eq.disco_capacidad], ['Tipo de GPU', eq.gpu_tipo], ['Modelo de GPU', eq.gpu_modelo], ['MAC Wi-Fi', eq.mac_wifi], ['Uso recomendado', eq.uso_recomendado], ['Observaciones', eq.observaciones], ['BitLocker habilitado', eq.bitlocker_habilitado == null ? null : eq.bitlocker_habilitado ? 'Sí' : 'No'], ['Identificador BitLocker', eq.bitlocker_identificador]]],
                 ['Atributos de la categoría', Object.entries(eq.atributos_categoria || {}).map(([key, value]) => [category?.atributos?.find(item => item.clave === key)?.nombre || key.replace(/_/g, ' '), value])],
@@ -731,7 +745,7 @@ export default function EquipmentList({
                 const available = fields.filter(([, value]) => present(value));
                 if (!available.length) return null;
                 return <section key={title} aria-label={title}><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">{title}</h3><dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{available.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-semibold text-gray-500 capitalize">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-900">{display(value)}</dd></div>)}</dl></section>;
-              })}{eq.bitlocker_clave && <section><h3 className="mb-2 border-b pb-2 text-sm font-bold text-gray-900">Clave de recuperación BitLocker</h3><p className="break-all text-sm text-gray-900">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 text-xs font-bold text-amber-800 underline">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
+              })}{(eq.auditorias || []).length > 0 && <section aria-label="Historial de auditorías"><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">Auditorías automáticas ({eq.auditorias.length})</h3><div className="space-y-3">{eq.auditorias.map((audit, index) => <article key={`${audit.fecha_recoleccion}-${index}`} className="rounded-xl border bg-slate-50 p-4"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{new Date(audit.fecha_recoleccion).toLocaleString('es-MX')}</strong><span className="text-xs text-indigo-700">Cruce por {audit.metodo_coincidencia}</span></div><p className="mt-1 text-xs text-gray-600">{audit.fabricante} {audit.modelo} · {audit.sistema_operativo} {audit.version_so} · RAM {audit.ram_gib ?? 's/d'} GiB · Base {audit.base || 's/d'}</p><p className="mt-1 text-xs text-gray-600">{audit.programas} programas · {audit.discos} discos · {audit.interfaces_red} interfaces de red · Entra: {audit.estado_entra || 's/d'}</p></article>)}</div></section>}{eq.bitlocker_clave && <section><h3 className="mb-2 border-b pb-2 text-sm font-bold text-gray-900">Clave de recuperación BitLocker</h3><p className="break-all text-sm text-gray-900">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 text-xs font-bold text-amber-800 underline">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
             })()}
           </div>
         </Modal>
