@@ -722,6 +722,7 @@ async function initDatabase() {
         proyecto_nombre VARCHAR(150),
         numero_orden VARCHAR(30),
         area_solicitante VARCHAR(100),
+        area_afectada VARCHAR(100),
         empresa VARCHAR(100),
         tipo_servicio VARCHAR(50) DEFAULT 'correctivo',
         categoria_falla VARCHAR(50) DEFAULT 'General',
@@ -779,6 +780,7 @@ async function initDatabase() {
 
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261204_tickets_flujo.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261204_reportes_tickets.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261207_tickets_area_afectada.sql'), 'utf8'));
 
     // Sólo se crea la primera cuenta cuando el administrador la configura explícitamente.
     // Nunca se generan credenciales conocidas en un despliegue nuevo.

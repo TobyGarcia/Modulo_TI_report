@@ -578,6 +578,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                       <span className="text-slate-500 block text-[10px] uppercase font-bold">Solicitante:</span>
                       <strong className="text-slate-800">{tck.solicitante_nombre}</strong>
                       <div className="text-[11px] text-slate-500">{tck.area_solicitante || 'General'} • {tck.solicitante_email || 'Sin correo'}</div>
+                      {tck.area_afectada && <div className="text-[11px] font-bold text-indigo-700">Área con falla: {tck.area_afectada}</div>}
                     </div>
 
                     <div>

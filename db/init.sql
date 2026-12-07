@@ -69,6 +69,7 @@ INSERT INTO atributos_tipo_equipo (tipo_equipo_id, nombre, clave, tipo, requerid
 (2, 'Tipo de impresora', 'tipo_impresora', 'texto', FALSE, 0),
 (2, 'Conectividad', 'conectividad', 'texto', FALSE, 1),
 (2, 'Impresión dúplex', 'duplex', 'si_no', FALSE, 2),
+(2, 'Disponible para reportar', 'disponible_soporte', 'si_no', FALSE, 3),
 (3, 'Tamaño de pantalla', 'tamano_pantalla', 'texto', FALSE, 0),
 (3, 'Resolución', 'resolucion', 'texto', FALSE, 1),
 (3, 'Anclaje / soporte', 'anclaje', 'texto', FALSE, 2),

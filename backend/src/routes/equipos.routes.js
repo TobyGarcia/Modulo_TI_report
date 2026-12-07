@@ -247,36 +247,43 @@ router.get('/mis-asignados', authenticateToken, authorizeRoles('cliente'), async
   }
 });
 
-// Recursos que un cliente puede seleccionar al levantar un ticket. Se limita
-// por tipo y área para no exponer el inventario completo a la PWA cliente.
+// Recursos compartidos que un cliente puede seleccionar al levantar un ticket.
 router.get('/recursos-soporte', authenticateToken, authorizeRoles('cliente'), async (req, res) => {
   try {
     const recurso = String(req.query.recurso || '').toLowerCase();
-    const employeeId = parseInt(req.user.empleado_id, 10);
-    const employee = await pool.query('SELECT area FROM empleados WHERE id = $1', [employeeId]);
-    if (!employee.rows.length) return res.status(403).json({ error: 'Cliente no vinculado a un empleado activo' });
-    const catalogArea = await pool.query(
-      `SELECT nombre FROM catalogos_areas WHERE UPPER(TRIM(nombre)) = UPPER(TRIM($1)) LIMIT 1`,
-      [employee.rows[0].area || '']
-    );
-    if (!catalogArea.rows.length) return res.status(400).json({ error: 'El área del cliente no está registrada en el catálogo de Áreas/Departamentos' });
     const typeTerms = {
       impresora: ['%impres%'],
-      periferico: ['%perif%', '%teclad%', '%mouse%', '%pantall%', '%monitor%', '%escan%'],
-      access_point: ['%access point%', '%access%', '%ap%']
+      periferico: ['%perif%', '%teclad%', '%mouse%', '%pantall%', '%monitor%', '%escan%']
     };
     if (!typeTerms[recurso]) return res.status(400).json({ error: 'Tipo de recurso no válido' });
     const terms = typeTerms[recurso];
-    const conditions = terms.map((_, index) => `LOWER(COALESCE(te.nombre, '')) LIKE LOWER($${index + 2})`).join(' OR ');
+    const isPrinter = recurso === 'impresora';
+    const conditions = terms.map((_, index) => `LOWER(COALESCE(te.nombre, '')) LIKE LOWER($${index + (isPrinter ? 1 : 2)})`).join(' OR ');
+    let params = terms;
+    if (!isPrinter) {
+      const employeeId = parseInt(req.user.empleado_id, 10);
+      const employee = await pool.query('SELECT area FROM empleados WHERE id = $1', [employeeId]);
+      if (!employee.rows.length) return res.status(403).json({ error: 'Cliente no vinculado a un empleado activo' });
+      const catalogArea = await pool.query(
+        `SELECT nombre FROM catalogos_areas WHERE UPPER(TRIM(nombre)) = UPPER(TRIM($1)) LIMIT 1`,
+        [employee.rows[0].area || '']
+      );
+      if (!catalogArea.rows.length) return res.status(400).json({ error: 'El área del cliente no está registrada en el catálogo de Áreas/Departamentos' });
+      params = [catalogArea.rows[0].nombre, ...terms];
+    }
+    const areaFilter = isPrinter ? '' : `AND (UPPER(TRIM(COALESCE(e.area, ''))) = UPPER(TRIM($1)) OR e.area IS NULL)`;
+    const printerAvailabilityJoin = isPrinter ? 'LEFT JOIN equipos_categoria_2 ec2 ON ec2.equipo_id = e.id' : '';
+    const printerAvailabilityFilter = isPrinter ? 'AND (e.estado_id IS NULL OR e.estado_id NOT IN (3, 4)) AND COALESCE(ec2.disponible_soporte, TRUE) = TRUE' : '';
     const result = await pool.query(`
       SELECT e.id, e.hostname, e.marca, e.modelo, e.serial, e.area, te.nombre AS tipo_equipo_nombre
       FROM equipos e LEFT JOIN tipos_equipo te ON te.id = e.tipo_equipo_id
+      ${printerAvailabilityJoin}
       WHERE (e.estado_id IS NULL OR e.estado_id != 4)
-        -- PROCURA, Procura y valores con espacios se consideran la misma área.
-        AND (UPPER(TRIM(COALESCE(e.area, ''))) = UPPER(TRIM($1)) OR e.area IS NULL)
+        ${areaFilter}
         AND (${conditions})
+        ${printerAvailabilityFilter}
       ORDER BY e.area, e.hostname, e.marca, e.modelo
-    `, [catalogArea.rows[0].nombre, ...terms]);
+    `, params);
     res.json(result.rows);
   } catch (err) {
     console.error('Error al consultar recursos de soporte:', err);

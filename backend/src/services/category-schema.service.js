@@ -24,7 +24,7 @@ const DEFAULT_CATEGORY_ATTRIBUTES = {
     { nombre: 'Almacenamiento', clave: 'disco_capacidad', tipo: 'texto' }, { nombre: 'Tipo de GPU', clave: 'gpu_tipo', tipo: 'texto' },
     { nombre: 'Modelo de GPU', clave: 'gpu_modelo', tipo: 'texto' }, { nombre: 'MAC Wi-Fi / red', clave: 'mac_wifi', tipo: 'texto' }
   ]),
-  2: withCommon([{ nombre: 'Tipo de impresora', clave: 'tipo_impresora', tipo: 'texto' }, { nombre: 'Conectividad', clave: 'conectividad', tipo: 'texto' }, { nombre: 'Impresión dúplex', clave: 'duplex', tipo: 'si_no' }]),
+  2: withCommon([{ nombre: 'Tipo de impresora', clave: 'tipo_impresora', tipo: 'texto' }, { nombre: 'Conectividad', clave: 'conectividad', tipo: 'texto' }, { nombre: 'Impresión dúplex', clave: 'duplex', tipo: 'si_no' }, { nombre: 'Disponible para reportar', clave: 'disponible_soporte', tipo: 'si_no' }]),
   3: withCommon([{ nombre: 'Tamaño de pantalla', clave: 'tamano_pantalla', tipo: 'texto' }, { nombre: 'Resolución', clave: 'resolucion', tipo: 'texto' }, { nombre: 'Anclaje / soporte', clave: 'anclaje', tipo: 'texto' }]),
   4: withCommon([{ nombre: 'Tipo de dispositivo', clave: 'tipo_redes', tipo: 'texto' }, { nombre: 'Cantidad de puertos', clave: 'puertos', tipo: 'numero' }, { nombre: 'Velocidad de red', clave: 'velocidad_red', tipo: 'texto' }, { nombre: 'MAC Wi-Fi / red', clave: 'mac_wifi', tipo: 'texto' }]),
   5: withCommon([{ nombre: 'Tipo de accesorio', clave: 'tipo_periferico', tipo: 'texto' }, { nombre: 'Conectividad', clave: 'conectividad', tipo: 'texto' }]),

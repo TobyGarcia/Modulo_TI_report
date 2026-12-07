@@ -209,7 +209,8 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
   const observationsAttribute = categoryAttributes.find(attribute => attribute.clave === 'observaciones');
 
   const renderCategoryAttribute = (attribute, options = {}) => {
-    const value = formData.atributos_categoria?.[attribute.clave] ?? '';
+    const savedValue = formData.atributos_categoria?.[attribute.clave] ?? '';
+    const value = attribute.clave === 'disponible_soporte' && savedValue === '' ? true : savedValue;
     const fieldClass = options.fullWidth ? 'md:col-span-3' : '';
     if (attribute.tipo === 'si_no') {
       return (

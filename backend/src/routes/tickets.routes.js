@@ -260,6 +260,8 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
       proyecto_nombre,
       numero_orden,
       area_solicitante,
+      area_afectada_id,
+      tipo_recurso,
       empresa,
       tipo_servicio,
       categoria_falla,
@@ -285,16 +287,43 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
     // corregirse para reflejar la solicitud sin permitir suplantación.
     let eqEmpId = parseInt(req.user.empleado_id, 10);
     let resolvedEquipmentId = equipo_id ? parseInt(equipo_id, 10) : null;
+    let areaAfectada = null;
     const clientAreaResult = await pool.query('SELECT area FROM empleados WHERE id = $1', [eqEmpId]);
     const clientArea = clientAreaResult.rows[0]?.area || null;
 
+    if (tipo_recurso === 'red_internet') {
+      if (resolvedEquipmentId) return res.status(400).json({ error: 'Para reportar red o internet selecciona un área, no un equipo' });
+      const areaId = Number(area_afectada_id);
+      if (!Number.isInteger(areaId) || areaId <= 0) return res.status(400).json({ error: 'Selecciona el área donde ocurre la falla de red o internet' });
+      const areaResult = await pool.query('SELECT nombre FROM catalogos_areas WHERE id = $1', [areaId]);
+      if (!areaResult.rows.length) return res.status(400).json({ error: 'El área seleccionada no está registrada en el catálogo' });
+      areaAfectada = areaResult.rows[0].nombre;
+    } else if (area_afectada_id) {
+      return res.status(400).json({ error: 'El área afectada sólo aplica a reportes de red o internet' });
+    }
+
     if (resolvedEquipmentId) {
-      const eqCheck = await pool.query('SELECT area, empresa, empleado_id FROM equipos WHERE id = $1', [resolvedEquipmentId]);
+      const eqCheck = await pool.query(`
+        SELECT e.area, e.empresa, e.empleado_id, e.estado_id, te.nombre AS tipo_equipo_nombre,
+               COALESCE(ec2.disponible_soporte, TRUE) AS disponible_soporte
+        FROM equipos e
+        LEFT JOIN tipos_equipo te ON te.id = e.tipo_equipo_id
+        LEFT JOIN equipos_categoria_2 ec2 ON ec2.equipo_id = e.id
+        WHERE e.id = $1
+      `, [resolvedEquipmentId]);
       if (eqCheck.rows.length > 0) {
         const equipment = eqCheck.rows[0];
+        const isPrinter = /impres/i.test(equipment.tipo_equipo_nombre || '');
+        const printerAvailable = equipment.disponible_soporte !== false && ![3, 4].includes(Number(equipment.estado_id));
+        if (isPrinter && !printerAvailable) {
+          return res.status(400).json({ error: 'La impresora seleccionada no está disponible para reportes' });
+        }
         const sameArea = clientArea && equipment.area && String(equipment.area).trim().toUpperCase() === String(clientArea).trim().toUpperCase();
-        if (equipment.empleado_id !== eqEmpId && !sameArea) {
+        if (!isPrinter && equipment.empleado_id !== eqEmpId && !sameArea) {
           return res.status(403).json({ error: 'Sólo puedes reportar tus equipos asignados o recursos de tu área' });
+        }
+        if (!isPrinter && [3, 4].includes(Number(equipment.estado_id))) {
+          return res.status(400).json({ error: 'El equipo seleccionado no está disponible para reportes' });
         }
         if (!eqArea) eqArea = eqCheck.rows[0].area;
         if (!eqEmpresa) eqEmpresa = eqCheck.rows[0].empresa;
@@ -318,6 +347,7 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
         proyecto_nombre,
         numero_orden,
         area_solicitante,
+        area_afectada,
         empresa,
         tipo_servicio,
         categoria_falla,
@@ -327,7 +357,7 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
         cliente_token_hash,
         base_id,
         estado
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'nuevo')
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, 'nuevo')
       RETURNING *;
     `;
 
@@ -342,6 +372,7 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
       proyecto_nombre ? proyecto_nombre.trim() : null,
       numero_orden ? numero_orden.trim() : null,
       eqArea || 'General',
+      areaAfectada,
       eqEmpresa || 'ITZ OIL & GAS',
       tipo_servicio || 'correctivo',
       categoria_falla || 'General',
@@ -470,7 +501,7 @@ router.get('/cliente/mis-tickets', authenticateToken, authorizeRoles('cliente'),
 
     const result = await pool.query(`
       SELECT
-        t.id, t.folio, t.solicitante_nombre, t.tipo_servicio, t.categoria_falla, t.descripcion_problema,
+        t.id, t.folio, t.solicitante_nombre, t.tipo_servicio, t.categoria_falla, t.descripcion_problema, t.area_afectada,
         t.prioridad, t.estado, t.tecnico_nombre, t.fecha_programada_atencion,
         t.fecha_abierto, t.fecha_inicio_atencion, t.fecha_resolucion, t.motivo_rechazo,
         t.diagnostico_tecnico, t.solucion_tecnico, t.calificacion_servicio, t.calificacion_pendiente, t.comentarios_cierre, t.created_at,

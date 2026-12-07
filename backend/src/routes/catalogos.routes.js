@@ -37,6 +37,18 @@ router.get('/', authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, re
   }
 });
 
+// Áreas registradas disponibles para que los clientes indiquen dónde ocurre
+// una falla de red o internet.
+router.get('/areas', authorizeRoles('cliente', 'admin', 'supervisor', 'tecnico'), async (_req, res) => {
+  try {
+    const areas = await pool.query('SELECT id, nombre FROM catalogos_areas ORDER BY nombre ASC');
+    res.json(areas.rows);
+  } catch (err) {
+    console.error('Error al consultar las áreas disponibles:', err);
+    res.status(500).json({ error: 'No fue posible consultar las áreas' });
+  }
+});
+
 // La edición de catálogos continúa limitada a la administración.
 router.use(authorizeRoles('admin'));
 

@@ -39,6 +39,7 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
       <p className="text-[11px] text-slate-500">
         {ticket.solicitante_nombre} · {ticket.area_solicitante || 'General'}
       </p>
+      {ticket.area_afectada && <p className="text-[11px] font-semibold text-indigo-700">Área con falla: {ticket.area_afectada}</p>}
       {ticket.tecnico_nombre && <p className="text-[11px] text-slate-700"><b>Técnico:</b> {ticket.tecnico_nombre}</p>}
       {elapsed && (
         <div className={`flex justify-between text-[11px] font-bold rounded-lg px-2 py-1.5 ${accent}`}>
@@ -551,6 +552,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
             <p>
               <b>Solicitante:</b> {selected.solicitante_nombre} · {selected.area_solicitante || 'General'}
             </p>
+            {selected.area_afectada && <p><b>Área donde ocurre la falla:</b> {selected.area_afectada}</p>}
             <p>
               <b>Solicitud:</b> {selected.categoria_falla}
             </p>
