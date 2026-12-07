@@ -68,36 +68,95 @@ export default function ClientPortal({ onBackRole }) {
   }));
   useEffect(() => { if (session?.user) setForm((old) => ({ ...old, nombre: session.user.nombre || old.nombre, area: session.user.area || old.area, puesto: session.user.puesto || old.puesto, email: session.user.email || old.email })); }, [session]);
   useEffect(() => { if (rateTicket) setRating(0); }, [rateTicket]);
-  useEffect(() => {
+  const loadFormOptions = useCallback(async ({ silent = false, resetSelection = false } = {}) => {
     if (!session?.token || !form.equipo) return;
     if (form.equipo === 'red_internet') {
       setEquipmentOptions([]);
-      set('equipo_id', '');
-      setAreaOptions([]);
-      set('area_afectada_id', '');
-      setAreaLoading(true);
-      fetch('/api/catalogos/areas', { headers: { Authorization: `Bearer ${session.token}` } })
-        .then((response) => response.ok ? response.json() : [])
-        .then((items) => setAreaOptions(Array.isArray(items) ? items : []))
-        .catch(() => setAreaOptions([]))
-        .finally(() => setAreaLoading(false));
+      if (resetSelection) {
+        set('equipo_id', '');
+        setAreaOptions([]);
+        set('area_afectada_id', '');
+      }
+      if (!silent) setAreaLoading(true);
+      try {
+        const response = await fetch('/api/catalogos/areas', {
+          headers: { Authorization: `Bearer ${session.token}` },
+          cache: 'no-store'
+        });
+        const items = response.ok ? await response.json() : [];
+        setAreaOptions(Array.isArray(items) ? items : []);
+      } catch {
+        if (!silent) setAreaOptions([]);
+      } finally {
+        if (!silent) setAreaLoading(false);
+      }
       return;
     }
-    setAreaOptions([]);
-    set('area_afectada_id', '');
+
+    if (resetSelection) {
+      setAreaOptions([]);
+      set('area_afectada_id', '');
+      setEquipmentOptions([]);
+      set('equipo_id', '');
+    }
     const endpoint = form.equipo === 'personal' ? '/api/equipos/mis-asignados' : `/api/equipos/recursos-soporte?recurso=${form.equipo}`;
-    setEquipmentLoading(true); setEquipmentOptions([]); set('equipo_id', '');
-    fetch(endpoint, { headers: { Authorization: `Bearer ${session.token}` } })
-      .then((response) => response.ok ? response.json() : [])
-      .then((items) => setEquipmentOptions(Array.isArray(items) ? items : []))
-      .catch(() => setEquipmentOptions([]))
-      .finally(() => setEquipmentLoading(false));
+    if (!silent) setEquipmentLoading(true);
+    try {
+      const response = await fetch(endpoint, {
+        headers: { Authorization: `Bearer ${session.token}` },
+        cache: 'no-store'
+      });
+      const items = response.ok ? await response.json() : [];
+      setEquipmentOptions(Array.isArray(items) ? items : []);
+    } catch {
+      if (!silent) setEquipmentOptions([]);
+    } finally {
+      if (!silent) setEquipmentLoading(false);
+    }
   }, [session?.token, form.equipo]);
+
+  useEffect(() => {
+    loadFormOptions({ silent: false, resetSelection: true });
+  }, [loadFormOptions]);
+
+  const refreshClientSession = useCallback(async () => {
+    if (!session?.token) return;
+    try {
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${session.token}` },
+        cache: 'no-store'
+      });
+      if (res.status === 401 || res.status === 403) {
+        clearChats();
+        window.SistemaQrAndroid?.stopBackgroundTicketPolling?.();
+        localStorage.removeItem('cliente_pin_session');
+        setSession(null);
+        return;
+      }
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.user && JSON.stringify(session.user) !== JSON.stringify(data.user)) {
+        const next = { token: session.token, user: data.user };
+        localStorage.setItem('cliente_pin_session', JSON.stringify(next));
+        setSession(next);
+      }
+    } catch {
+      // Ignorar fallos temporales de red al refrescar perfil del cliente.
+    }
+  }, [session?.token, session?.user, clearChats]);
+
   const load = useCallback(async ({ silent = false } = {}) => {
     if (!session?.token) return;
     if (!silent) setLoading(true);
     try {
-      const res = await fetch('/api/tickets/cliente/mis-tickets', { headers: { Authorization: `Bearer ${session.token}` } });
+      const res = await fetch('/api/tickets/cliente/mis-tickets', { headers: { Authorization: `Bearer ${session.token}` }, cache: 'no-store' });
+      if (res.status === 401 || res.status === 403) {
+        clearChats();
+        window.SistemaQrAndroid?.stopBackgroundTicketPolling?.();
+        localStorage.removeItem('cliente_pin_session');
+        setSession(null);
+        return;
+      }
       if (!res.ok) {
         if (!silent) setTickets([]);
         return;
@@ -148,7 +207,24 @@ export default function ClientPortal({ onBackRole }) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [session?.token]);
+  }, [session?.token, clearChats]);
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+    refreshClientSession();
+    const onVisibleOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        refreshClientSession();
+        loadFormOptions({ silent: true, resetSelection: false });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibleOrFocus);
+    window.addEventListener('focus', onVisibleOrFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibleOrFocus);
+      window.removeEventListener('focus', onVisibleOrFocus);
+    };
+  }, [session?.token, refreshClientSession, loadFormOptions]);
 
   useEffect(() => {
     prevStatusesRef.current = new Map();
@@ -235,7 +311,7 @@ export default function ClientPortal({ onBackRole }) {
   // Es una función de render, no un componente JSX: así no se desmonta el
   // input en cada pulsación y conserva el foco al escribir.
   const field = (id, label, required = true) => <label className="block text-xs font-bold text-slate-600">{label}<input required={required} type={id === 'telefono' ? 'tel' : id === 'email' ? 'email' : 'text'} inputMode={id === 'telefono' ? 'numeric' : undefined} maxLength={id === 'telefono' ? 10 : undefined} pattern={id === 'telefono' ? '[0-9]{10}' : undefined} value={form[id]} onChange={(e) => set(id, e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-2.5 font-normal focus:ring-2 focus:ring-blue-500 outline-none" /></label>;
-  if (!session?.token) return <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4"><form onSubmit={login} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4"><div className="text-center"><img src={logoITZ} alt="ITZ" className="w-14 h-14 bg-slate-50 rounded-xl p-1 mx-auto mb-3" /><h1 className="font-black text-lg">Mesa de Ayuda TI</h1><p className="text-xs text-slate-500 mt-1">Ingresa tu PIN para consultar y levantar tickets.</p></div>{loginError && <p role="alert" className="text-xs bg-red-50 text-red-700 p-3 rounded-xl">{loginError}</p>}<label className="block text-xs font-bold text-slate-600">PIN DE CLIENTE<div className="relative mt-1"><KeyRound className="absolute left-3 top-3 w-4 h-4 text-blue-600" /><input required autoFocus type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength="6" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="w-full border rounded-xl py-2.5 pl-9 text-center tracking-[0.4em] focus:ring-2 focus:ring-blue-500 outline-none" placeholder="••••••" /></div></label><button disabled={loading} className="w-full py-3 bg-blue-700 text-white rounded-xl text-sm font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none">{loading ? 'Validando…' : 'Entrar'}</button>{onBackRole && <button type="button" onClick={onBackRole} className="w-full text-xs font-bold text-slate-600 underline">Volver a elegir acceso</button>}</form></div>;
+  if (!session?.token) return <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4"><form onSubmit={login} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4"><div className="text-center"><img src={logoITZ} alt="ITZ" className="w-14 h-14 bg-slate-50 rounded-xl p-1 mx-auto mb-3" /><h1 className="font-black text-lg">Mesa de Ayuda TI</h1><p className="text-xs text-slate-500 mt-1">Ingresa tu PIN para consultar y levantar tickets.</p></div>{loginError && <p role="alert" className="text-xs bg-red-50 text-red-700 p-3 rounded-xl">{loginError}</p>}<label className="block text-xs font-bold text-slate-600">PIN DE CLIENTE<div className="relative mt-1"><KeyRound className="absolute left-3 top-3 w-4 h-4 text-blue-600" /><input required autoFocus type="password" inputMode="numeric" pattern="[0-9]{4}" maxLength="4" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} className="w-full border rounded-xl py-2.5 pl-9 text-center tracking-[0.4em] focus:ring-2 focus:ring-blue-500 outline-none" placeholder="••••" /></div></label><button disabled={loading} className="w-full py-3 bg-blue-700 text-white rounded-xl text-sm font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none">{loading ? 'Validando…' : 'Entrar'}</button>{onBackRole && <button type="button" onClick={onBackRole} className="w-full text-xs font-bold text-slate-600 underline">Volver a elegir acceso</button>}</form></div>;
   return <div className="min-h-screen bg-slate-50 text-slate-900 pb-12"><header className="sticky top-0 z-30 bg-[#2346b8] text-white shadow-sm"><div className="max-w-5xl mx-auto p-4 flex items-center justify-between gap-2"><div className="flex items-center gap-3 min-w-0"><img src={logoITZ} alt="ITZ" className="w-10 h-10 rounded-lg bg-white object-contain p-1 shrink-0" /><div className="min-w-0"><h1 className="font-bold leading-tight break-words">Mesa de Ayuda TI</h1><p className="text-xs font-semibold text-amber-300 leading-snug break-words">{session.user?.nombre || 'Empleado'}</p><p className="text-xs text-blue-100 leading-snug break-words">Reporta y da seguimiento a tu solicitud</p></div></div><div className="flex items-center gap-2 shrink-0">{(!voiceActivated || (!isEmbeddedIframe && notifPermission === 'default')) && <button type="button" onClick={enableVoiceAlerts} className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-white text-blue-900 text-xs font-black hover:bg-blue-50 transition focus-visible:ring-2 focus-visible:ring-white outline-none"><Volume2 className="w-4 h-4" /><span className="hidden sm:inline">Activar avisos de voz</span><span className="sm:hidden">Voz</span></button>}<button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg bg-white/15 focus-visible:ring-2 focus-visible:ring-white outline-none" title="Menú" aria-label="Menú"><Menu className="w-5 h-5" /></button><button onClick={logout} className="p-2 rounded-lg bg-red-500/80 focus-visible:ring-2 focus-visible:ring-white outline-none" title="Cerrar sesión" aria-label="Cerrar sesión"><LogOut className="w-5 h-5" /></button></div></div>{menuOpen && <div className="max-w-2xl mx-auto px-4 pb-3 flex gap-2"><button onClick={() => { setPage('inicio'); setMenuOpen(false); }} className="text-xs font-bold bg-white/15 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Inicio</button><button onClick={() => { setPage('tickets'); setMenuOpen(false); }} className="text-xs font-bold bg-white/15 px-3 py-2 rounded-lg focus-visible:ring-2 focus-visible:ring-white outline-none">Mis tickets</button></div>}</header><main className="max-w-7xl mx-auto p-4 space-y-4">
     {statusBanner && (
       <div

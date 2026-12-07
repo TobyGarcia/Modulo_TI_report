@@ -64,8 +64,8 @@ router.post('/login', loginRateLimit, async (req, res) => {
 router.post('/cliente-pin', loginRateLimit, async (req, res) => {
   try {
     const pin = String(req.body?.pin || '').trim();
-    if (!/^\d{6}$/.test(pin)) {
-      return res.status(400).json({ error: 'Ingresa un PIN de 6 dígitos' });
+    if (!/^\d{4}$/.test(pin)) {
+      return res.status(400).json({ error: 'Ingresa un PIN de 4 dígitos' });
     }
 
     const result = await pool.query(`
@@ -105,9 +105,52 @@ router.post('/cliente-pin', loginRateLimit, async (req, res) => {
   }
 });
 
-// GET /api/auth/me - Obtener información del usuario actual
-router.get('/me', authenticateToken, (req, res) => {
-  res.json({ user: req.user });
+// GET /api/auth/me - Obtener información vigente del usuario actual desde BD
+router.get('/me', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ error: 'Sesión inválida' });
+    }
+
+    const result = await pool.query(`
+      SELECT u.id, u.username, u.empleado_id,
+             e.role AS employee_role, e.nombre AS employee_nombre,
+             e.email, e.area, e.empresa, e.puesto, e.estado AS employee_estado
+      FROM usuarios u
+      JOIN empleados e ON e.id = u.empleado_id
+      WHERE u.id = $1 AND e.estado = 'activo'
+    `, [userId]);
+
+    if (result.rows.length === 0) {
+      return res.status(401).json({ error: 'Sesión inválida o cuenta inactiva' });
+    }
+
+    const row = result.rows[0];
+    const userPayload = row.employee_role === 'cliente'
+      ? {
+          id: row.id,
+          role: 'cliente',
+          nombre: row.employee_nombre,
+          empleado_id: row.empleado_id,
+          email: row.email,
+          area: row.area,
+          empresa: row.empresa,
+          puesto: row.puesto
+        }
+      : {
+          id: row.id,
+          username: row.username,
+          role: row.employee_role,
+          nombre: row.employee_nombre,
+          empleado_id: row.empleado_id
+        };
+
+    res.json({ user: userPayload });
+  } catch (err) {
+    console.error('Error al consultar sesión actual:', err);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  }
 });
 
 module.exports = router;

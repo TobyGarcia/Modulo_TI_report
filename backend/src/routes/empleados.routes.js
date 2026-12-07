@@ -126,7 +126,7 @@ router.post('/:id/generar-pin', authenticateToken, authorizeRoles('admin'), asyn
 
     const employee = employeeResult.rows[0];
     if (employee.role !== 'cliente') return res.status(400).json({ error: 'El PIN sólo aplica a personal con rol Cliente' });
-    const pin = String(crypto.randomInt(100000, 1000000));
+    const pin = String(crypto.randomInt(0, 10000).toString().padStart(4, '0'));
     const pinHash = await bcrypt.hash(pin, 10);
     const existing = await pool.query(
       "SELECT id FROM usuarios WHERE empleado_id = $1",

@@ -100,7 +100,7 @@ export default function UserManagement({ token, currentUser }) {
       setIsModalOpen(false);
       setEditingUser(null);
       if (data.generated_pin) {
-        window.alert(`Cuenta de cliente creada. Entrega este PIN de 6 dígitos al empleado: ${data.generated_pin}`);
+        window.alert(`Cuenta de cliente creada. Entrega este PIN de 4 dígitos al empleado: ${data.generated_pin}`);
       }
       fetchUsers();
     } catch (err) {
@@ -342,7 +342,7 @@ export default function UserManagement({ token, currentUser }) {
                     <option value="">Selecciona un empleado...</option>
                     {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.nombre} · {employee.area || 'General'}</option>)}
                   </select>
-                  <p className="text-[11px] text-blue-800">{editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 6 dígitos, asociado a los equipos que tenga asignados este empleado.'}</p>
+                  <p className="text-[11px] text-blue-800">{editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 4 dígitos, asociado a los equipos que tenga asignados este empleado.'}</p>
                 </div>
               )}
 

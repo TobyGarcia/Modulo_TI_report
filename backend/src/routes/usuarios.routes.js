@@ -7,7 +7,7 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth.middle
 const router = express.Router();
 
 function createClientPin() {
-  return String(crypto.randomInt(100000, 1000000));
+  return String(crypto.randomInt(0, 10000).toString().padStart(4, '0'));
 }
 
 // Todas las rutas de usuarios requieren autenticación previa
@@ -62,7 +62,7 @@ router.post('/', async (req, res) => {
       const existingClient = await pool.query("SELECT id FROM usuarios WHERE empleado_id = $1 AND role = 'cliente'", [employeeId]);
       if (existingClient.rows.length) return res.status(400).json({ error: 'Ese empleado ya tiene una cuenta de cliente' });
 
-      const generatedPin = /^\d{6}$/.test(String(pin || '')) ? String(pin) : createClientPin();
+      const generatedPin = /^\d{4}$/.test(String(pin || '')) ? String(pin) : createClientPin();
       const pinHash = await bcrypt.hash(generatedPin, 10);
       const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
       const clientUsername = `cliente_${employeeId}`;
