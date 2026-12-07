@@ -90,12 +90,23 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
         if (typeof extra === 'string') {
           try { extra = JSON.parse(extra); } catch (e) { extra = {}; }
         }
+        const rawAttrs = equipmentToEdit.atributos_categoria || {};
+        const mergedAttrs = { ...rawAttrs };
+        const hasVal = (v) => v !== undefined && v !== null && v !== '';
+        for (const [k, v] of Object.entries(extra)) {
+          if (!hasVal(mergedAttrs[k]) && hasVal(v)) mergedAttrs[k] = v;
+        }
+        for (const [k, v] of Object.entries(equipmentToEdit)) {
+          if (k !== 'atributos_categoria' && k !== 'especificaciones_extra' && !hasVal(mergedAttrs[k]) && hasVal(v)) {
+            mergedAttrs[k] = v;
+          }
+        }
         setFormData({
           ...INITIAL_FORM,
           ...equipmentToEdit,
           tipo_equipo_id: equipmentToEdit.tipo_equipo_id || 1,
           especificaciones_extra: extra,
-          atributos_categoria: equipmentToEdit.atributos_categoria || {}
+          atributos_categoria: mergedAttrs
         });
       } else {
         setFormData(INITIAL_FORM);
@@ -250,6 +261,9 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             onChange={handleCategoryAttributeChange}
             className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
             <option value="">Selecciona una opción</option>
+            {value && !ATTRIBUTE_OPTIONS[attribute.clave].includes(value) && (
+              <option value={value}>{value}</option>
+            )}
             {ATTRIBUTE_OPTIONS[attribute.clave].map(option => <option key={option} value={option}>{option}</option>)}
           </select>
         ) : (
@@ -355,6 +369,9 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
                 >
                   <option value="">Selecciona una empresa</option>
+                  {formData.empresa && !catalogos.empresas.some(emp => (emp.acronimo || emp.nombre) === formData.empresa) && (
+                    <option value={formData.empresa}>{formData.empresa}</option>
+                  )}
                   {catalogos.empresas.map(emp => <option key={emp.id} value={emp.acronimo || emp.nombre}>{emp.acronimo ? `${emp.acronimo} — ${emp.nombre}` : emp.nombre}</option>)}
                 </select>
               </div>

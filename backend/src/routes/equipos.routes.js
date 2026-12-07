@@ -30,9 +30,19 @@ async function attachCategoryAttributes(client, equipo) {
     `SELECT * FROM ${quoteIdentifier(tableName(equipo.tipo_equipo_id))} WHERE equipo_id = $1`, [equipo.id]
   );
   const values = detail.rows[0] || {};
+  let extra = equipo.especificaciones_extra || {};
+  if (typeof extra === 'string') {
+    try { extra = JSON.parse(extra); } catch { extra = {}; }
+  }
+  const hasVal = (v) => v !== undefined && v !== null && v !== '';
   return {
     ...equipo,
-    atributos_categoria: Object.fromEntries(attributes.rows.map(({ clave }) => [clave, values[clave] ?? '']))
+    atributos_categoria: Object.fromEntries(attributes.rows.map(({ clave }) => {
+      const resolved = hasVal(values[clave])
+        ? values[clave]
+        : (hasVal(equipo[clave]) ? equipo[clave] : (hasVal(extra[clave]) ? extra[clave] : ''));
+      return [clave, resolved];
+    }))
   };
 }
 
