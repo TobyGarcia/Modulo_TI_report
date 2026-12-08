@@ -441,7 +441,7 @@ export default function EmployeeManagement({ token }) {
               </div>
 
               {formData.role === 'cliente' ? (
-                <div className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] text-blue-800">El cliente ingresa a la PWA con un PIN de seis dígitos. Guárdalo desde la acción <strong>Asignar PIN</strong> después de crear el registro.</div>
+                <div className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-[11px] text-blue-800">El cliente ingresa a la PWA con un PIN de cuatro dígitos. Guárdalo desde la acción <strong>Asignar PIN</strong> después de crear el registro.</div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <div><label className="font-bold text-gray-700 block mb-1">Usuario *</label><input required={!editingEmployee} value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-indigo-500" placeholder="ej. j.tovar" /></div>

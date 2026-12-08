@@ -6,6 +6,7 @@ const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 const { createTicketReportPdf } = require('../utils/ticketReportPdf');
+const { sendTransactionalEmail, getTicketEmailLogs } = require('../services/email.service');
 
 const router = express.Router();
 
@@ -205,6 +206,134 @@ function notifyTeamsTicketStatus(ticket, { event, message, recipient = {}, extra
       ...extraTicket
     }
   });
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatMxDateTime(value) {
+  const date = value ? new Date(value) : new Date();
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'America/Mexico_City',
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }).format(date);
+}
+
+async function resolveTicketRecipient(ticket) {
+  let email = String(ticket?.solicitante_email || '').trim();
+  let name = String(ticket?.solicitante_nombre || '').trim();
+  if ((!email || !name) && ticket?.empleado_id) {
+    try {
+      const empRes = await pool.query('SELECT nombre, email FROM empleados WHERE id = $1 LIMIT 1', [ticket.empleado_id]);
+      if (empRes.rows[0]) {
+        if (!email && empRes.rows[0].email) email = String(empRes.rows[0].email).trim();
+        if (!name && empRes.rows[0].nombre) name = String(empRes.rows[0].nombre).trim();
+      }
+    } catch (err) {
+      console.warn('No se pudo consultar correo del empleado:', err.message);
+    }
+  }
+  return { email, name: name || 'Usuario' };
+}
+
+function notifyTicketEmail(ticket, { event, extra = {} }) {
+  if (!ticket?.id) return;
+  void (async () => {
+    try {
+      const to = await resolveTicketRecipient(ticket);
+      const folio = ticket.folio || `#${ticket.id}`;
+      const tecnico = ticket.tecnico_nombre || 'Equipo de TI';
+      const categoria = ticket.categoria_falla || 'Soporte Técnico';
+      const descripcion = ticket.descripcion_problema || '';
+
+      if (event === 'ticket_aceptado') {
+        const subject = `[Mesa de Ayuda TI] Ticket ${folio} aceptado y asignado`;
+        const fecha = formatMxDateTime(ticket.fecha_programada_atencion || ticket.fecha_asignado || ticket.fecha_abierto);
+        const htmlContent = `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
+            <div style="background:#17365d;color:#ffffff;padding:16px 20px">
+              <h2 style="margin:0;font-size:18px">Tu solicitud ha sido aceptada</h2>
+              <p style="margin:4px 0 0;font-size:13px;opacity:0.9">Folio: <strong>${escapeHtml(folio)}</strong></p>
+            </div>
+            <div style="padding:20px;font-size:14px;line-height:1.5">
+              <p>Hola <strong>${escapeHtml(to.name)}</strong>,</p>
+              <p>Te confirmamos que tu ticket de soporte ha sido aceptado y asignado para su atención.</p>
+              <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">
+                <tr><td style="padding:6px 0;color:#64748b;width:150px">Folio:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(folio)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b">Técnico asignado:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(tecnico)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b">Categoría:</td><td style="padding:6px 0">${escapeHtml(categoria)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b">Fecha de atención:</td><td style="padding:6px 0">${escapeHtml(fecha)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Descripción:</td><td style="padding:6px 0">${escapeHtml(descripcion)}</td></tr>
+              </table>
+              <p style="font-size:12px;color:#64748b;margin-top:20px">Este correo sirve como comprobante automático de seguimiento de Mesa de Ayuda TI.</p>
+            </div>
+          </div>`;
+        const textContent = `Hola ${to.name}, tu ticket ${folio} ha sido aceptado y asignado a ${tecnico}. Categoría: ${categoria}. Fecha: ${fecha}.`;
+        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent });
+        return;
+      }
+
+      if (event === 'ticket_finalizado') {
+        const fullRes = await pool.query(`
+          SELECT t.*, e.hostname AS equipo_hostname, e.marca AS equipo_marca,
+                 e.modelo AS equipo_modelo, e.serial AS equipo_serial, b.nombre AS base_nombre
+          FROM tickets_mantenimiento t
+          LEFT JOIN equipos e ON e.id = t.equipo_id
+          LEFT JOIN catalogos_bases b ON b.id = t.base_id
+          WHERE t.id = $1
+        `, [ticket.id]);
+        const fullTicket = fullRes.rows[0] || ticket;
+        const diagnostico = extra.diagnostico || fullTicket.diagnostico_tecnico || 'Atendido';
+        const solucion = extra.solucion || fullTicket.solucion_tecnico || 'Servicio completado';
+        const fechaCierre = formatMxDateTime(fullTicket.fecha_resolucion || new Date());
+
+        let attachments = [];
+        try {
+          const pdfBuffer = createTicketReportPdf(fullTicket, { allowUnrated: true });
+          const safeFolio = String(folio).replace(/[^a-zA-Z0-9_-]/g, '_');
+          attachments = [{
+            name: `Reporte-Ticket-${safeFolio}.pdf`,
+            contentType: 'application/pdf',
+            contentBase64: pdfBuffer.toString('base64')
+          }];
+        } catch (pdfErr) {
+          console.warn(`No se pudo generar el PDF adjunto para ticket ${folio}:`, pdfErr.message);
+        }
+
+        const subject = `[Mesa de Ayuda TI] Ticket ${folio} finalizado — Documento adjunto`;
+        const htmlContent = `
+          <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
+            <div style="background:#0f766e;color:#ffffff;padding:16px 20px">
+              <h2 style="margin:0;font-size:18px">Tu solicitud ha sido finalizada</h2>
+              <p style="margin:4px 0 0;font-size:13px;opacity:0.9">Folio: <strong>${escapeHtml(folio)}</strong></p>
+            </div>
+            <div style="padding:20px;font-size:14px;line-height:1.5">
+              <p>Hola <strong>${escapeHtml(to.name)}</strong>,</p>
+              <p>Tu ticket de soporte fue atendido y cerrado. Adjuntamos el documento oficial de finalización en PDF como evidencia del servicio.</p>
+              <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">
+                <tr><td style="padding:6px 0;color:#64748b;width:150px">Folio:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(folio)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b">Técnico:</td><td style="padding:6px 0">${escapeHtml(tecnico)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b">Fecha de cierre:</td><td style="padding:6px 0">${escapeHtml(fechaCierre)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Diagnóstico:</td><td style="padding:6px 0">${escapeHtml(diagnostico)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Solución:</td><td style="padding:6px 0">${escapeHtml(solucion)}</td></tr>
+              </table>
+              <p style="font-size:12px;color:#64748b;margin-top:20px">Recuerda que puedes calificar la atención recibida desde el portal de Mesa de Ayuda TI.</p>
+            </div>
+          </div>`;
+        const textContent = `Hola ${to.name}, tu ticket ${folio} fue finalizado por ${tecnico} el ${fechaCierre}. Diagnóstico: ${diagnostico}. Solución: ${solucion}. Se adjunta el PDF del reporte.`;
+        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent, attachments });
+      }
+    } catch (err) {
+      console.warn('Error en notifyTicketEmail:', err.message);
+    }
+  })();
 }
 
 function validatePublicTicket({ solicitante_nombre, solicitante_email, descripcion_problema, fotos_evidencia }) {
@@ -618,6 +747,7 @@ router.put('/:id/tomar', authenticateToken, authorizeRoles('admin', 'supervisor'
       event: 'ticket_aceptado',
       message: 'Tu orden ha sido aceptada'
     });
+    notifyTicketEmail(ticket, { event: 'ticket_aceptado' });
     res.json({ message: 'Ticket abierto y asignado a tu bandeja', ticket });
   } catch (err) {
     console.error('Error al tomar ticket:', err);
@@ -993,6 +1123,7 @@ router.put('/:id/aprobar-asignar', authenticateToken, authorizeRoles('admin', 's
       event: 'ticket_aceptado',
       message: 'Tu orden ha sido aceptada'
     });
+    notifyTicketEmail(result.rows[0], { event: 'ticket_aceptado' });
 
     res.json({
       message: 'Ticket aprobado y asignado correctamente',
@@ -1121,6 +1252,7 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
         });
       } catch (notificationErr) { console.warn('Ticket finalizado, pero no se envió la notificación:', notificationErr.message); }
     })();
+    notifyTicketEmail(ticket, { event: 'ticket_finalizado', extra: { diagnostico, solucion } });
     res.json({ message: 'Ticket finalizado y enviado al cliente para su confirmación', ticket });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
@@ -1258,6 +1390,10 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
       event: 'ticket_resuelto',
       message: 'Tu ticket ha sido cerrado. Califica el servicio para crear otro.'
     });
+    notifyTicketEmail(updRes.rows[0], {
+      event: 'ticket_finalizado',
+      extra: { diagnostico: diagnostico_tecnico, solucion: trabajo_realizado }
+    });
     res.json({
       message: 'Ticket resuelto y reporte de mantenimiento SGI generado con éxito',
       ticket: updRes.rows[0],
@@ -1327,6 +1463,19 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
     res.status(500).json({ error: 'Error al registrar calificación' });
   } finally {
     if (client) client.release();
+  }
+});
+
+// Historial de correos enviados para auditoría y evidencia de KPI
+router.get('/:id/emails', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    const ticketId = parseInt(req.params.id, 10);
+    if (!ticketId) return res.status(400).json({ error: 'ID de ticket inválido' });
+    const logs = await getTicketEmailLogs(ticketId);
+    res.json(logs);
+  } catch (err) {
+    console.error('Error al consultar historial de correos del ticket:', err);
+    res.status(500).json({ error: 'No fue posible consultar el historial de correos' });
   }
 });
 

@@ -224,31 +224,45 @@ export default function App() {
     if (!token) return;
     const controller = new AbortController();
 
-    fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (res.status === 401 || res.status === 403) {
-          setToken(null);
-          setUser(null);
-          clearAuthSession();
-          return;
-        }
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data?.user) {
-          setUser(data.user);
-          setAuthSession(token, data.user);
-        }
+    const verifySession = () => {
+      fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: controller.signal,
       })
-      .catch((err) => {
-        if (err.name !== 'AbortError') {
-          console.error('Error al verificar sesión:', err);
-        }
-      });
+        .then(async (res) => {
+          if (res.status === 401 || res.status === 403) {
+            setToken(null);
+            setUser(null);
+            clearAuthSession();
+            return;
+          }
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data?.user) {
+            setUser(data.user);
+            setAuthSession(token, data.user);
+          }
+        })
+        .catch((err) => {
+          if (err.name !== 'AbortError') {
+            console.error('Error al verificar sesión:', err);
+          }
+        });
+    };
 
-    return () => controller.abort();
+    verifySession();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') verifySession();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', verifySession);
+
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', verifySession);
+    };
   }, [token]);
 
   useEffect(() => {

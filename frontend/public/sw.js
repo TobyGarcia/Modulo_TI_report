@@ -1,7 +1,7 @@
 // Service Worker para Sistema QR Multi-PWA
 // Incrementar este identificador en cada despliegue que cambie la interfaz.
 // Así las PWAs instaladas descartan los archivos de la versión anterior.
-const CACHE_NAME = 'sistemaqr-v9';
+const CACHE_NAME = 'sistemaqr-v10';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -46,9 +46,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network First, fallback a caché
+  // Network First, fallback a caché (evita caché HTTP en navegaciones)
+  const networkFetch = event.request.mode === 'navigate'
+    ? fetch(event.request, { cache: 'no-cache' })
+    : fetch(event.request);
+
   event.respondWith(
-    fetch(event.request)
+    networkFetch
       .then((networkResponse) => {
         if (networkResponse && networkResponse.status === 200 && event.request.method === 'GET') {
           const responseToCache = networkResponse.clone();

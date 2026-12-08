@@ -24,9 +24,12 @@ const completionDateParts = (value) => {
   return { day, month, year };
 };
 
-function createTicketReportPdf(ticket) {
-  const rating = Number(ticket?.calificacion_servicio);
-  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new Error('El reporte requiere una calificación de 1 a 5');
+function createTicketReportPdf(ticket, options = {}) {
+  const { allowUnrated = false } = options;
+  const parsedRating = Number(ticket?.calificacion_servicio);
+  const hasValidRating = Number.isInteger(parsedRating) && parsedRating >= 1 && parsedRating <= 5;
+  if (!allowUnrated && !hasValidRating) throw new Error('El reporte requiere una calificación de 1 a 5');
+  const rating = hasValidRating ? parsedRating : 0;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true });
   const margin = 12, width = doc.internal.pageSize.getWidth(), height = doc.internal.pageSize.getHeight();
   const body = width - 2 * margin;

@@ -81,6 +81,7 @@ export default function PwaUpdatePrompt() {
 
     const checkBuildVersion = async () => {
       try {
+        registrationRef.current?.update?.().catch(() => {});
         const response = await fetch(`/version.json?check=${Date.now()}`, { cache: 'no-store' });
         if (!response.ok) return;
         const { version } = await response.json();
