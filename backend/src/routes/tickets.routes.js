@@ -283,20 +283,26 @@ function notifyTicketEmail(ticket, { event, extra = {} }) {
       if (event === 'ticket_finalizado') {
         const fullRes = await pool.query(`
           SELECT t.*, e.hostname AS equipo_hostname, e.marca AS equipo_marca,
-                 e.modelo AS equipo_modelo, e.serial AS equipo_serial, b.nombre AS base_nombre
+                 e.modelo AS equipo_modelo, e.serial AS equipo_serial, b.nombre AS base_nombre,
+                 r.pdf AS reporte_pdf
           FROM tickets_mantenimiento t
           LEFT JOIN equipos e ON e.id = t.equipo_id
           LEFT JOIN catalogos_bases b ON b.id = t.base_id
+          LEFT JOIN reportes_tickets r ON r.ticket_id = t.id
           WHERE t.id = $1
         `, [ticket.id]);
         const fullTicket = fullRes.rows[0] || ticket;
         const diagnostico = extra.diagnostico || fullTicket.diagnostico_tecnico || 'Atendido';
         const solucion = extra.solucion || fullTicket.solucion_tecnico || 'Servicio completado';
-        const fechaCierre = formatMxDateTime(fullTicket.fecha_resolucion || new Date());
+        const fechaCierre = formatMxDateTime(fullTicket.fecha_calificacion || fullTicket.fecha_resolucion || new Date());
+        const calificacion = fullTicket.calificacion_servicio ? `${fullTicket.calificacion_servicio} / 5` : 'Registrada';
+        const comentarios = fullTicket.comentarios_cierre || 'Sin comentarios adicionales';
 
         let attachments = [];
         try {
-          const pdfBuffer = createTicketReportPdf(fullTicket, { allowUnrated: true });
+          const pdfBuffer = fullTicket.reporte_pdf
+            ? Buffer.from(fullTicket.reporte_pdf)
+            : createTicketReportPdf(fullTicket, { allowUnrated: true });
           const safeFolio = String(folio).replace(/[^a-zA-Z0-9_-]/g, '_');
           attachments = [{
             name: `Reporte-Ticket-${safeFolio}.pdf`,
@@ -307,27 +313,29 @@ function notifyTicketEmail(ticket, { event, extra = {} }) {
           console.warn(`No se pudo generar el PDF adjunto para ticket ${folio}:`, pdfErr.message);
         }
 
-        const subject = `[Mesa de Ayuda TI] Ticket ${folio} finalizado — Documento adjunto`;
+        const subject = `[Mesa de Ayuda TI] Ticket ${folio} finalizado y calificado — Documento R4PTI1 adjunto`;
         const htmlContent = `
           <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
             <div style="background:#0f766e;color:#ffffff;padding:16px 20px">
-              <h2 style="margin:0;font-size:18px">Tu solicitud ha sido finalizada</h2>
+              <h2 style="margin:0;font-size:18px">Ticket finalizado y documentado</h2>
               <p style="margin:4px 0 0;font-size:13px;opacity:0.9">Folio: <strong>${escapeHtml(folio)}</strong></p>
             </div>
             <div style="padding:20px;font-size:14px;line-height:1.5">
               <p>Hola <strong>${escapeHtml(to.name)}</strong>,</p>
-              <p>Tu ticket de soporte fue atendido y cerrado. Adjuntamos el documento oficial de finalización en PDF como evidencia del servicio.</p>
+              <p>Gracias por confirmar y calificar la atención. Adjuntamos el documento oficial completo (<strong>R4PTI1</strong>) en PDF, listo para imprimir y recabar firmas, como evidencia de cierre del ticket.</p>
               <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">
                 <tr><td style="padding:6px 0;color:#64748b;width:150px">Folio:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(folio)}</td></tr>
                 <tr><td style="padding:6px 0;color:#64748b">Técnico:</td><td style="padding:6px 0">${escapeHtml(tecnico)}</td></tr>
                 <tr><td style="padding:6px 0;color:#64748b">Fecha de cierre:</td><td style="padding:6px 0">${escapeHtml(fechaCierre)}</td></tr>
                 <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Diagnóstico:</td><td style="padding:6px 0">${escapeHtml(diagnostico)}</td></tr>
                 <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Solución:</td><td style="padding:6px 0">${escapeHtml(solucion)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b">Calificación:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(calificacion)}</td></tr>
+                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Comentarios:</td><td style="padding:6px 0">${escapeHtml(comentarios)}</td></tr>
               </table>
-              <p style="font-size:12px;color:#64748b;margin-top:20px">Recuerda que puedes calificar la atención recibida desde el portal de Mesa de Ayuda TI.</p>
+              <p style="font-size:12px;color:#64748b;margin-top:20px">Este correo y el PDF adjunto quedan registrados como evidencia oficial de finalización de Mesa de Ayuda TI.</p>
             </div>
           </div>`;
-        const textContent = `Hola ${to.name}, tu ticket ${folio} fue finalizado por ${tecnico} el ${fechaCierre}. Diagnóstico: ${diagnostico}. Solución: ${solucion}. Se adjunta el PDF del reporte.`;
+        const textContent = `Hola ${to.name}, tu ticket ${folio} fue finalizado y calificado (${calificacion}) el ${fechaCierre}. Técnico: ${tecnico}. Diagnóstico: ${diagnostico}. Solución: ${solucion}. Comentarios: ${comentarios}. Se adjunta el PDF oficial R4PTI1 listo para imprimir y recabar firmas.`;
         await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent, attachments });
       }
     } catch (err) {
@@ -704,6 +712,7 @@ router.post('/cliente/:id/calificar', authenticateToken, authorizeRoles('cliente
     }
     await saveRatedTicketReport(client, result.rows[0].id);
     await client.query('COMMIT');
+    notifyTicketEmail(result.rows[0], { event: 'ticket_finalizado' });
     res.json({ message: '¡Muchas gracias! Tu calificación y comentarios han sido registrados.', ticket: result.rows[0] });
   } catch (err) {
     if (client) await client.query('ROLLBACK');
@@ -1252,7 +1261,6 @@ router.post('/:id/finalizar', authenticateToken, authorizeRoles('admin', 'superv
         });
       } catch (notificationErr) { console.warn('Ticket finalizado, pero no se envió la notificación:', notificationErr.message); }
     })();
-    notifyTicketEmail(ticket, { event: 'ticket_finalizado', extra: { diagnostico, solucion } });
     res.json({ message: 'Ticket finalizado y enviado al cliente para su confirmación', ticket });
   } catch (err) {
     if (client) await client.query('ROLLBACK').catch(() => {});
@@ -1390,10 +1398,6 @@ router.post('/:id/resolver', authenticateToken, authorizeRoles('admin', 'supervi
       event: 'ticket_resuelto',
       message: 'Tu ticket ha sido cerrado. Califica el servicio para crear otro.'
     });
-    notifyTicketEmail(updRes.rows[0], {
-      event: 'ticket_finalizado',
-      extra: { diagnostico: diagnostico_tecnico, solucion: trabajo_realizado }
-    });
     res.json({
       message: 'Ticket resuelto y reporte de mantenimiento SGI generado con éxito',
       ticket: updRes.rows[0],
@@ -1452,6 +1456,7 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
 
     await saveRatedTicketReport(client, result.rows[0].id);
     await client.query('COMMIT');
+    notifyTicketEmail(result.rows[0], { event: 'ticket_finalizado' });
 
     res.json({
       message: '¡Muchas gracias! Tu calificación y comentarios han sido registrados.',
