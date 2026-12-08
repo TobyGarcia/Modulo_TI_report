@@ -1466,6 +1466,34 @@ router.post('/:id/calificar', publicTicketReadRateLimit, async (req, res) => {
   }
 });
 
+// Endpoint de prueba para verificar configuración de correo (Brevo / M365) desde admin
+router.post('/test-email', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  try {
+    const email = String(req.body?.to || '').trim();
+    const nombre = String(req.body?.nombre || 'Usuario de prueba').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Indica un correo destino válido en el campo "to"' });
+    }
+    const result = await sendTransactionalEmail({
+      evento: 'prueba_manual',
+      to: { email, name: nombre },
+      subject: '[Mesa de Ayuda TI] Correo de prueba — Sistema QR',
+      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px">
+        <h2 style="margin:0 0 8px;color:#17365d">Prueba de correo exitosa</h2>
+        <p style="margin:0 0 12px;color:#334155">Hola <strong>${escapeHtml(nombre)}</strong>,</p>
+        <p style="margin:0;color:#334155">Este es un correo de prueba enviado desde <strong>Sistema QR / Mesa de Ayuda TI</strong>.</p>
+      </div>`,
+      textContent: `Hola ${nombre}, este es un correo de prueba enviado desde Sistema QR / Mesa de Ayuda TI.`
+    });
+    if (result.error) return res.status(502).json({ error: result.error, result });
+    if (result.skipped) return res.status(400).json({ error: result.reason || 'Envío omitido', result });
+    res.json({ message: 'Correo de prueba enviado correctamente', result });
+  } catch (err) {
+    console.error('Error al enviar correo de prueba:', err);
+    res.status(500).json({ error: err.message || 'No fue posible enviar el correo de prueba' });
+  }
+});
+
 // Historial de correos enviados para auditoría y evidencia de KPI
 router.get('/:id/emails', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
