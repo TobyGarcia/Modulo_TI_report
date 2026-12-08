@@ -69,18 +69,6 @@ export default function TopBar({ activeTab, setActiveTab, user, onLogout }) {
           </button>
 
           <button
-            onClick={() => setActiveTab('salidas')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'salidas'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <ExternalLink className="w-4 h-4 text-[#c68a1d]" />
-            <span>Salidas Equipos</span>
-          </button>
-
-          <button
             onClick={() => setActiveTab('m365')}
             className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
               activeTab === 'm365'

@@ -329,7 +329,7 @@ export default function CatalogosView({ token }) {
       )}
 
       {/* Navegación por Sub-Pestañas */}
-      <div className="flex space-x-2 border-b border-gray-200 pb-2 overflow-x-auto">
+      <div className="flex space-x-2 border-b border-gray-200 pb-2 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveSubTab('tipos')}
           className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
@@ -586,7 +586,7 @@ export default function CatalogosView({ token }) {
               }</span>
             </div>
 
-            <div className="divide-y divide-gray-100 max-h-[500px] overflow-y-auto">
+            <div className="divide-y divide-gray-100 max-h-[500px] overflow-y-auto no-scrollbar">
               {activeSubTab === 'tipos' && (
                 catalogos.tipos_equipo.length === 0 ? (
                   <p className="p-8 text-center text-xs text-gray-400">No hay tipos de equipo registrados.</p>

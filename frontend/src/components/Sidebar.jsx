@@ -34,12 +34,11 @@ export default function Sidebar({
     { id: 'inicio', label: 'Inicio', icon: LayoutDashboard },
     { id: 'tickets', label: 'Tickets Mesa de Ayuda', icon: Ticket },
     { id: 'inventory', label: 'Inventario Equipos', icon: Monitor },
-    { id: 'insumos', label: 'Insumos & Consumos', icon: Package },
+    { id: 'insumos', label: 'Insumos & Consumos', icon: Package, badge: 'BETA' },
     { id: 'catalogos', label: 'Catálogos', icon: FolderTree },
     { id: 'empleados', label: 'Personal', icon: UserPlus },
     { id: 'agenda', label: 'Agenda', icon: ClipboardList },
     { id: 'bitacora', label: 'Bitácora mensual', icon: ClipboardList },
-    { id: 'salidas', label: 'Salidas Equipos', icon: ExternalLink },
     { id: 'm365', label: 'Cuentas M365', icon: Mail },
   ];
 
@@ -133,7 +132,22 @@ export default function Sidebar({
                   } ${isCollapsed && !isMobileOpen ? 'justify-center px-0' : ''}`}
                 >
                   <Icon className={`w-5 h-5 shrink-0 ${isActive ? 'text-black' : 'text-[#c68a1d]'}`} />
-                  {(!isCollapsed || isMobileOpen) && <span className="truncate">{item.label}</span>}
+                  {(!isCollapsed || isMobileOpen) && (
+                    <span className="flex items-center justify-between gap-2 flex-1 min-w-0">
+                      <span className="truncate">{item.label}</span>
+                      {item.badge && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider uppercase shrink-0 ${
+                            isActive
+                              ? 'bg-black text-[#e6b520]'
+                              : 'bg-amber-500/20 text-[#e6b520] border border-amber-500/40'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </span>
+                  )}
                 </button>
               );
             })}

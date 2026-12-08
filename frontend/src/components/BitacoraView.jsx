@@ -583,7 +583,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
               <p className="text-xs text-slate-400">Utiliza el botón "Agendar Mantenimiento" para registrar la siguiente fecha preventiva.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto no-scrollbar">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 uppercase text-[11px] font-bold text-slate-500 border-b border-slate-200">
                   <tr>
@@ -661,7 +661,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                   {completados.filter(m => m.tipo_mantenimiento === 'preventivo').length}
                 </span>
               </div>
-              <div className="p-3 divide-y divide-slate-200 max-h-[600px] overflow-y-auto">
+              <div className="p-3 divide-y divide-slate-200 max-h-[600px] overflow-y-auto no-scrollbar">
                 {completados.filter(m => m.tipo_mantenimiento === 'preventivo').length === 0 ? (
                   <p className="text-xs text-slate-400 text-center py-6">Sin registros de mantenimiento preventivo.</p>
                 ) : (
@@ -699,7 +699,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                   {completados.filter(m => m.tipo_mantenimiento === 'correctivo').length}
                 </span>
               </div>
-              <div className="p-3 divide-y divide-slate-200 max-h-[600px] overflow-y-auto">
+              <div className="p-3 divide-y divide-slate-200 max-h-[600px] overflow-y-auto no-scrollbar">
                 {completados.filter(m => m.tipo_mantenimiento === 'correctivo').length === 0 ? (
                   <p className="text-xs text-slate-400 text-center py-6">Sin registros de mantenimiento correctivo.</p>
                 ) : (
@@ -753,7 +753,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
               <p className="text-xs text-slate-400">Los movimientos realizados desde la app móvil o el inventario aparecerán aquí.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto no-scrollbar">
               <table className="w-full text-left text-xs text-slate-700">
                 <thead className="bg-slate-50 uppercase text-[11px] font-bold text-slate-500 border-b border-slate-200">
                   <tr>

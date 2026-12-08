@@ -16,7 +16,8 @@
   }
 }
 
-/* Ocultar barras de desplazamiento en todos los modales manteniendo el scroll con rueda, trackpad y táctil */
+/* Ocultar barras de desplazamiento manteniendo el scroll con rueda, trackpad y táctil */
+.no-scrollbar,
 [data-modal-overlay],
 [data-modal-overlay] *,
 [role="dialog"],
@@ -27,6 +28,7 @@
 }
 
 @supports not (scrollbar-width: none) {
+  .no-scrollbar::-webkit-scrollbar,
   [data-modal-overlay]::-webkit-scrollbar,
   [data-modal-overlay] *::-webkit-scrollbar,
   [role="dialog"]::-webkit-scrollbar,

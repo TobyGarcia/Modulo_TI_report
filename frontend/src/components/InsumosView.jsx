@@ -459,8 +459,10 @@ export default function InsumosView({ token: tokenProp, user }) {
             <Package className="w-7 h-7 stroke-[2.5]" />
           </div>
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-2">
-              Inventario de Insumos <span className="text-[#e6b520] text-sm font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30">Control & Recetas</span>
+            <h1 className="text-2xl font-black tracking-tight text-white flex flex-wrap items-center gap-2">
+              Inventario de Insumos
+              <span className="text-[#e6b520] text-sm font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30">Control & Recetas</span>
+              <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#e6b520] text-black shadow-sm">Beta</span>
             </h1>
             <p className="text-xs text-neutral-400 font-medium mt-0.5">
               Administración de materiales, recetas de mantenimiento y control de consumos por área.

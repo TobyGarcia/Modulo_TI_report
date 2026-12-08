@@ -136,7 +136,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
       </div>
 
       {/* Grid del Calendario (Días de la semana y Celdas) */}
-      <div className="overflow-x-auto pb-1">
+      <div className="overflow-x-auto pb-1 no-scrollbar">
         <div className="min-w-[640px] space-y-4">
           <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-gray-600 uppercase tracking-wider py-2 bg-gray-50 rounded-xl border">
             {dayNames.map((d, idx) => (
@@ -190,7 +190,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
               </div>
 
               {/* Contenido de Citas del Día */}
-              <div className="flex-1 overflow-y-auto space-y-1 my-1 pr-0.5 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto space-y-1 my-1 pr-0.5 no-scrollbar">
                 {maintsForDay.map((m) => {
                   const isCancelado = m.estado === 'cancelado';
                   const isProgramado = m.estado === 'programado';
