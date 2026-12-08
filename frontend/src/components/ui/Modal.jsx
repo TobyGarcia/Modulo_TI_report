@@ -130,6 +130,7 @@ export default function Modal({
 
   return (
     <div
+      data-modal-overlay=""
       className={overlayClassName}
       onMouseDown={handleBackdropMouseDown}
       onClick={handleBackdropClick}

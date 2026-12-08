@@ -16,6 +16,89 @@
   }
 }
 
+/* Ocultar barras de desplazamiento en todos los modales manteniendo el scroll con rueda, trackpad y táctil */
+[data-modal-overlay],
+[data-modal-overlay] *,
+[role="dialog"],
+[role="dialog"] *,
+.fixed.inset-0,
+.fixed.inset-0 * {
+  scrollbar-width: none;
+}
+
+@supports not (scrollbar-width: none) {
+  [data-modal-overlay]::-webkit-scrollbar,
+  [data-modal-overlay] *::-webkit-scrollbar,
+  [role="dialog"]::-webkit-scrollbar,
+  [role="dialog"] *::-webkit-scrollbar,
+  .fixed.inset-0::-webkit-scrollbar,
+  .fixed.inset-0 *::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Tabla responsiva de Personal */
+.employee-table-wrapper {
+  container-type: inline-size;
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+@container (width < 820px) {
+  .employee-table,
+  .employee-table thead,
+  .employee-table tbody,
+  .employee-table tr,
+  .employee-table th,
+  .employee-table td {
+    display: block;
+  }
+
+  .employee-table thead {
+    display: none;
+  }
+
+  .employee-table tbody {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .employee-table tr {
+    border: 1px solid #e5e7eb;
+    border-radius: 0.875rem;
+    padding: 0.75rem;
+    background: #ffffff;
+  }
+
+  .employee-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.4rem 0;
+    border-bottom: 1px solid #f3f4f6;
+    text-align: right;
+  }
+
+  .employee-table td:last-child {
+    border-bottom: 0;
+    padding-top: 0.6rem;
+    justify-content: flex-end;
+  }
+
+  .employee-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    text-align: left;
+    flex-shrink: 0;
+  }
+}
+
 @media print {
   body {
     background-color: white !important;
