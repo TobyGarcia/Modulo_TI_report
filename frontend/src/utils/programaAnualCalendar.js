@@ -73,12 +73,10 @@ export function computeProgramaSummary({ anio, categorias = [], celdas = [], rea
   for (const monthInfo of grid) {
     let monthPlan = 0;
     let monthReal = 0;
-    let monthCumplido = 0;
 
     for (const w of monthInfo.semanas) {
       let weekPlan = 0;
       let weekReal = 0;
-      let weekCumplido = 0;
 
       for (const cat of categorias) {
         const key = `${cat.id}-${monthInfo.mes}-${w.semana}`;
@@ -90,16 +88,15 @@ export function computeProgramaSummary({ anio, categorias = [], celdas = [], rea
 
         if (hasPlan) weekPlan += 1;
         if (hasReal) weekReal += 1;
-        if (hasPlan && hasReal) weekCumplido += 1;
       }
 
-      weeklyStats[`${monthInfo.mes}-${w.semana}`] = { plan: weekPlan, real: weekReal, cumplido: weekCumplido };
+      weeklyStats[`${monthInfo.mes}-${w.semana}`] = { plan: weekPlan, real: weekReal };
       monthPlan += weekPlan;
       monthReal += weekReal;
-      monthCumplido += weekCumplido;
     }
 
-    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthCumplido / monthPlan) * 100)) : null;
+    const monthCumplido = Math.min(monthPlan, monthReal);
+    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthReal / monthPlan) * 100)) : null;
     monthlyStats[monthInfo.mes] = { plan: monthPlan, real: monthReal, cumplido: monthCumplido, cumplimiento };
     annualPlan += monthPlan;
     annualReal += monthReal;
