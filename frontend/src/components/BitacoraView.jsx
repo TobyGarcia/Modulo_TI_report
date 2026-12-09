@@ -35,6 +35,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const [mantenimientos, setMantenimientos] = useState([]);
   const [equipos, setEquipos] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [technicians, setTechnicians] = useState([]);
   const [historialAsignaciones, setHistorialAsignaciones] = useState([]);
   const [reportesTickets, setReportesTickets] = useState([]);
   const [reportesError, setReportesError] = useState('');
@@ -97,6 +98,20 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       if (res.ok) setEmployees(await res.json());
     } catch (e) {
       console.error('Error al obtener empleados:', e);
+    }
+  };
+
+  const fetchTechnicians = async () => {
+    try {
+      const res = await fetch('/api/usuarios/tecnicos', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setTechnicians(Array.isArray(data) ? data : []);
+      }
+    } catch (e) {
+      console.error('Error al obtener técnicos:', e);
     }
   };
 
@@ -164,6 +179,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
     fetchMantenimientos();
     fetchEquipos();
     fetchEmployees();
+    fetchTechnicians();
     fetchHistorialAsignaciones();
   }, [token]);
 
@@ -838,6 +854,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
         equipment={selectedEquipment}
         equiposList={equipos}
         employees={employees}
+        technicians={technicians}
         currentUser={currentUser}
         initialDate={selectedDateForSchedule}
         existingSchedule={existingScheduleToEdit}
