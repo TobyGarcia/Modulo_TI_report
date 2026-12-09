@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarPlus, CheckCircle2, Save, X } from 'lucide-react';
+import { Calendar, CalendarPlus, CheckCircle2, Edit3, Save, X } from 'lucide-react';
 import Modal from './ui/Modal';
 import { MONTH_NAMES, TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
 
@@ -18,9 +18,11 @@ export default function ProgramaAnualCellModal({
   mes,
   weekInfo,
   cellData,
+  planData,
   realData,
   onSaveCell,
   onScheduleInCalendar,
+  onEditMaintenance,
   saving = false
 }) {
   const [planTarea, setPlanTarea] = useState('');
@@ -36,6 +38,7 @@ export default function ProgramaAnualCellModal({
 
   if (!isOpen || !categoria || !weekInfo) return null;
 
+  const plannedList = planData?.mantenimientos || [];
   const completedList = realData?.mantenimientos || [];
   const monthLabel = MONTH_NAMES[(mes || 1) - 1] || `Mes ${mes}`;
   const catCode = categoria.codigo_r1pti1 || `TI-${String(categoria.id).padStart(2, '0')}`;
@@ -153,6 +156,65 @@ export default function ProgramaAnualCellModal({
               className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#e6b520] focus:border-[#1c1917] outline-none text-[#1c1917] resize-none"
             />
           </div>
+        </div>
+
+        {/* Citas programadas en esta semana (Plan derivado del Calendario) */}
+        <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-[#1c1917] flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-[#96640e]" />
+              Citas programadas en esta semana ({plannedList.length})
+            </span>
+          </div>
+          {plannedList.length === 0 ? (
+            <p className="text-xs text-stone-500 italic">
+              No hay citas agendadas en el calendario para esta categoría en esta semana.
+            </p>
+          ) : (
+            <ul className="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
+              {plannedList.map((m) => {
+                const isPending = String(m.estado || '').toLowerCase() === 'programado';
+                return (
+                  <li key={`plan-${m.id}`} className="text-xs bg-white p-2 rounded-lg border border-amber-200 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold font-mono text-[#1c1917]">{m.hostname || 'Equipo'}</span>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                            isPending
+                              ? 'bg-amber-100 text-[#96640e]'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          {isPending ? 'Pendiente' : 'Completado'}
+                        </span>
+                        {m.tarea_r1pti1 && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-700">
+                            T{m.tarea_r1pti1}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-stone-600 mt-0.5">
+                        {formatDisplayDate(m.fecha_programada)}
+                        {m.hora_programada ? ` · ${m.hora_programada}` : ''}
+                        {m.tecnico_nombre ? ` · ${m.tecnico_nombre}` : ''}
+                      </p>
+                    </div>
+                    {onEditMaintenance && (
+                      <button
+                        type="button"
+                        onClick={() => onEditMaintenance(m)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#1c1917] hover:bg-stone-800 text-[#e6b520] text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors"
+                      >
+                        <Edit3 className="w-3 h-3" />
+                        <span>Editar / Reprogramar</span>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
 
         {/* Mantenimientos completados en esa semana */}

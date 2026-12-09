@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Check, Clock, FileText, Laptop, Layers, Search, User, X } from 'lucide-react';
 import Modal from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
+import { TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
 
 const TIME_SLOTS = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00'];
 
@@ -53,6 +54,7 @@ export default function ScheduleMaintenanceModal({
     turno: 'Horario laboral',
     tecnico_nombre: '',
     observaciones_equipo: '',
+    tarea_r1pti1: '2',
     enviar_correo: false,
   });
 
@@ -158,6 +160,7 @@ export default function ScheduleMaintenanceModal({
       turno: 'Horario laboral',
       tecnico_nombre: technicianName,
       observaciones_equipo: existingSchedule?.observaciones_equipo || '',
+      tarea_r1pti1: existingSchedule?.tarea_r1pti1 != null ? String(existingSchedule.tarea_r1pti1) : '2',
       enviar_correo: Boolean(getEquipmentEmployeeName(initialEquipment)),
     });
   }, [isOpen, equipment?.id, existingSchedule?.id, initialDate, initialType, equiposList, technicians, currentUser?.nombre]);
@@ -416,6 +419,23 @@ export default function ScheduleMaintenanceModal({
                 className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
               />
             )}
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-stone-800">
+              Tarea SGI (R1PTI1) *
+            </label>
+            <select
+              value={formData.tarea_r1pti1}
+              onChange={(event) => setFormData({ ...formData, tarea_r1pti1: event.target.value })}
+              className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+            >
+              {TAREAS_R1PTI1.map((t) => (
+                <option key={t.codigo} value={t.codigo}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>

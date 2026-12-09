@@ -57,7 +57,19 @@ export function getYearCalendarGrid(year) {
   });
 }
 
-export function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCelda = {} }) {
+export function formatPlanCellDisplay(cell, planEntry) {
+  if (cell?.plan_tarea && String(cell.plan_tarea).trim() !== '') {
+    return String(cell.plan_tarea).trim();
+  }
+  const count = Number(planEntry?.count || 0);
+  if (count <= 0) return '';
+  const list = planEntry?.mantenimientos || [];
+  const codes = [...new Set(list.map((m) => String(m?.tarea_r1pti1 || 2)))];
+  const codeLabel = codes.length <= 1 ? (codes[0] || '2') : codes.join('/');
+  return count > 1 ? `${codeLabel}×${count}` : codeLabel;
+}
+
+export function computeProgramaSummary({ anio, categorias = [], celdas = [], planPorCelda = {}, realPorCelda = {} }) {
   const grid = getYearCalendarGrid(anio);
   const cellMap = new Map();
   for (const c of celdas) {
@@ -73,6 +85,7 @@ export function computeProgramaSummary({ anio, categorias = [], celdas = [], rea
   for (const monthInfo of grid) {
     let monthPlan = 0;
     let monthReal = 0;
+    let monthCumplido = 0;
 
     for (const w of monthInfo.semanas) {
       let weekPlan = 0;
@@ -81,13 +94,15 @@ export function computeProgramaSummary({ anio, categorias = [], celdas = [], rea
       for (const cat of categorias) {
         const key = `${cat.id}-${monthInfo.mes}-${w.semana}`;
         const cell = cellMap.get(key);
-        const hasPlan = Boolean(cell?.plan_tarea && String(cell.plan_tarea).trim() !== '');
+        const hasManualPlan = Boolean(cell?.plan_tarea && String(cell.plan_tarea).trim() !== '');
         const hasManualReal = Boolean(cell?.real_tarea_manual && String(cell.real_tarea_manual).trim() !== '');
-        const autoCount = Number(realPorCelda[key]?.count || 0);
-        const hasReal = hasManualReal || autoCount > 0;
+        const cellPlan = Math.max(hasManualPlan ? 1 : 0, Number(planPorCelda[key]?.count || 0));
+        const cellReal = hasManualReal ? 1 : Number(realPorCelda[key]?.count || 0);
+        const cellCumplido = Math.min(cellPlan, cellReal);
 
-        if (hasPlan) weekPlan += 1;
-        if (hasReal) weekReal += 1;
+        weekPlan += cellPlan;
+        weekReal += cellReal;
+        monthCumplido += cellCumplido;
       }
 
       weeklyStats[`${monthInfo.mes}-${w.semana}`] = { plan: weekPlan, real: weekReal };
@@ -95,8 +110,7 @@ export function computeProgramaSummary({ anio, categorias = [], celdas = [], rea
       monthReal += weekReal;
     }
 
-    const monthCumplido = Math.min(monthPlan, monthReal);
-    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthReal / monthPlan) * 100)) : null;
+    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthCumplido / monthPlan) * 100)) : null;
     monthlyStats[monthInfo.mes] = { plan: monthPlan, real: monthReal, cumplido: monthCumplido, cumplimiento };
     annualPlan += monthPlan;
     annualReal += monthReal;

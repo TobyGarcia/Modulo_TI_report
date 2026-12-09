@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheck, Download, FileSpreadsheet, FileText, RefreshCw, Save, Search
 } from 'lucide-react';
-import { computeProgramaSummary, TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
+import { computeProgramaSummary, formatPlanCellDisplay, TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
 import { generarProgramaAnualPDF } from '../utils/pdfGenerator';
 import ProgramaAnualCellModal from './ProgramaAnualCellModal';
 import { useDialog } from './ui/DialogProvider';
 
 const YEARS = [2024, 2025, 2026, 2027, 2028];
 
-export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
+export default function ProgramaAnualView({ token, onScheduleFromProgram, onEditMaintenance, refreshKey = 0 }) {
   const dialog = useDialog();
   const [anio, setAnio] = useState(() => {
     const current = new Date().getFullYear();
@@ -27,6 +27,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
     basesDisponibles: ['PERU', 'YL'],
     categorias: [],
     celdas: [],
+    planPorCelda: {},
     realPorCelda: {},
     notas: ''
   });
@@ -56,7 +57,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
 
   useEffect(() => {
     fetchPrograma(anio, base);
-  }, [anio, base, fetchPrograma]);
+  }, [anio, base, refreshKey, fetchPrograma]);
 
   const filteredCategorias = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -76,8 +77,9 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
     anio,
     categorias: filteredCategorias,
     celdas: programaData.celdas || [],
+    planPorCelda: programaData.planPorCelda || {},
     realPorCelda: programaData.realPorCelda || {}
-  }), [anio, filteredCategorias, programaData.celdas, programaData.realPorCelda]);
+  }), [anio, filteredCategorias, programaData.celdas, programaData.planPorCelda, programaData.realPorCelda]);
 
   const handleSaveCell = async (payload) => {
     setSavingCell(true);
@@ -383,20 +385,31 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
                             m.semanas.map((w, idx) => {
                               const key = `${cat.id}-${m.mes}-${w.semana}`;
                               const cell = summary.cellMap.get(key);
-                              const planVal = cell?.plan_tarea || '';
+                              const planEntry = programaData.planPorCelda?.[key];
+                              const planVal = formatPlanCellDisplay(cell, planEntry);
+                              const planCount = Number(planEntry?.count || 0);
+                              const hasPending = (planEntry?.mantenimientos || []).some(
+                                (item) => String(item.estado || '').toLowerCase() === 'programado'
+                              );
                               const isLastWeek = idx === m.semanas.length - 1;
+                              let cellBgClass = 'hover:bg-amber-50 text-stone-400';
+                              if (planVal) {
+                                if (planCount > 0 && hasPending) {
+                                  cellBgClass = 'bg-amber-200/80 text-[#1c1917] font-extrabold hover:bg-amber-300/80';
+                                } else if (planCount > 0 && !hasPending) {
+                                  cellBgClass = 'bg-emerald-50 text-emerald-900 font-extrabold hover:bg-emerald-100';
+                                } else {
+                                  cellBgClass = 'bg-[#e6b520]/30 text-[#1c1917] font-extrabold hover:bg-[#e6b520]/50';
+                                }
+                              }
                               return (
                                 <td
                                   key={`P-${key}`}
                                   onClick={() => setSelectedCellContext({ categoria: cat, mes: m.mes, weekInfo: w })}
-                                  title={`${cat.nombre} · ${m.nombre} S${w.semana} (Plan)`}
+                                  title={`${cat.nombre} · ${m.nombre} S${w.semana} (Plan${planCount > 0 ? `: ${planCount} cita${planCount > 1 ? 's' : ''}` : ''})`}
                                   className={`h-7 text-center cursor-pointer select-none transition-colors border-b border-stone-200 ${
                                     isLastWeek ? 'border-r border-stone-300' : 'border-r border-stone-100'
-                                  } ${
-                                    planVal
-                                      ? 'bg-[#e6b520]/30 text-[#1c1917] font-extrabold hover:bg-[#e6b520]/50'
-                                      : 'hover:bg-amber-50 text-stone-400'
-                                  }`}
+                                  } ${cellBgClass}`}
                                 >
                                   {planVal}
                                 </td>
@@ -624,11 +637,16 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
         mes={selectedCellContext?.mes}
         weekInfo={selectedCellContext?.weekInfo}
         cellData={selectedKey ? summary.cellMap.get(selectedKey) : null}
+        planData={selectedKey ? programaData.planPorCelda?.[selectedKey] : null}
         realData={selectedKey ? programaData.realPorCelda?.[selectedKey] : null}
         onSaveCell={handleSaveCell}
         onScheduleInCalendar={(cat, startDate) => {
           setSelectedCellContext(null);
           onScheduleFromProgram?.(cat, startDate);
+        }}
+        onEditMaintenance={(maint) => {
+          setSelectedCellContext(null);
+          onEditMaintenance?.(maint);
         }}
         saving={savingCell}
       />

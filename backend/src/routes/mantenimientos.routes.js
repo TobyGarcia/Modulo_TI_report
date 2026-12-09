@@ -6,13 +6,20 @@ const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { sendScheduledMaintenanceEmail } = require('../services/email.service');
 const { buildProgramaAnualWorkbook } = require('../services/excel.service');
-const { buildRealPorCelda } = require('../services/programa-anual.service');
+const { buildPlanPorCelda, buildRealPorCelda } = require('../services/programa-anual.service');
 
 const router = express.Router();
 
 const UNASSIGNED_LABELS = new Set(['sin asignar', 'no asignado', 'no asignado (resguardo)', 'resguardo']);
 let confirmacionColumnsReady = false;
 let programaAnualTablesReady = false;
+
+function parseTareaR1PTI1(value, fallback = null) {
+  if (value === undefined || value === null || value === '') return fallback;
+  const parsed = Number.parseInt(value, 10);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 4) return parsed;
+  return fallback;
+}
 
 async function ensureProgramaAnualTables(db = pool) {
   if (programaAnualTablesReady) return;
@@ -24,6 +31,7 @@ async function ensureProgramaAnualTables(db = pool) {
       ALTER TABLE tipos_equipo ADD COLUMN IF NOT EXISTS orden_programa INT;
       UPDATE tipos_equipo SET orden_programa = id WHERE orden_programa IS NULL;
       ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS tarea_r1pti1 SMALLINT;
+      CREATE INDEX IF NOT EXISTS idx_mantenimientos_estado_fechas ON mantenimientos (estado, fecha_programada, fecha_realizado);
       CREATE TABLE IF NOT EXISTS programa_mantenimiento_anual (
         id SERIAL PRIMARY KEY,
         anio INT NOT NULL,
@@ -517,15 +525,15 @@ async function loadProgramaAnualData(anio, baseParam = 'PERU') {
     pool.query('SELECT id, nombre, descripcion, codigo_r1pti1, seccion, frecuencia, orden_programa FROM tipos_equipo ORDER BY orden_programa NULLS LAST, id ASC'),
     pool.query('SELECT id, anio, base, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at FROM programa_mantenimiento_anual WHERE anio = $1 AND UPPER(base) = $2 ORDER BY tipo_equipo_id ASC, mes ASC, semana ASC', [anio, base]),
     pool.query(
-      `SELECT m.id, m.equipo_id, m.tipo_mantenimiento, m.estado, m.fecha_programada, m.fecha_realizado,
-              m.tecnico_nombre, m.trabajo_realizado, m.tarea_r1pti1,
+      `SELECT m.id, m.equipo_id, m.tipo_mantenimiento, m.estado, m.fecha_programada, m.hora_programada,
+              m.fecha_realizado, m.tecnico_nombre, m.trabajo_realizado, m.observaciones_equipo, m.tarea_r1pti1,
               e.hostname, e.serial, e.tipo_equipo_id, e.ciudad
        FROM mantenimientos m
        JOIN equipos e ON m.equipo_id = e.id
-       WHERE m.estado IN ('completado', 'realizado')
-         AND EXTRACT(YEAR FROM COALESCE(m.fecha_realizado, m.fecha_programada)) = $1
+       WHERE m.estado IN ('programado', 'completado', 'realizado')
+         AND (EXTRACT(YEAR FROM m.fecha_programada) = $1 OR EXTRACT(YEAR FROM m.fecha_realizado) = $1)
          AND UPPER(TRIM(COALESCE(e.ciudad, ''))) = $2
-       ORDER BY COALESCE(m.fecha_realizado, m.fecha_programada) ASC, m.id ASC`,
+       ORDER BY COALESCE(m.fecha_programada, m.fecha_realizado) ASC, m.id ASC`,
       [anio, base]
     ),
     pool.query('SELECT anio, base, notas, updated_by, updated_at FROM programa_mantenimiento_meta WHERE anio = $1 AND UPPER(base) = $2', [anio, base]),
@@ -537,13 +545,16 @@ async function loadProgramaAnualData(anio, baseParam = 'PERU') {
     if (row.base) basesSet.add(normalizeProgramaBase(row.base));
   }
 
+  const mantRows = mantRes.rows || [];
+
   return {
     anio,
     base,
     basesDisponibles: [...basesSet],
     categorias: categoriasRes.rows || [],
     celdas: celdasRes.rows || [],
-    realPorCelda: buildRealPorCelda(mantRes.rows || []),
+    planPorCelda: buildPlanPorCelda(mantRows, anio),
+    realPorCelda: buildRealPorCelda(mantRows, anio),
     notas: metaRes.rows?.[0]?.notas || ''
   };
 }
@@ -724,6 +735,7 @@ router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
 router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
     await ensureConfirmacionColumns();
+    await ensureProgramaAnualTables();
     const {
       equipo_id,
       tipo_mantenimiento,
@@ -731,7 +743,8 @@ router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor
       hora_programada,
       turno,
       tecnico_nombre,
-      observaciones_equipo
+      observaciones_equipo,
+      tarea_r1pti1
     } = req.body;
 
     if (!equipo_id || !fecha_programada || !tipo_mantenimiento) {
@@ -745,11 +758,13 @@ router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor
       return res.status(400).json({ error: 'La hora programada debe estar entre las 09:00 y las 16:00' });
     }
 
+    const tareaR1pti1 = parseTareaR1PTI1(tarea_r1pti1, 2);
+
     const query = `
       INSERT INTO mantenimientos (
         equipo_id, tipo_mantenimiento, estado, fecha_programada,
-        hora_programada, turno, tecnico_nombre, observaciones_equipo
-      ) VALUES ($1, $2, 'programado', $3, $4, $5, $6, $7)
+        hora_programada, turno, tecnico_nombre, observaciones_equipo, tarea_r1pti1
+      ) VALUES ($1, $2, 'programado', $3, $4, $5, $6, $7, $8)
       RETURNING *;
     `;
 
@@ -760,7 +775,8 @@ router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor
       horaAgenda,
       turno || 'Matutino',
       tecnico_nombre || req.user.nombre,
-      observaciones_equipo || ''
+      observaciones_equipo || '',
+      tareaR1pti1
     ];
 
     const result = await pool.query(query, values);
@@ -814,6 +830,7 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
       return res.status(400).json({ error: 'Ticket inválido' });
     }
     client = await pool.connect();
+    await ensureProgramaAnualTables(client);
     await client.query('BEGIN');
     let recetaVersionId = null;
     if (req.body.receta_version_id != null && req.body.receta_version_id !== '') {
@@ -841,6 +858,8 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
 
     const fechaReal = fecha_realizado || new Date();
     const imgsJson = JSON.stringify(imagenes_evidencia || []);
+    const tareaR1pti1Input = parseTareaR1PTI1(req.body.tarea_r1pti1, null);
+    const tareaR1pti1Default = tipo_mantenimiento === 'preventivo' ? 2 : null;
     let reportRecord;
 
     if (id) {
@@ -866,6 +885,7 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
           firma_responsable = $16,
           firma_tecnico = $17,
           checklist_estado = $20,
+          tarea_r1pti1 = COALESCE($21, tarea_r1pti1, CASE WHEN $1 = 'preventivo' THEN 2 ELSE NULL END),
           updated_at = CURRENT_TIMESTAMP
         WHERE id = $18 AND estado = 'programado' AND equipo_id = $19
         RETURNING *;
@@ -891,7 +911,8 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         firma_tecnico || null,
         parseInt(id, 10),
         parseInt(equipo_id, 10),
-        req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
+        req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado),
+        tareaR1pti1Input
       ];
 
       const result = await client.query(updateQuery, values);
@@ -908,13 +929,13 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
           turno, empleado_responsable, area_responsable, tecnico_nombre, tecnico_no_empleado,
           obs_procesador, obs_ram, obs_storage, obs_cargador,
           observaciones_equipo, trabajo_realizado, material_utilizado,
-          imagenes_evidencia, firma_responsable, firma_tecnico, checklist_estado
+          imagenes_evidencia, firma_responsable, firma_tecnico, checklist_estado, tarea_r1pti1
         ) VALUES (
           $1, $2, 'completado', $3,
           $4, $5, $6, $7, $8,
           $9, $10, $11, $12,
           $13, $14, $15,
-          $16, $17, $18, $19
+          $16, $17, $18, $19, $20
         )
         RETURNING *;
       `;
@@ -938,7 +959,8 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         imgsJson,
         firma_responsable || null,
         firma_tecnico || null,
-        req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
+        req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado),
+        tareaR1pti1Input ?? tareaR1pti1Default
       ];
 
       const result = await client.query(insertQuery, values);
@@ -974,11 +996,12 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
     let siguienteMantenimiento = null;
     if (auto_programar_siguiente) {
       const fechaProxima = calcularProximaFecha6Meses(fechaReal);
+      const tareaCiclo = parseTareaR1PTI1(reportRecord?.tarea_r1pti1, 2);
       const queryCiclo = `
         INSERT INTO mantenimientos (
           equipo_id, tipo_mantenimiento, estado, fecha_programada,
-          hora_programada, turno, tecnico_nombre, observaciones_equipo
-        ) VALUES ($1, 'preventivo', 'programado', $2, 'Pendiente', $3, $4, $5)
+          hora_programada, turno, tecnico_nombre, observaciones_equipo, tarea_r1pti1
+        ) VALUES ($1, 'preventivo', 'programado', $2, 'Pendiente', $3, $4, $5, $6)
         RETURNING *;
       `;
       const valuesCiclo = [
@@ -986,7 +1009,8 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
         fechaProxima,
         turno || 'Matutino',
         tecnico_nombre || req.user.nombre,
-        'Ciclo automático programado a 6 meses (Lunes a Sábado).'
+        'Ciclo automático programado a 6 meses (Lunes a Sábado).',
+        tareaCiclo
       ];
       const resCiclo = await client.query(queryCiclo, valuesCiclo);
       siguienteMantenimiento = resCiclo.rows[0];
@@ -1011,6 +1035,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
   const client = await pool.connect();
   try {
     await ensureConfirmacionColumns(client);
+    await ensureProgramaAnualTables(client);
     await client.query('BEGIN');
     const { id } = req.params;
     const {
@@ -1076,6 +1101,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
         firma_responsable = $19,
         firma_tecnico = $20,
         checklist_estado = COALESCE($22::jsonb, checklist_estado),
+        tarea_r1pti1 = COALESCE($23, tarea_r1pti1, CASE WHEN $1 = 'preventivo' THEN 2 ELSE NULL END),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $21
       RETURNING *;
@@ -1103,7 +1129,8 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
       firma_responsable,
       firma_tecnico,
       parseInt(id, 10),
-      req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado)
+      req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado),
+      parseTareaR1PTI1(req.body.tarea_r1pti1, null)
     ];
 
     const result = await client.query(query, values);

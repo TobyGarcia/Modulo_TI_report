@@ -151,15 +151,28 @@ function parseExcelBuffer(buffer) {
   });
 }
 
+function formatPlanCellValue(cell, planEntry) {
+  if (cell?.plan_tarea && String(cell.plan_tarea).trim() !== '') {
+    return String(cell.plan_tarea).trim();
+  }
+  const count = Number(planEntry?.count || 0);
+  if (count <= 0) return '';
+  const list = planEntry?.mantenimientos || [];
+  const codes = [...new Set(list.map((m) => String(m?.tarea_r1pti1 || 2)))];
+  const codeLabel = codes.length <= 1 ? (codes[0] || '2') : codes.join('/');
+  return count > 1 ? `${codeLabel}×${count}` : codeLabel;
+}
+
 /**
  * Genera el libro Excel (.xlsx) del Programa Anual de Mantenimiento TI (SGI R1PTI1, Versión 02).
  */
-function buildProgramaAnualWorkbook({ anio, base = 'PERU', categorias = [], celdas = [], realPorCelda = {}, notas = '' }) {
+function buildProgramaAnualWorkbook({ anio, base = 'PERU', categorias = [], celdas = [], planPorCelda = {}, realPorCelda = {}, notas = '' }) {
   const workbook = xlsx.utils.book_new();
   const { grid, weeklyStats, monthlyStats, annualPlan, annualReal, cumplimientoAnual } = computeProgramaSummary({
     anio,
     categorias,
     celdas,
+    planPorCelda,
     realPorCelda
   });
 
@@ -232,7 +245,7 @@ function buildProgramaAnualWorkbook({ anio, base = 'PERU', categorias = [], celd
     for (const wc of weekColumns) {
       const key = `${cat.id}-${wc.mes}-${wc.semana}`;
       const cell = cellMap.get(key);
-      const planVal = cell?.plan_tarea ? String(cell.plan_tarea) : '';
+      const planVal = formatPlanCellValue(cell, planPorCelda[key]);
       const manualReal = cell?.real_tarea_manual ? String(cell.real_tarea_manual) : '';
       const autoCount = Number(realPorCelda[key]?.count || 0);
       const realVal = manualReal || (autoCount > 0 ? String(autoCount) : '');

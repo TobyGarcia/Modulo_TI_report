@@ -60,6 +60,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const [selectedEquipment, setSelectedEquipment] = useState(null);
   const [selectedMaintenance, setSelectedMaintenance] = useState(null);
   const [existingScheduleToEdit, setExistingScheduleToEdit] = useState(null);
+  const [programaRefreshKey, setProgramaRefreshKey] = useState(0);
 
   const fetchMantenimientos = async () => {
     setLoading(true);
@@ -209,6 +210,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       setSelectedDateForSchedule(null);
       setExistingScheduleToEdit(null);
       fetchMantenimientos();
+      setProgramaRefreshKey((k) => k + 1);
 
       const emailInfo = data?.emailNotification;
       if (emailInfo?.sent) {
@@ -255,6 +257,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       });
       if (!res.ok) throw new Error('Error al cancelar el mantenimiento');
       fetchMantenimientos();
+      setProgramaRefreshKey((k) => k + 1);
     } catch (err) {
       dialog.alert(err.message, { variant: 'danger' });
     }
@@ -275,6 +278,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       setIsReportModalOpen(false);
       setSelectedMaintenance(null);
       fetchMantenimientos();
+      setProgramaRefreshKey((k) => k + 1);
     } catch (err) {
       dialog.alert(err.message, { variant: 'danger' });
     }
@@ -598,6 +602,8 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       {activeTab === 'programa_anual' && (
         <ProgramaAnualView
           token={token}
+          refreshKey={programaRefreshKey}
+          onEditMaintenance={handleEditSchedule}
           onScheduleFromProgram={(categoria, startDate) => {
             setSelectedEquipment(null);
             setExistingScheduleToEdit(null);

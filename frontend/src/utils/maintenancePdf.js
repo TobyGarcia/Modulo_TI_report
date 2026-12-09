@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { LOGO_ITZ_BASE64 } from './logoBase64';
-import { computeProgramaSummary, TAREAS_R1PTI1 } from './programaAnualCalendar';
+import { computeProgramaSummary, formatPlanCellDisplay, TAREAS_R1PTI1 } from './programaAnualCalendar';
 
 // Paleta unificada extraída del sistema de diseño FigCraft (SGI ITZ)
 const C = {
@@ -665,6 +665,7 @@ export function generarProgramaAnualPDF(programaData, anioParam) {
   const base = String(programaData?.base || 'PERU').trim().toUpperCase();
   const categorias = programaData?.categorias || [];
   const celdas = programaData?.celdas || [];
+  const planPorCelda = programaData?.planPorCelda || {};
   const realPorCelda = programaData?.realPorCelda || {};
   const notas = programaData?.notas || '';
 
@@ -676,7 +677,7 @@ export function generarProgramaAnualPDF(programaData, anioParam) {
     annualPlan,
     annualReal,
     cumplimientoAnual
-  } = computeProgramaSummary({ anio, categorias, celdas, realPorCelda });
+  } = computeProgramaSummary({ anio, categorias, celdas, planPorCelda, realPorCelda });
 
   const l = createLayout('l', 'R1PTI1', `PROGRAMA DE MANTENIMIENTO TI — BASE ${base} — AÑO ${anio}`);
   const { doc, margin, width, height, contentWidth } = l;
@@ -816,7 +817,7 @@ export function generarProgramaAnualPDF(programaData, anioParam) {
       weekCols.forEach((wc) => {
         const key = `${cat.id}-${wc.mes}-${wc.semana}`;
         const cell = cellMap.get(key);
-        const planVal = cell?.plan_tarea ? String(cell.plan_tarea) : '';
+        const planVal = formatPlanCellDisplay(cell, planPorCelda[key]);
         const manualReal = cell?.real_tarea_manual ? String(cell.real_tarea_manual) : '';
         const autoCount = Number(realPorCelda[key]?.count || 0);
         const realVal = manualReal || (autoCount > 0 ? String(autoCount) : '');

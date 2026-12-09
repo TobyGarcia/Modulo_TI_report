@@ -9,6 +9,7 @@ const { buildProgramaAnualWorkbook } = require('../src/services/excel.service');
 const {
   getWeekOfMonth,
   getMonthWeeks,
+  buildPlanPorCelda,
   buildRealPorCelda,
   computeProgramaSummary
 } = require('../src/services/programa-anual.service');
@@ -114,23 +115,101 @@ test('buildRealPorCelda y computeProgramaSummary calculan totales y cumplimiento
     { tipo_equipo_id: 1, mes: 3, semana: 1, plan_tarea: '4', real_tarea_manual: 'OK' }
   ];
   const realPorCelda = buildRealPorCelda([
-    { id: 10, equipo_id: 100, tipo_equipo_id: 1, fecha_realizado: '2026-01-07', hostname: 'PC-01', tecnico_nombre: 'Ana' },
-    { id: 11, equipo_id: 101, tipo_equipo_id: 1, fecha_realizado: '2026-01-08', hostname: 'PC-02', tecnico_nombre: 'Ana' }
-  ]);
+    { id: 10, equipo_id: 100, tipo_equipo_id: 1, estado: 'completado', fecha_realizado: '2026-01-07', hostname: 'PC-01', tecnico_nombre: 'Ana' },
+    { id: 11, equipo_id: 101, tipo_equipo_id: 1, estado: 'completado', fecha_realizado: '2026-01-08', hostname: 'PC-02', tecnico_nombre: 'Ana' }
+  ], 2026);
 
   assert.equal(realPorCelda['1-1-2'].count, 2);
 
   const summary = computeProgramaSummary({ anio: 2026, categorias, celdas, realPorCelda });
   assert.equal(summary.weeklyStats['1-2'].plan, 2);
-  assert.equal(summary.weeklyStats['1-2'].real, 1); // Categoría 1 ejecutada en S2
+  assert.equal(summary.weeklyStats['1-2'].real, 2); // 2 equipos ejecutados en S2
   assert.equal(summary.monthlyStats[1].plan, 2);
-  assert.equal(summary.monthlyStats[1].real, 1);
+  assert.equal(summary.monthlyStats[1].real, 2);
+  assert.equal(summary.monthlyStats[1].cumplido, 1); // Tope 1 por plan en celda 1-1-2
   assert.equal(summary.monthlyStats[1].cumplimiento, 50);
   assert.equal(summary.monthlyStats[3].plan, 1);
   assert.equal(summary.monthlyStats[3].real, 1); // Override manual 'OK'
   assert.equal(summary.annualPlan, 3);
-  assert.equal(summary.annualReal, 2);
+  assert.equal(summary.annualReal, 3);
+  assert.equal(summary.annualCumplido, 2);
   assert.equal(summary.cumplimientoAnual, 67);
+});
+
+test('Sincronización P -> R: programado (0%), completado (100%) y conteo múltiple por celda', () => {
+  const categorias = [
+    { id: 1, nombre: 'Equipo de Cómputo', codigo_r1pti1: 'TI-01', frecuencia: 'Semestral' }
+  ];
+
+  // 1) Programado -> P = 1, R = 0 -> 0%
+  const mantProgramado = [
+    {
+      id: 201,
+      equipo_id: 10,
+      tipo_equipo_id: 1,
+      estado: 'programado',
+      fecha_programada: '2026-04-08',
+      hora_programada: '10:00',
+      hostname: 'PC-10',
+      tarea_r1pti1: 2
+    }
+  ];
+  const plan1 = buildPlanPorCelda(mantProgramado, 2026);
+  const real1 = buildRealPorCelda(mantProgramado, 2026);
+  assert.equal(plan1['1-4-2'].count, 1);
+  assert.equal(real1['1-4-2'], undefined);
+
+  const sum1 = computeProgramaSummary({ anio: 2026, categorias, celdas: [], planPorCelda: plan1, realPorCelda: real1 });
+  assert.equal(sum1.annualPlan, 1);
+  assert.equal(sum1.annualReal, 0);
+  assert.equal(sum1.monthlyStats[4].cumplimiento, 0);
+  assert.equal(sum1.cumplimientoAnual, 0);
+
+  // 2) Completado -> P = 1, R = 1 -> 100%
+  const mantCompletado = [
+    {
+      ...mantProgramado[0],
+      estado: 'completado',
+      fecha_realizado: '2026-04-09'
+    }
+  ];
+  const plan2 = buildPlanPorCelda(mantCompletado, 2026);
+  const real2 = buildRealPorCelda(mantCompletado, 2026);
+  const sum2 = computeProgramaSummary({ anio: 2026, categorias, celdas: [], planPorCelda: plan2, realPorCelda: real2 });
+  assert.equal(sum2.annualPlan, 1);
+  assert.equal(sum2.annualReal, 1);
+  assert.equal(sum2.monthlyStats[4].cumplimiento, 100);
+  assert.equal(sum2.cumplimientoAnual, 100);
+
+  // 3) Conteo múltiple por celda: 3 citas en misma semana (1 completada, 2 pendientes) -> 33%
+  const mantMultiple = [
+    { id: 301, equipo_id: 11, tipo_equipo_id: 1, estado: 'completado', fecha_programada: '2026-05-05', fecha_realizado: '2026-05-05', hostname: 'PC-11', tarea_r1pti1: 2 },
+    { id: 302, equipo_id: 12, tipo_equipo_id: 1, estado: 'programado', fecha_programada: '2026-05-06', hostname: 'PC-12', tarea_r1pti1: 2 },
+    { id: 303, equipo_id: 13, tipo_equipo_id: 1, estado: 'programado', fecha_programada: '2026-05-07', hostname: 'PC-13', tarea_r1pti1: 2 }
+  ];
+  const plan3 = buildPlanPorCelda(mantMultiple, 2026);
+  const real3 = buildRealPorCelda(mantMultiple, 2026);
+  assert.equal(plan3['1-5-2'].count, 3);
+  assert.equal(real3['1-5-2'].count, 1);
+
+  const sum3 = computeProgramaSummary({ anio: 2026, categorias, celdas: [], planPorCelda: plan3, realPorCelda: real3 });
+  assert.equal(sum3.weeklyStats['5-2'].plan, 3);
+  assert.equal(sum3.weeklyStats['5-2'].real, 1);
+  assert.equal(sum3.monthlyStats[5].cumplimiento, 33);
+  assert.equal(sum3.cumplimientoAnual, 33);
+
+  // Verificar que Excel refleja '2×3' en fila P
+  const buffer = buildProgramaAnualWorkbook({
+    anio: 2026,
+    categorias,
+    celdas: [],
+    planPorCelda: plan3,
+    realPorCelda: real3
+  });
+  const wb = xlsx.read(buffer, { type: 'buffer' });
+  const rows = xlsx.utils.sheet_to_json(wb.Sheets['R1PTI1_2026'], { header: 1 });
+  const rowP = rows.find((r) => r[3] === 'P');
+  assert.ok(rowP.includes('2×3'));
 });
 
 test('buildProgramaAnualWorkbook genera Excel válido con estructura SGI R1PTI1', () => {
@@ -165,7 +244,7 @@ test('Endpoints de programa anual responden correctamente con mock de pool', asy
       return { rows: [{ id: 1, anio: 2026, tipo_equipo_id: 1, mes: 2, semana: 1, plan_tarea: '2', real_tarea_manual: null }] };
     }
     if (String(sql).includes('FROM mantenimientos m')) {
-      return { rows: [{ id: 50, equipo_id: 9, tipo_equipo_id: 1, fecha_realizado: '2026-02-03', hostname: 'LAP-01', serial: 'SN1', tipo_mantenimiento: 'preventivo' }] };
+      return { rows: [{ id: 50, equipo_id: 9, tipo_equipo_id: 1, estado: 'completado', fecha_programada: '2026-02-03', fecha_realizado: '2026-02-03', hostname: 'LAP-01', serial: 'SN1', tipo_mantenimiento: 'preventivo', tarea_r1pti1: 2 }] };
     }
     if (String(sql).includes('FROM programa_mantenimiento_meta')) {
       return { rows: [{ anio: 2026, notas: 'Nota anual' }] };
@@ -190,6 +269,7 @@ test('Endpoints de programa anual responden correctamente con mock de pool', asy
     assert.equal(getRes.body.anio, 2026);
     assert.equal(getRes.body.categorias.length, 1);
     assert.equal(getRes.body.celdas.length, 1);
+    assert.equal(getRes.body.planPorCelda['1-2-2'].count, 1);
     assert.equal(getRes.body.realPorCelda['1-2-2'].count, 1);
     assert.equal(getRes.body.notas, 'Nota anual');
 

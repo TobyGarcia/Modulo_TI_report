@@ -90,16 +90,60 @@ function getYearCalendarGrid(year) {
 }
 
 /**
- * Agrupa mantenimientos completados por clave `${tipo_equipo_id}-${mes}-${semana}`.
+ * Agrupa mantenimientos programados/ejecutados con fecha_programada en `anio`
+ * por clave `${tipo_equipo_id}-${mes}-${semana}`.
  */
-function buildRealPorCelda(mantenimientos) {
+function buildPlanPorCelda(mantenimientos, anio) {
   const map = {};
+  const targetYear = anio != null ? Number(anio) : null;
   for (const m of mantenimientos || []) {
     if (!m || !m.tipo_equipo_id) continue;
+    const estado = String(m.estado || '').toLowerCase();
+    if (!['programado', 'completado', 'realizado'].includes(estado)) continue;
+    if (!m.fecha_programada) continue;
+    const parts = parseDateParts(m.fecha_programada);
+    if (!parts) continue;
+    if (targetYear !== null && parts.year !== targetYear) continue;
+    const semana = getWeekOfMonth(`${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`);
+    if (!semana) continue;
+    const key = `${m.tipo_equipo_id}-${parts.month}-${semana}`;
+    if (!map[key]) {
+      map[key] = { count: 0, mantenimientos: [] };
+    }
+    map[key].count += 1;
+    map[key].mantenimientos.push({
+      id: m.id,
+      equipo_id: m.equipo_id,
+      hostname: m.hostname,
+      serial: m.serial,
+      tipo_mantenimiento: m.tipo_mantenimiento,
+      estado: m.estado,
+      fecha_programada: m.fecha_programada,
+      hora_programada: m.hora_programada || null,
+      fecha_realizado: m.fecha_realizado || null,
+      tecnico_nombre: m.tecnico_nombre,
+      observaciones_equipo: m.observaciones_equipo || '',
+      tarea_r1pti1: m.tarea_r1pti1 ?? null
+    });
+  }
+  return map;
+}
+
+/**
+ * Agrupa mantenimientos completados por clave `${tipo_equipo_id}-${mes}-${semana}`.
+ */
+function buildRealPorCelda(mantenimientos, anio) {
+  const map = {};
+  const targetYear = anio != null ? Number(anio) : null;
+  for (const m of mantenimientos || []) {
+    if (!m || !m.tipo_equipo_id) continue;
+    const estado = String(m.estado || '').toLowerCase();
+    if (!['completado', 'realizado'].includes(estado)) continue;
     const rawDate = m.fecha_realizado || m.fecha_programada;
     const parts = parseDateParts(rawDate);
     if (!parts) continue;
-    const semana = getWeekOfMonth(parts.year + '-' + String(parts.month).padStart(2, '0') + '-' + String(parts.day).padStart(2, '0'));
+    if (targetYear !== null && parts.year !== targetYear) continue;
+    const semana = getWeekOfMonth(`${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`);
     if (!semana) continue;
     const key = `${m.tipo_equipo_id}-${parts.month}-${semana}`;
     if (!map[key]) {
@@ -125,7 +169,7 @@ function buildRealPorCelda(mantenimientos) {
 /**
  * Calcula totales semanales, mensuales y cumplimiento anual del programa.
  */
-function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCelda = {} }) {
+function computeProgramaSummary({ anio, categorias = [], celdas = [], planPorCelda = {}, realPorCelda = {} }) {
   const grid = getYearCalendarGrid(anio);
   const cellMap = new Map();
   for (const c of celdas) {
@@ -141,6 +185,7 @@ function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCel
   for (const monthInfo of grid) {
     let monthPlan = 0;
     let monthReal = 0;
+    let monthCumplido = 0;
 
     for (const w of monthInfo.semanas) {
       let weekPlan = 0;
@@ -149,13 +194,15 @@ function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCel
       for (const cat of categorias) {
         const key = `${cat.id}-${monthInfo.mes}-${w.semana}`;
         const cell = cellMap.get(key);
-        const hasPlan = Boolean(cell?.plan_tarea && String(cell.plan_tarea).trim() !== '');
+        const hasManualPlan = Boolean(cell?.plan_tarea && String(cell.plan_tarea).trim() !== '');
         const hasManualReal = Boolean(cell?.real_tarea_manual && String(cell.real_tarea_manual).trim() !== '');
-        const autoCount = Number(realPorCelda[key]?.count || 0);
-        const hasReal = hasManualReal || autoCount > 0;
+        const cellPlan = Math.max(hasManualPlan ? 1 : 0, Number(planPorCelda[key]?.count || 0));
+        const cellReal = hasManualReal ? 1 : Number(realPorCelda[key]?.count || 0);
+        const cellCumplido = Math.min(cellPlan, cellReal);
 
-        if (hasPlan) weekPlan += 1;
-        if (hasReal) weekReal += 1;
+        weekPlan += cellPlan;
+        weekReal += cellReal;
+        monthCumplido += cellCumplido;
       }
 
       weeklyStats[`${monthInfo.mes}-${w.semana}`] = { plan: weekPlan, real: weekReal };
@@ -163,8 +210,7 @@ function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCel
       monthReal += weekReal;
     }
 
-    const monthCumplido = Math.min(monthPlan, monthReal);
-    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthReal / monthPlan) * 100)) : null;
+    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthCumplido / monthPlan) * 100)) : null;
     monthlyStats[monthInfo.mes] = { plan: monthPlan, real: monthReal, cumplido: monthCumplido, cumplimiento };
     annualPlan += monthPlan;
     annualReal += monthReal;
@@ -190,6 +236,7 @@ module.exports = {
   getWeekOfMonth,
   getMonthWeeks,
   getYearCalendarGrid,
+  buildPlanPorCelda,
   buildRealPorCelda,
   computeProgramaSummary
 };
