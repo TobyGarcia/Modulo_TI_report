@@ -146,7 +146,7 @@ test('buildProgramaAnualWorkbook genera Excel válido con estructura SGI R1PTI1'
   const wb = xlsx.read(buffer, { type: 'buffer' });
   assert.ok(wb.SheetNames.includes('R1PTI1_2026'));
   const rows = xlsx.utils.sheet_to_json(wb.Sheets['R1PTI1_2026'], { header: 1 });
-  assert.equal(rows[0][2], 'PROGRAMA DE MANTENIMIENTO TI');
+  assert.equal(rows[0][2], 'PROGRAMA DE MANTENIMIENTO TI — BASE PERU');
   assert.equal(rows[0][5], 'R1PTI1');
   assert.ok(rows.some((r) => r[1] === 'CUMPLIMIENTO (%)'));
   assert.ok(rows.some((r) => r[0] === 'NOTAS:' && r[1] === 'Notas de prueba R1PTI1'));
@@ -171,10 +171,10 @@ test('Endpoints de programa anual responden correctamente con mock de pool', asy
       return { rows: [{ anio: 2026, notas: 'Nota anual' }] };
     }
     if (String(sql).includes('INSERT INTO programa_mantenimiento_anual')) {
-      return { rows: [{ id: 99, anio: params[0], tipo_equipo_id: params[1], mes: params[2], semana: params[3], plan_tarea: params[4], real_tarea_manual: params[5], notas: params[6] }] };
+      return { rows: [{ id: 99, anio: params[0], base: params[1], tipo_equipo_id: params[2], mes: params[3], semana: params[4], plan_tarea: params[5], real_tarea_manual: params[6], notas: params[7] }] };
     }
     if (String(sql).includes('INSERT INTO programa_mantenimiento_meta')) {
-      return { rows: [{ anio: params[0], notas: params[1] }] };
+      return { rows: [{ anio: params[0], base: params[1], notas: params[2] }] };
     }
     return { rows: [] };
   };
@@ -201,16 +201,18 @@ test('Endpoints de programa anual responden correctamente con mock de pool', asy
 
     const putCell = await invokeRouter('PUT', '/programa-anual/celda', {
       headers,
-      body: { anio: 2026, tipo_equipo_id: 1, mes: 4, semana: 2, plan_tarea: '2', real_tarea_manual: '1', notas: 'Ok' }
+      body: { anio: 2026, base: 'YL', tipo_equipo_id: 1, mes: 4, semana: 2, plan_tarea: '2', real_tarea_manual: '1', notas: 'Ok' }
     });
     assert.equal(putCell.statusCode, 200);
+    assert.equal(putCell.body.celda.base, 'YL');
     assert.equal(putCell.body.celda.plan_tarea, '2');
 
     const putNotas = await invokeRouter('PUT', '/programa-anual/notas', {
       headers,
-      body: { anio: 2026, notas: 'Actualizado' }
+      body: { anio: 2026, base: 'YL', notas: 'Actualizado' }
     });
     assert.equal(putNotas.statusCode, 200);
+    assert.equal(putNotas.body.meta.base, 'YL');
     assert.equal(putNotas.body.meta.notas, 'Actualizado');
 
     const excelRes = await invokeRouter('GET', '/programa-anual/excel?anio=2026', { headers });

@@ -13,6 +13,7 @@ export default function ProgramaAnualCellModal({
   isOpen,
   onClose,
   anio,
+  base = 'PERU',
   categoria,
   mes,
   weekInfo,
@@ -43,6 +44,7 @@ export default function ProgramaAnualCellModal({
     e.preventDefault();
     onSaveCell({
       anio,
+      base,
       tipo_equipo_id: categoria.id,
       mes,
       semana: weekInfo.semana,
@@ -65,6 +67,9 @@ export default function ProgramaAnualCellModal({
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 rounded-md bg-[#e6b520] text-[#1c1917] text-[11px] font-extrabold font-mono">
               {catCode}
+            </span>
+            <span className="px-2 py-0.5 rounded-md bg-stone-800 text-amber-300 border border-amber-500/40 text-[10px] font-extrabold uppercase">
+              Base {base}
             </span>
             <h3 className="text-sm font-bold text-white">{categoria.nombre}</h3>
           </div>

@@ -154,7 +154,7 @@ function parseExcelBuffer(buffer) {
 /**
  * Genera el libro Excel (.xlsx) del Programa Anual de Mantenimiento TI (SGI R1PTI1, Versión 02).
  */
-function buildProgramaAnualWorkbook({ anio, categorias = [], celdas = [], realPorCelda = {}, notas = '' }) {
+function buildProgramaAnualWorkbook({ anio, base = 'PERU', categorias = [], celdas = [], realPorCelda = {}, notas = '' }) {
   const workbook = xlsx.utils.book_new();
   const { grid, weeklyStats, monthlyStats, annualPlan, annualReal, cumplimientoAnual } = computeProgramaSummary({
     anio,
@@ -187,7 +187,7 @@ function buildProgramaAnualWorkbook({ anio, categorias = [], celdas = [], realPo
   const merges = [];
 
   // Encabezado SGI R1PTI1
-  rows.push(padRow(['SISTEMA DE GESTIÓN INTEGRAL (SGI)', '', 'PROGRAMA DE MANTENIMIENTO TI', '', 'Código:', 'R1PTI1', 'Versión:', '02', 'AÑO:', anio]));
+  rows.push(padRow(['SISTEMA DE GESTIÓN INTEGRAL (SGI)', '', `PROGRAMA DE MANTENIMIENTO TI — BASE ${base}`, '', 'Código:', 'R1PTI1', 'Versión:', '02', 'AÑO:', anio]));
   rows.push(padRow(['Cumplimiento Anual:', `${cumplimientoAnual}%`, 'Total Plan:', annualPlan, 'Total Real:', annualReal]));
   rows.push([]);
 

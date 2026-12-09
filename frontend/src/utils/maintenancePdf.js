@@ -662,6 +662,7 @@ export function generarBitacoraPDF(mantenimientos, tituloFiltro = 'BITÁCORA DE 
  */
 export function generarProgramaAnualPDF(programaData, anioParam) {
   const anio = Number(anioParam || programaData?.anio || new Date().getFullYear());
+  const base = String(programaData?.base || 'PERU').trim().toUpperCase();
   const categorias = programaData?.categorias || [];
   const celdas = programaData?.celdas || [];
   const realPorCelda = programaData?.realPorCelda || {};
@@ -677,7 +678,7 @@ export function generarProgramaAnualPDF(programaData, anioParam) {
     cumplimientoAnual
   } = computeProgramaSummary({ anio, categorias, celdas, realPorCelda });
 
-  const l = createLayout('l', 'R1PTI1', `PROGRAMA DE MANTENIMIENTO TI — AÑO ${anio}`);
+  const l = createLayout('l', 'R1PTI1', `PROGRAMA DE MANTENIMIENTO TI — BASE ${base} — AÑO ${anio}`);
   const { doc, margin, width, height, contentWidth } = l;
 
   const semesters = [
@@ -930,5 +931,5 @@ export function generarProgramaAnualPDF(programaData, anioParam) {
   const noteLines = l.textLines(notas || 'Sin notas registradas.', half - 9, 6.5).slice(0, 4);
   doc.text(noteLines, margin + half + 4.5, l.y + 8);
 
-  l.finish(`Programa_Anual_TI_R1PTI1_${anio}.pdf`);
+  l.finish(`Programa_Anual_TI_R1PTI1_${base}_${anio}.pdf`);
 }

@@ -15,6 +15,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
     const current = new Date().getFullYear();
     return YEARS.includes(current) ? current : 2026;
   });
+  const [base, setBase] = useState('PERU');
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [savingCell, setSavingCell] = useState(false);
@@ -22,6 +23,8 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
   const [exportingExcel, setExportingExcel] = useState(false);
   const [programaData, setProgramaData] = useState({
     anio: 2026,
+    base: 'PERU',
+    basesDisponibles: ['PERU', 'YL'],
     categorias: [],
     celdas: [],
     realPorCelda: {},
@@ -30,12 +33,15 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
   const [notasDraft, setNotasDraft] = useState('');
   const [selectedCellContext, setSelectedCellContext] = useState(null);
 
-  const fetchPrograma = useCallback(async (targetYear = anio) => {
+  const fetchPrograma = useCallback(async (targetYear = anio, targetBase = base) => {
     setLoading(true);
     try {
-      const res = await fetch(`/api/mantenimientos/programa-anual?anio=${targetYear}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const res = await fetch(
+        `/api/mantenimientos/programa-anual?anio=${targetYear}&base=${encodeURIComponent(targetBase)}`,
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
       if (!res.ok) throw new Error('No se pudo cargar el programa anual');
       const data = await res.json();
       setProgramaData(data);
@@ -46,11 +52,11 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
     } finally {
       setLoading(false);
     }
-  }, [token, anio, dialog]);
+  }, [token, anio, base, dialog]);
 
   useEffect(() => {
-    fetchPrograma(anio);
-  }, [anio, fetchPrograma]);
+    fetchPrograma(anio, base);
+  }, [anio, base, fetchPrograma]);
 
   const filteredCategorias = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -82,7 +88,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({ ...payload, base })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'No se pudo guardar la celda');
@@ -115,7 +121,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify({ anio, notas: notasDraft })
+        body: JSON.stringify({ anio, base, notas: notasDraft })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'No se pudieron guardar las notas');
@@ -131,7 +137,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
   const handleDownloadExcel = async () => {
     setExportingExcel(true);
     try {
-      const res = await fetch(`/api/mantenimientos/programa-anual/excel?anio=${anio}`, {
+      const res = await fetch(`/api/mantenimientos/programa-anual/excel?anio=${anio}&base=${encodeURIComponent(base)}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (!res.ok) throw new Error('No fue posible generar el archivo Excel');
@@ -139,7 +145,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `Programa_Anual_R1PTI1_${anio}.xlsx`;
+      link.download = `Programa_Anual_R1PTI1_${base}_${anio}.xlsx`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -150,8 +156,15 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
   };
 
   const handleDownloadPDF = () => {
-    generarProgramaAnualPDF({ ...programaData, notas: notasDraft }, anio);
+    generarProgramaAnualPDF({ ...programaData, base, notas: notasDraft }, anio);
   };
+
+  const baseOptions = useMemo(() => {
+    const list = Array.isArray(programaData.basesDisponibles) && programaData.basesDisponibles.length
+      ? programaData.basesDisponibles
+      : ['PERU', 'YL'];
+    return list.includes(base) ? list : [...list, base];
+  }, [programaData.basesDisponibles, base]);
 
   const selectedKey = selectedCellContext
     ? `${selectedCellContext.categoria.id}-${selectedCellContext.mes}-${selectedCellContext.weekInfo.semana}`
@@ -187,14 +200,36 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
             </select>
           </div>
 
+          {/* Selector de Base (PERU / YL) para planes anuales independientes */}
+          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200" role="group" aria-label="Seleccionar base del programa anual">
+            <span className="text-[11px] font-bold text-stone-600 px-2">Base:</span>
+            {baseOptions.map((b) => {
+              const active = base === b;
+              return (
+                <button
+                  key={b}
+                  type="button"
+                  onClick={() => setBase(b)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
+                    active
+                      ? 'bg-[#1c1917] text-[#e6b520] shadow-sm'
+                      : 'text-stone-700 hover:bg-amber-100/70'
+                  }`}
+                >
+                  {b}
+                </button>
+              );
+            })}
+          </div>
+
           {/* Indicador de cumplimiento anual global */}
           <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200">
             <CalendarCheck className="w-4 h-4 text-[#96640e]" />
             <div className="text-xs">
-              <span className="text-stone-600 font-semibold">Cumplimiento {anio}: </span>
+              <span className="text-stone-600 font-semibold">Cumplimiento {base} {anio}: </span>
               <span className="font-extrabold text-[#1c1917]">{summary.cumplimientoAnual}%</span>
               <span className="text-stone-500 ml-1.5">
-                ({summary.annualReal}/{summary.annualPlan})
+                ({summary.annualCumplido}/{summary.annualPlan})
               </span>
             </div>
           </div>
@@ -214,7 +249,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
 
           <button
             type="button"
-            onClick={() => fetchPrograma(anio)}
+            onClick={() => fetchPrograma(anio, base)}
             className="p-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-[#e6b520] text-stone-700 hover:text-[#1c1917] transition-colors"
             title="Recargar programa anual"
           >
@@ -584,6 +619,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram }) {
         isOpen={Boolean(selectedCellContext)}
         onClose={() => setSelectedCellContext(null)}
         anio={anio}
+        base={base}
         categoria={selectedCellContext?.categoria}
         mes={selectedCellContext?.mes}
         weekInfo={selectedCellContext?.weekInfo}

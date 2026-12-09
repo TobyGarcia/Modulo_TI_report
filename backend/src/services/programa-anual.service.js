@@ -134,16 +134,19 @@ function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCel
 
   let annualPlan = 0;
   let annualReal = 0;
+  let annualCumplido = 0;
   const weeklyStats = {};
   const monthlyStats = {};
 
   for (const monthInfo of grid) {
     let monthPlan = 0;
     let monthReal = 0;
+    let monthCumplido = 0;
 
     for (const w of monthInfo.semanas) {
       let weekPlan = 0;
       let weekReal = 0;
+      let weekCumplido = 0;
 
       for (const cat of categorias) {
         const key = `${cat.id}-${monthInfo.mes}-${w.semana}`;
@@ -155,20 +158,23 @@ function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCel
 
         if (hasPlan) weekPlan += 1;
         if (hasReal) weekReal += 1;
+        if (hasPlan && hasReal) weekCumplido += 1;
       }
 
-      weeklyStats[`${monthInfo.mes}-${w.semana}`] = { plan: weekPlan, real: weekReal };
+      weeklyStats[`${monthInfo.mes}-${w.semana}`] = { plan: weekPlan, real: weekReal, cumplido: weekCumplido };
       monthPlan += weekPlan;
       monthReal += weekReal;
+      monthCumplido += weekCumplido;
     }
 
-    const cumplimiento = monthPlan > 0 ? Math.round((monthReal / monthPlan) * 100) : null;
-    monthlyStats[monthInfo.mes] = { plan: monthPlan, real: monthReal, cumplimiento };
+    const cumplimiento = monthPlan > 0 ? Math.min(100, Math.round((monthCumplido / monthPlan) * 100)) : null;
+    monthlyStats[monthInfo.mes] = { plan: monthPlan, real: monthReal, cumplido: monthCumplido, cumplimiento };
     annualPlan += monthPlan;
     annualReal += monthReal;
+    annualCumplido += monthCumplido;
   }
 
-  const cumplimientoAnual = annualPlan > 0 ? Math.round((annualReal / annualPlan) * 100) : 0;
+  const cumplimientoAnual = annualPlan > 0 ? Math.min(100, Math.round((annualCumplido / annualPlan) * 100)) : 0;
 
   return {
     grid,
@@ -176,6 +182,7 @@ function computeProgramaSummary({ anio, categorias = [], celdas = [], realPorCel
     monthlyStats,
     annualPlan,
     annualReal,
+    annualCumplido,
     cumplimientoAnual
   };
 }

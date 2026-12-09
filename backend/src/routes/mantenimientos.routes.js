@@ -27,6 +27,7 @@ async function ensureProgramaAnualTables(db = pool) {
       CREATE TABLE IF NOT EXISTS programa_mantenimiento_anual (
         id SERIAL PRIMARY KEY,
         anio INT NOT NULL,
+        base VARCHAR(60) NOT NULL DEFAULT 'PERU',
         tipo_equipo_id INT NOT NULL REFERENCES tipos_equipo(id) ON DELETE CASCADE,
         mes SMALLINT NOT NULL CHECK (mes BETWEEN 1 AND 12),
         semana SMALLINT NOT NULL CHECK (semana BETWEEN 1 AND 5),
@@ -34,15 +35,31 @@ async function ensureProgramaAnualTables(db = pool) {
         real_tarea_manual VARCHAR(20),
         notas TEXT,
         updated_by INT REFERENCES usuarios(id),
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE (anio, tipo_equipo_id, mes, semana)
-      );
-      CREATE TABLE IF NOT EXISTS programa_mantenimiento_meta (
-        anio INT PRIMARY KEY,
-        notas TEXT,
-        updated_by INT REFERENCES usuarios(id),
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      ALTER TABLE programa_mantenimiento_anual ADD COLUMN IF NOT EXISTS base VARCHAR(60) NOT NULL DEFAULT 'PERU';
+      ALTER TABLE programa_mantenimiento_anual DROP CONSTRAINT IF EXISTS programa_mantenimiento_anual_anio_tipo_equipo_id_mes_semana_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_programa_anual_unique_base ON programa_mantenimiento_anual (anio, base, tipo_equipo_id, mes, semana);
+      CREATE TABLE IF NOT EXISTS programa_mantenimiento_meta (
+        anio INT NOT NULL,
+        base VARCHAR(60) NOT NULL DEFAULT 'PERU',
+        notas TEXT,
+        updated_by INT REFERENCES usuarios(id),
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (anio, base)
+      );
+      ALTER TABLE programa_mantenimiento_meta ADD COLUMN IF NOT EXISTS base VARCHAR(60) NOT NULL DEFAULT 'PERU';
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conname = 'programa_mantenimiento_meta_pkey'
+            AND array_length(conkey, 1) = 1
+        ) THEN
+          ALTER TABLE programa_mantenimiento_meta DROP CONSTRAINT programa_mantenimiento_meta_pkey;
+          ALTER TABLE programa_mantenimiento_meta ADD PRIMARY KEY (anio, base);
+        END IF;
+      END $$;
     `);
     programaAnualTablesReady = true;
   } catch (err) {
@@ -486,27 +503,44 @@ router.get('/confirmar/:token', async (req, res) => {
   }
 });
 
-async function loadProgramaAnualData(anio) {
+function normalizeProgramaBase(rawBase) {
+  const value = String(rawBase || '').trim().toUpperCase();
+  if (!value) return 'PERU';
+  if (value === 'PERÚ') return 'PERU';
+  return value.slice(0, 60);
+}
+
+async function loadProgramaAnualData(anio, baseParam = 'PERU') {
   await ensureProgramaAnualTables(pool);
-  const [categoriasRes, celdasRes, mantRes, metaRes] = await Promise.all([
+  const base = normalizeProgramaBase(baseParam);
+  const [categoriasRes, celdasRes, mantRes, metaRes, basesRes] = await Promise.all([
     pool.query('SELECT id, nombre, descripcion, codigo_r1pti1, seccion, frecuencia, orden_programa FROM tipos_equipo ORDER BY orden_programa NULLS LAST, id ASC'),
-    pool.query('SELECT id, anio, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at FROM programa_mantenimiento_anual WHERE anio = $1 ORDER BY tipo_equipo_id ASC, mes ASC, semana ASC', [anio]),
+    pool.query('SELECT id, anio, base, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at FROM programa_mantenimiento_anual WHERE anio = $1 AND UPPER(base) = $2 ORDER BY tipo_equipo_id ASC, mes ASC, semana ASC', [anio, base]),
     pool.query(
       `SELECT m.id, m.equipo_id, m.tipo_mantenimiento, m.estado, m.fecha_programada, m.fecha_realizado,
               m.tecnico_nombre, m.trabajo_realizado, m.tarea_r1pti1,
-              e.hostname, e.serial, e.tipo_equipo_id
+              e.hostname, e.serial, e.tipo_equipo_id, e.ciudad
        FROM mantenimientos m
        JOIN equipos e ON m.equipo_id = e.id
        WHERE m.estado IN ('completado', 'realizado')
          AND EXTRACT(YEAR FROM COALESCE(m.fecha_realizado, m.fecha_programada)) = $1
+         AND UPPER(TRIM(COALESCE(e.ciudad, ''))) = $2
        ORDER BY COALESCE(m.fecha_realizado, m.fecha_programada) ASC, m.id ASC`,
-      [anio]
+      [anio, base]
     ),
-    pool.query('SELECT anio, notas, updated_by, updated_at FROM programa_mantenimiento_meta WHERE anio = $1', [anio])
+    pool.query('SELECT anio, base, notas, updated_by, updated_at FROM programa_mantenimiento_meta WHERE anio = $1 AND UPPER(base) = $2', [anio, base]),
+    pool.query("SELECT DISTINCT UPPER(TRIM(ciudad)) AS base FROM equipos WHERE ciudad IS NOT NULL AND TRIM(ciudad) <> '' ORDER BY base ASC")
   ]);
+
+  const basesSet = new Set(['PERU', 'YL']);
+  for (const row of basesRes.rows || []) {
+    if (row.base) basesSet.add(normalizeProgramaBase(row.base));
+  }
 
   return {
     anio,
+    base,
+    basesDisponibles: [...basesSet],
     categorias: categoriasRes.rows || [],
     celdas: celdasRes.rows || [],
     realPorCelda: buildRealPorCelda(mantRes.rows || []),
@@ -521,7 +555,8 @@ router.get('/programa-anual', authenticateToken, authorizeRoles('admin', 'superv
     if (anio < 2000 || anio > 2100) {
       return res.status(400).json({ error: 'Año inválido' });
     }
-    const data = await loadProgramaAnualData(anio);
+    const base = normalizeProgramaBase(req.query.base);
+    const data = await loadProgramaAnualData(anio, base);
     res.json(data);
   } catch (err) {
     console.error('Error al consultar programa anual:', err);
@@ -533,6 +568,7 @@ router.put('/programa-anual/celda', authenticateToken, authorizeRoles('admin', '
   try {
     await ensureProgramaAnualTables(pool);
     const anio = Number.parseInt(req.body.anio, 10);
+    const base = normalizeProgramaBase(req.body.base);
     const tipoEquipoId = Number.parseInt(req.body.tipo_equipo_id, 10);
     const mes = Number.parseInt(req.body.mes, 10);
     const semana = Number.parseInt(req.body.semana, 10);
@@ -563,9 +599,9 @@ router.put('/programa-anual/celda', authenticateToken, authorizeRoles('admin', '
 
     const result = await pool.query(
       `INSERT INTO programa_mantenimiento_anual
-         (anio, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
-       ON CONFLICT (anio, tipo_equipo_id, mes, semana)
+         (anio, base, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, CURRENT_TIMESTAMP)
+       ON CONFLICT (anio, base, tipo_equipo_id, mes, semana)
        DO UPDATE SET
          plan_tarea = EXCLUDED.plan_tarea,
          real_tarea_manual = EXCLUDED.real_tarea_manual,
@@ -573,7 +609,7 @@ router.put('/programa-anual/celda', authenticateToken, authorizeRoles('admin', '
          updated_by = EXCLUDED.updated_by,
          updated_at = CURRENT_TIMESTAMP
        RETURNING *`,
-      [anio, tipoEquipoId, mes, semana, planTarea, realTareaManual, notas, updatedBy]
+      [anio, base, tipoEquipoId, mes, semana, planTarea, realTareaManual, notas, updatedBy]
     );
 
     res.json({ celda: result.rows[0] });
@@ -587,6 +623,7 @@ router.put('/programa-anual/notas', authenticateToken, authorizeRoles('admin', '
   try {
     await ensureProgramaAnualTables(pool);
     const anio = Number.parseInt(req.body.anio, 10);
+    const base = normalizeProgramaBase(req.body.base);
     if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) {
       return res.status(400).json({ error: 'Año inválido' });
     }
@@ -594,15 +631,15 @@ router.put('/programa-anual/notas', authenticateToken, authorizeRoles('admin', '
     const updatedBy = req.user?.id || null;
 
     const result = await pool.query(
-      `INSERT INTO programa_mantenimiento_meta (anio, notas, updated_by, updated_at)
-       VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-       ON CONFLICT (anio)
+      `INSERT INTO programa_mantenimiento_meta (anio, base, notas, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+       ON CONFLICT (anio, base)
        DO UPDATE SET
          notas = EXCLUDED.notas,
          updated_by = EXCLUDED.updated_by,
          updated_at = CURRENT_TIMESTAMP
        RETURNING *`,
-      [anio, notas, updatedBy]
+      [anio, base, notas, updatedBy]
     );
 
     res.json({ meta: result.rows[0] });
@@ -618,10 +655,11 @@ router.get('/programa-anual/excel', authenticateToken, authorizeRoles('admin', '
     if (anio < 2000 || anio > 2100) {
       return res.status(400).json({ error: 'Año inválido' });
     }
-    const data = await loadProgramaAnualData(anio);
+    const base = normalizeProgramaBase(req.query.base);
+    const data = await loadProgramaAnualData(anio, base);
     const buffer = buildProgramaAnualWorkbook(data);
     res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    res.set('Content-Disposition', `attachment; filename="Programa_Anual_R1PTI1_${anio}.xlsx"`);
+    res.set('Content-Disposition', `attachment; filename="Programa_Anual_R1PTI1_${base}_${anio}.xlsx"`);
     res.send(buffer);
   } catch (err) {
     console.error('Error al exportar Excel de programa anual:', err);
