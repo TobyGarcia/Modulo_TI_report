@@ -36,6 +36,7 @@ export default function ScheduleMaintenanceModal({
   technicians = [],
   currentUser,
   initialDate = null,
+  initialType = '',
   existingSchedule = null,
 }) {
   const dialog = useDialog();
@@ -144,7 +145,7 @@ export default function ScheduleMaintenanceModal({
         ? currentUser?.nombre
         : technicians[0]?.nombre || currentUser?.nombre || '');
 
-    setSelectedType(initialEquipment ? getEquipmentTypeName(initialEquipment) : '');
+    setSelectedType(initialEquipment ? getEquipmentTypeName(initialEquipment) : (initialType || ''));
     setSelectedEmployee(initialEquipment ? getEquipmentEmployeeName(initialEquipment) : '');
     setSelectedEq(initialEquipment);
     setSearchFilter('');
@@ -159,7 +160,7 @@ export default function ScheduleMaintenanceModal({
       observaciones_equipo: existingSchedule?.observaciones_equipo || '',
       enviar_correo: Boolean(getEquipmentEmployeeName(initialEquipment)),
     });
-  }, [isOpen, equipment?.id, existingSchedule?.id, initialDate, equiposList, technicians, currentUser?.nombre]);
+  }, [isOpen, equipment?.id, existingSchedule?.id, initialDate, initialType, equiposList, technicians, currentUser?.nombre]);
 
   const handleTypeChange = (nextType) => {
     setSelectedType(nextType);

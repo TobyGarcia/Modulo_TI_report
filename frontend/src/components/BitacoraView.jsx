@@ -13,6 +13,7 @@ import {
 import MaintenanceReportModal from './MaintenanceReportModal';
 import ScheduleMaintenanceModal from './ScheduleMaintenanceModal';
 import CalendarView from './CalendarView';
+import ProgramaAnualView from './ProgramaAnualView';
 import Pagination from './Pagination';
 import { useDialog } from './ui/DialogProvider';
 
@@ -48,6 +49,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const [searchTerm, setSearchTerm] = useState('');
   const [tipoFilter, setTipoFilter] = useState('todos'); // 'todos' | 'preventivo' | 'correctivo'
   const [selectedDateForSchedule, setSelectedDateForSchedule] = useState(null);
+  const [selectedTypeForSchedule, setSelectedTypeForSchedule] = useState('');
   const [currentProgramadosPage, setCurrentProgramadosPage] = useState(1);
   const [currentHistorialPage, setCurrentHistorialPage] = useState(1);
   const pageSize = 20;
@@ -542,6 +544,14 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
             <FileText className="w-4 h-4 text-[#c68a1d]" />
             <span>Reportes de tickets</span>
           </button>
+
+          <button
+            onClick={() => setActiveTab('programa_anual')}
+            className={`px-3 py-2 rounded-xl flex items-center space-x-1.5 transition-all ${activeTab === 'programa_anual' ? 'bg-[#1c1917] text-[#e6b520] font-bold shadow-sm' : 'text-slate-600 hover:text-[#1c1917]'}`}
+          >
+            <ClipboardList className="w-4 h-4 text-[#c68a1d]" />
+            <span>Programa Anual (R1PTI1)</span>
+          </button>
         </div>}
 
         {/* Buscador & Filtro */}
@@ -583,6 +593,20 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
           {filtered.length > pageSize && <Pagination currentPage={page} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setCurrentReportesPage} />}
         </section>;
       })()}
+
+      {/* CONTENIDO PESTAÑA: PROGRAMA ANUAL (R1PTI1) */}
+      {activeTab === 'programa_anual' && (
+        <ProgramaAnualView
+          token={token}
+          onScheduleFromProgram={(categoria, startDate) => {
+            setSelectedEquipment(null);
+            setExistingScheduleToEdit(null);
+            setSelectedTypeForSchedule(categoria?.nombre || '');
+            setSelectedDateForSchedule(startDate);
+            setIsScheduleModalOpen(true);
+          }}
+        />
+      )}
 
       {/* CONTENIDO PESTAÑA 1: CALENDARIO MENSUAL DE CICLO DE VIDA */}
       {activeTab === 'calendar' && (
@@ -886,6 +910,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
         onClose={() => {
           setIsScheduleModalOpen(false);
           setSelectedDateForSchedule(null);
+          setSelectedTypeForSchedule('');
           setExistingScheduleToEdit(null);
         }}
         onSave={handleSaveSchedule}
@@ -895,6 +920,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
         technicians={technicians}
         currentUser={currentUser}
         initialDate={selectedDateForSchedule}
+        initialType={selectedTypeForSchedule}
         existingSchedule={existingScheduleToEdit}
       />
 

@@ -1,0 +1,227 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const jwt = require('jsonwebtoken');
+const xlsx = require('xlsx');
+const pool = require('../src/config/db');
+const { JWT_SECRET } = require('../src/middleware/auth.middleware');
+const router = require('../src/routes/mantenimientos.routes');
+const { buildProgramaAnualWorkbook } = require('../src/services/excel.service');
+const {
+  getWeekOfMonth,
+  getMonthWeeks,
+  buildRealPorCelda,
+  computeProgramaSummary
+} = require('../src/services/programa-anual.service');
+
+function invokeRouter(method, url, { body = {}, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const [pathname, queryString = ''] = url.split('?');
+    const query = Object.fromEntries(new URLSearchParams(queryString).entries());
+    const normalizedHeaders = Object.fromEntries(
+      Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])
+    );
+
+    const req = {
+      method: method.toUpperCase(),
+      url,
+      originalUrl: url,
+      path: pathname,
+      query,
+      body,
+      headers: normalizedHeaders,
+      protocol: 'https',
+      get(name) {
+        return normalizedHeaders[name.toLowerCase()] || (name.toLowerCase() === 'host' ? 'sistema-qr.test' : undefined);
+      }
+    };
+
+    const res = {
+      statusCode: 200,
+      headers: {},
+      body: null,
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      type(contentType) {
+        this.headers['content-type'] = contentType;
+        return this;
+      },
+      set(name, value) {
+        this.headers[name.toLowerCase()] = value;
+        return this;
+      },
+      json(payload) {
+        this.body = payload;
+        resolve(this);
+        return this;
+      },
+      send(payload) {
+        this.body = payload;
+        resolve(this);
+        return this;
+      }
+    };
+
+    router.handle(req, res, (err) => {
+      if (err) reject(err);
+      else resolve(res);
+    });
+  });
+}
+
+function makeAuthHeader(role = 'tecnico') {
+  const token = jwt.sign(
+    { id: 7, username: 'carlos', nombre: 'Carlos TI', role },
+    JWT_SECRET,
+    { expiresIn: '1h', issuer: 'sistema-qr', audience: 'sistema-qr-web' }
+  );
+  return { authorization: `Bearer ${token}` };
+}
+
+test('getMonthWeeks y getWeekOfMonth calculan semanas lun-dom entre 4 y 5 semanas', () => {
+  // Febrero 2027 empieza en lunes (28 días) => 4 semanas exactas
+  const feb2027 = getMonthWeeks(2027, 2);
+  assert.equal(feb2027.length, 4);
+  assert.deepEqual(feb2027[0], { semana: 1, startDay: 1, endDay: 7, startDate: '2027-02-01', endDate: '2027-02-07' });
+  assert.deepEqual(feb2027[3], { semana: 4, startDay: 22, endDay: 28, startDate: '2027-02-22', endDate: '2027-02-28' });
+
+  // Enero 2026 empieza en jueves (31 días) => 5 semanas
+  const ene2026 = getMonthWeeks(2026, 1);
+  assert.equal(ene2026.length, 5);
+  assert.equal(ene2026[0].startDay, 1);
+  assert.equal(ene2026[0].endDay, 4); // Jue 1 a Dom 4
+  assert.equal(ene2026[1].startDay, 5); // Lun 5
+  assert.equal(getWeekOfMonth('2026-01-04'), 1);
+  assert.equal(getWeekOfMonth('2026-01-05'), 2);
+  assert.equal(getWeekOfMonth('2026-01-31'), 5);
+
+  // Noviembre 2026 empieza en domingo (30 días) => tope 5 semanas
+  const nov2026 = getMonthWeeks(2026, 11);
+  assert.equal(nov2026.length, 5);
+  assert.equal(getWeekOfMonth('2026-11-01'), 1);
+  assert.equal(getWeekOfMonth('2026-11-30'), 5);
+});
+
+test('buildRealPorCelda y computeProgramaSummary calculan totales y cumplimiento anual', () => {
+  const categorias = [
+    { id: 1, nombre: 'Equipo de Cómputo', codigo_r1pti1: 'TI-01', frecuencia: 'Semestral' },
+    { id: 4, nombre: 'Redes y Comunicaciones', codigo_r1pti1: 'TI-04', frecuencia: 'Anual' }
+  ];
+  const celdas = [
+    { tipo_equipo_id: 1, mes: 1, semana: 2, plan_tarea: '2', real_tarea_manual: null },
+    { tipo_equipo_id: 4, mes: 1, semana: 2, plan_tarea: '1', real_tarea_manual: null },
+    { tipo_equipo_id: 1, mes: 3, semana: 1, plan_tarea: '4', real_tarea_manual: 'OK' }
+  ];
+  const realPorCelda = buildRealPorCelda([
+    { id: 10, equipo_id: 100, tipo_equipo_id: 1, fecha_realizado: '2026-01-07', hostname: 'PC-01', tecnico_nombre: 'Ana' },
+    { id: 11, equipo_id: 101, tipo_equipo_id: 1, fecha_realizado: '2026-01-08', hostname: 'PC-02', tecnico_nombre: 'Ana' }
+  ]);
+
+  assert.equal(realPorCelda['1-1-2'].count, 2);
+
+  const summary = computeProgramaSummary({ anio: 2026, categorias, celdas, realPorCelda });
+  assert.equal(summary.weeklyStats['1-2'].plan, 2);
+  assert.equal(summary.weeklyStats['1-2'].real, 1); // Categoría 1 ejecutada en S2
+  assert.equal(summary.monthlyStats[1].plan, 2);
+  assert.equal(summary.monthlyStats[1].real, 1);
+  assert.equal(summary.monthlyStats[1].cumplimiento, 50);
+  assert.equal(summary.monthlyStats[3].plan, 1);
+  assert.equal(summary.monthlyStats[3].real, 1); // Override manual 'OK'
+  assert.equal(summary.annualPlan, 3);
+  assert.equal(summary.annualReal, 2);
+  assert.equal(summary.cumplimientoAnual, 67);
+});
+
+test('buildProgramaAnualWorkbook genera Excel válido con estructura SGI R1PTI1', () => {
+  const buffer = buildProgramaAnualWorkbook({
+    anio: 2026,
+    categorias: [{ id: 1, nombre: 'Equipo de Cómputo', codigo_r1pti1: 'TI-01', frecuencia: 'Semestral' }],
+    celdas: [{ tipo_equipo_id: 1, mes: 1, semana: 1, plan_tarea: '2', real_tarea_manual: null }],
+    realPorCelda: { '1-1-1': { count: 1, mantenimientos: [] } },
+    notas: 'Notas de prueba R1PTI1'
+  });
+
+  assert.ok(Buffer.isBuffer(buffer));
+  const wb = xlsx.read(buffer, { type: 'buffer' });
+  assert.ok(wb.SheetNames.includes('R1PTI1_2026'));
+  const rows = xlsx.utils.sheet_to_json(wb.Sheets['R1PTI1_2026'], { header: 1 });
+  assert.equal(rows[0][2], 'PROGRAMA DE MANTENIMIENTO TI');
+  assert.equal(rows[0][5], 'R1PTI1');
+  assert.ok(rows.some((r) => r[1] === 'CUMPLIMIENTO (%)'));
+  assert.ok(rows.some((r) => r[0] === 'NOTAS:' && r[1] === 'Notas de prueba R1PTI1'));
+});
+
+test('Endpoints de programa anual responden correctamente con mock de pool', async () => {
+  const originalQuery = pool.query;
+  const executedSql = [];
+
+  pool.query = async (sql, params) => {
+    executedSql.push(String(sql));
+    if (String(sql).includes('FROM tipos_equipo')) {
+      return { rows: [{ id: 1, nombre: 'Equipo de Cómputo', codigo_r1pti1: 'TI-01', frecuencia: 'Semestral', orden_programa: 1 }] };
+    }
+    if (String(sql).includes('FROM programa_mantenimiento_anual')) {
+      return { rows: [{ id: 1, anio: 2026, tipo_equipo_id: 1, mes: 2, semana: 1, plan_tarea: '2', real_tarea_manual: null }] };
+    }
+    if (String(sql).includes('FROM mantenimientos m')) {
+      return { rows: [{ id: 50, equipo_id: 9, tipo_equipo_id: 1, fecha_realizado: '2026-02-03', hostname: 'LAP-01', serial: 'SN1', tipo_mantenimiento: 'preventivo' }] };
+    }
+    if (String(sql).includes('FROM programa_mantenimiento_meta')) {
+      return { rows: [{ anio: 2026, notas: 'Nota anual' }] };
+    }
+    if (String(sql).includes('INSERT INTO programa_mantenimiento_anual')) {
+      return { rows: [{ id: 99, anio: params[0], tipo_equipo_id: params[1], mes: params[2], semana: params[3], plan_tarea: params[4], real_tarea_manual: params[5], notas: params[6] }] };
+    }
+    if (String(sql).includes('INSERT INTO programa_mantenimiento_meta')) {
+      return { rows: [{ anio: params[0], notas: params[1] }] };
+    }
+    return { rows: [] };
+  };
+
+  try {
+    const unauth = await invokeRouter('GET', '/programa-anual?anio=2026');
+    assert.equal(unauth.statusCode, 401);
+
+    const headers = makeAuthHeader('tecnico');
+
+    const getRes = await invokeRouter('GET', '/programa-anual?anio=2026', { headers });
+    assert.equal(getRes.statusCode, 200);
+    assert.equal(getRes.body.anio, 2026);
+    assert.equal(getRes.body.categorias.length, 1);
+    assert.equal(getRes.body.celdas.length, 1);
+    assert.equal(getRes.body.realPorCelda['1-2-2'].count, 1);
+    assert.equal(getRes.body.notas, 'Nota anual');
+
+    const badCell = await invokeRouter('PUT', '/programa-anual/celda', {
+      headers,
+      body: { anio: 2026, tipo_equipo_id: 1, mes: 13, semana: 1 }
+    });
+    assert.equal(badCell.statusCode, 400);
+
+    const putCell = await invokeRouter('PUT', '/programa-anual/celda', {
+      headers,
+      body: { anio: 2026, tipo_equipo_id: 1, mes: 4, semana: 2, plan_tarea: '2', real_tarea_manual: '1', notas: 'Ok' }
+    });
+    assert.equal(putCell.statusCode, 200);
+    assert.equal(putCell.body.celda.plan_tarea, '2');
+
+    const putNotas = await invokeRouter('PUT', '/programa-anual/notas', {
+      headers,
+      body: { anio: 2026, notas: 'Actualizado' }
+    });
+    assert.equal(putNotas.statusCode, 200);
+    assert.equal(putNotas.body.meta.notas, 'Actualizado');
+
+    const excelRes = await invokeRouter('GET', '/programa-anual/excel?anio=2026', { headers });
+    assert.equal(excelRes.statusCode, 200);
+    assert.equal(excelRes.headers['content-type'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    assert.ok(Buffer.isBuffer(excelRes.body));
+
+    const listRes = await invokeRouter('GET', '/', { headers });
+    assert.equal(listRes.statusCode, 200);
+    assert.ok(executedSql.some((s) => s.includes('e.tipo_equipo_id')));
+  } finally {
+    pool.query = originalQuery;
+  }
+});

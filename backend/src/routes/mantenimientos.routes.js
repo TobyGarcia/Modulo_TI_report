@@ -5,11 +5,50 @@ const { consumir, devolver } = require('../services/stock-consumo.service');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { sendScheduledMaintenanceEmail } = require('../services/email.service');
+const { buildProgramaAnualWorkbook } = require('../services/excel.service');
+const { buildRealPorCelda } = require('../services/programa-anual.service');
 
 const router = express.Router();
 
 const UNASSIGNED_LABELS = new Set(['sin asignar', 'no asignado', 'no asignado (resguardo)', 'resguardo']);
 let confirmacionColumnsReady = false;
+let programaAnualTablesReady = false;
+
+async function ensureProgramaAnualTables(db = pool) {
+  if (programaAnualTablesReady) return;
+  try {
+    await db.query(`
+      ALTER TABLE tipos_equipo ADD COLUMN IF NOT EXISTS codigo_r1pti1 VARCHAR(10);
+      ALTER TABLE tipos_equipo ADD COLUMN IF NOT EXISTS seccion VARCHAR(60) DEFAULT 'INFRAESTRUCTURA';
+      ALTER TABLE tipos_equipo ADD COLUMN IF NOT EXISTS frecuencia VARCHAR(40);
+      ALTER TABLE tipos_equipo ADD COLUMN IF NOT EXISTS orden_programa INT;
+      UPDATE tipos_equipo SET orden_programa = id WHERE orden_programa IS NULL;
+      ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS tarea_r1pti1 SMALLINT;
+      CREATE TABLE IF NOT EXISTS programa_mantenimiento_anual (
+        id SERIAL PRIMARY KEY,
+        anio INT NOT NULL,
+        tipo_equipo_id INT NOT NULL REFERENCES tipos_equipo(id) ON DELETE CASCADE,
+        mes SMALLINT NOT NULL CHECK (mes BETWEEN 1 AND 12),
+        semana SMALLINT NOT NULL CHECK (semana BETWEEN 1 AND 5),
+        plan_tarea VARCHAR(20),
+        real_tarea_manual VARCHAR(20),
+        notas TEXT,
+        updated_by INT REFERENCES usuarios(id),
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (anio, tipo_equipo_id, mes, semana)
+      );
+      CREATE TABLE IF NOT EXISTS programa_mantenimiento_meta (
+        anio INT PRIMARY KEY,
+        notas TEXT,
+        updated_by INT REFERENCES usuarios(id),
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+    programaAnualTablesReady = true;
+  } catch (err) {
+    console.warn('No se pudieron verificar tablas de programa anual R1PTI1:', err.message);
+  }
+}
 
 async function ensureConfirmacionColumns(db = pool) {
   if (confirmacionColumnsReady) return;
@@ -233,6 +272,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
     let query = `
       SELECT 
         m.*,
+        e.tipo_equipo_id,
         e.hostname,
         e.serial,
         e.marca,
@@ -327,6 +367,7 @@ router.get('/equipo/:equipoId', authenticateToken, authorizeRoles('admin', 'supe
     const query = `
       SELECT 
         m.*,
+        e.tipo_equipo_id,
         e.hostname,
         e.serial,
         e.marca,
@@ -445,6 +486,149 @@ router.get('/confirmar/:token', async (req, res) => {
   }
 });
 
+async function loadProgramaAnualData(anio) {
+  await ensureProgramaAnualTables(pool);
+  const [categoriasRes, celdasRes, mantRes, metaRes] = await Promise.all([
+    pool.query('SELECT id, nombre, descripcion, codigo_r1pti1, seccion, frecuencia, orden_programa FROM tipos_equipo ORDER BY orden_programa NULLS LAST, id ASC'),
+    pool.query('SELECT id, anio, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at FROM programa_mantenimiento_anual WHERE anio = $1 ORDER BY tipo_equipo_id ASC, mes ASC, semana ASC', [anio]),
+    pool.query(
+      `SELECT m.id, m.equipo_id, m.tipo_mantenimiento, m.estado, m.fecha_programada, m.fecha_realizado,
+              m.tecnico_nombre, m.trabajo_realizado, m.tarea_r1pti1,
+              e.hostname, e.serial, e.tipo_equipo_id
+       FROM mantenimientos m
+       JOIN equipos e ON m.equipo_id = e.id
+       WHERE m.estado IN ('completado', 'realizado')
+         AND EXTRACT(YEAR FROM COALESCE(m.fecha_realizado, m.fecha_programada)) = $1
+       ORDER BY COALESCE(m.fecha_realizado, m.fecha_programada) ASC, m.id ASC`,
+      [anio]
+    ),
+    pool.query('SELECT anio, notas, updated_by, updated_at FROM programa_mantenimiento_meta WHERE anio = $1', [anio])
+  ]);
+
+  return {
+    anio,
+    categorias: categoriasRes.rows || [],
+    celdas: celdasRes.rows || [],
+    realPorCelda: buildRealPorCelda(mantRes.rows || []),
+    notas: metaRes.rows?.[0]?.notas || ''
+  };
+}
+
+// Programa Anual de Mantenimiento TI (SGI R1PTI1)
+router.get('/programa-anual', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    const anio = Number.parseInt(req.query.anio, 10) || new Date().getFullYear();
+    if (anio < 2000 || anio > 2100) {
+      return res.status(400).json({ error: 'Año inválido' });
+    }
+    const data = await loadProgramaAnualData(anio);
+    res.json(data);
+  } catch (err) {
+    console.error('Error al consultar programa anual:', err);
+    res.status(500).json({ error: 'Error al consultar el programa anual de mantenimiento' });
+  }
+});
+
+router.put('/programa-anual/celda', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    await ensureProgramaAnualTables(pool);
+    const anio = Number.parseInt(req.body.anio, 10);
+    const tipoEquipoId = Number.parseInt(req.body.tipo_equipo_id, 10);
+    const mes = Number.parseInt(req.body.mes, 10);
+    const semana = Number.parseInt(req.body.semana, 10);
+
+    if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) {
+      return res.status(400).json({ error: 'Año inválido' });
+    }
+    if (!Number.isInteger(tipoEquipoId) || tipoEquipoId <= 0) {
+      return res.status(400).json({ error: 'tipo_equipo_id inválido' });
+    }
+    if (!Number.isInteger(mes) || mes < 1 || mes > 12) {
+      return res.status(400).json({ error: 'mes debe estar entre 1 y 12' });
+    }
+    if (!Number.isInteger(semana) || semana < 1 || semana > 5) {
+      return res.status(400).json({ error: 'semana debe estar entre 1 y 5' });
+    }
+
+    const planTarea = req.body.plan_tarea != null && String(req.body.plan_tarea).trim() !== ''
+      ? String(req.body.plan_tarea).trim().slice(0, 20)
+      : null;
+    const realTareaManual = req.body.real_tarea_manual != null && String(req.body.real_tarea_manual).trim() !== ''
+      ? String(req.body.real_tarea_manual).trim().slice(0, 20)
+      : null;
+    const notas = req.body.notas != null && String(req.body.notas).trim() !== ''
+      ? String(req.body.notas).trim()
+      : null;
+    const updatedBy = req.user?.id || null;
+
+    const result = await pool.query(
+      `INSERT INTO programa_mantenimiento_anual
+         (anio, tipo_equipo_id, mes, semana, plan_tarea, real_tarea_manual, notas, updated_by, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, CURRENT_TIMESTAMP)
+       ON CONFLICT (anio, tipo_equipo_id, mes, semana)
+       DO UPDATE SET
+         plan_tarea = EXCLUDED.plan_tarea,
+         real_tarea_manual = EXCLUDED.real_tarea_manual,
+         notas = EXCLUDED.notas,
+         updated_by = EXCLUDED.updated_by,
+         updated_at = CURRENT_TIMESTAMP
+       RETURNING *`,
+      [anio, tipoEquipoId, mes, semana, planTarea, realTareaManual, notas, updatedBy]
+    );
+
+    res.json({ celda: result.rows[0] });
+  } catch (err) {
+    console.error('Error al guardar celda del programa anual:', err);
+    res.status(500).json({ error: 'Error al guardar la celda del programa anual' });
+  }
+});
+
+router.put('/programa-anual/notas', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    await ensureProgramaAnualTables(pool);
+    const anio = Number.parseInt(req.body.anio, 10);
+    if (!Number.isInteger(anio) || anio < 2000 || anio > 2100) {
+      return res.status(400).json({ error: 'Año inválido' });
+    }
+    const notas = req.body.notas != null ? String(req.body.notas) : '';
+    const updatedBy = req.user?.id || null;
+
+    const result = await pool.query(
+      `INSERT INTO programa_mantenimiento_meta (anio, notas, updated_by, updated_at)
+       VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+       ON CONFLICT (anio)
+       DO UPDATE SET
+         notas = EXCLUDED.notas,
+         updated_by = EXCLUDED.updated_by,
+         updated_at = CURRENT_TIMESTAMP
+       RETURNING *`,
+      [anio, notas, updatedBy]
+    );
+
+    res.json({ meta: result.rows[0] });
+  } catch (err) {
+    console.error('Error al guardar notas del programa anual:', err);
+    res.status(500).json({ error: 'Error al guardar las notas del programa anual' });
+  }
+});
+
+router.get('/programa-anual/excel', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    const anio = Number.parseInt(req.query.anio, 10) || new Date().getFullYear();
+    if (anio < 2000 || anio > 2100) {
+      return res.status(400).json({ error: 'Año inválido' });
+    }
+    const data = await loadProgramaAnualData(anio);
+    const buffer = buildProgramaAnualWorkbook(data);
+    res.set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.set('Content-Disposition', `attachment; filename="Programa_Anual_R1PTI1_${anio}.xlsx"`);
+    res.send(buffer);
+  } catch (err) {
+    console.error('Error al exportar Excel de programa anual:', err);
+    res.status(500).json({ error: 'Error al generar el Excel del programa anual' });
+  }
+});
+
 // Obtener un registro de mantenimiento por ID
 router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
@@ -452,6 +636,7 @@ router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
     const query = `
       SELECT 
         m.*,
+        e.tipo_equipo_id,
         e.hostname,
         e.serial,
         e.marca,
@@ -996,4 +1181,5 @@ router.delete('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', '
   }
 });
 
+router.ensureProgramaAnualTables = ensureProgramaAnualTables;
 module.exports = router;

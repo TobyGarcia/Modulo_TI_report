@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import { LOGO_ITZ_BASE64 } from './logoBase64';
 
-export { generarReportePDF, generarBitacoraPDF } from './maintenancePdf';
+export { generarReportePDF, generarBitacoraPDF, generarProgramaAnualPDF } from './maintenancePdf';
 
 /**
  * Genera el PDF de Asignación / Responsiva de Equipo de Cómputo (Formato SGI R1PTI2)

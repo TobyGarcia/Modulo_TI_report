@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { LOGO_ITZ_BASE64 } from './logoBase64';
+import { computeProgramaSummary, TAREAS_R1PTI1 } from './programaAnualCalendar';
 
 // Paleta unificada extraída del sistema de diseño FigCraft (SGI ITZ)
 const C = {
@@ -653,4 +654,281 @@ export function generarBitacoraPDF(mantenimientos, tituloFiltro = 'BITÁCORA DE 
   }
 
   l.finish(`Bitacora_Mantenimiento_${new Date().toLocaleDateString('es-MX').replace(/\//g, '-')}.pdf`);
+}
+
+/**
+ * Genera el PDF del Programa Anual de Mantenimiento TI (Formato SGI R1PTI1, Versión 02).
+ * Dividido en 2 páginas: Semestre 1 (Ene–Jun) y Semestre 2 (Jul–Dic) para legibilidad.
+ */
+export function generarProgramaAnualPDF(programaData, anioParam) {
+  const anio = Number(anioParam || programaData?.anio || new Date().getFullYear());
+  const categorias = programaData?.categorias || [];
+  const celdas = programaData?.celdas || [];
+  const realPorCelda = programaData?.realPorCelda || {};
+  const notas = programaData?.notas || '';
+
+  const {
+    grid,
+    cellMap,
+    weeklyStats,
+    monthlyStats,
+    annualPlan,
+    annualReal,
+    cumplimientoAnual
+  } = computeProgramaSummary({ anio, categorias, celdas, realPorCelda });
+
+  const l = createLayout('l', 'R1PTI1', `PROGRAMA DE MANTENIMIENTO TI — AÑO ${anio}`);
+  const { doc, margin, width, height, contentWidth } = l;
+
+  const semesters = [
+    { label: `SEMESTRE 1 (ENERO – JUNIO ${anio})`, months: grid.slice(0, 6) },
+    { label: `SEMESTRE 2 (JULIO – DICIEMBRE ${anio})`, months: grid.slice(6, 12) }
+  ];
+
+  const fixedCols = [
+    { label: 'Cód.', w: 14 },
+    { label: 'Máquina / Equipos / Instalaciones', w: 54 },
+    { label: 'Frec.', w: 18 },
+    { label: 'P/R', w: 8 }
+  ];
+  const fixedW = fixedCols.reduce((sum, col) => sum + col.w, 0);
+  const gridW = contentWidth - fixedW;
+
+  semesters.forEach((semester, semIdx) => {
+    if (semIdx > 0) l.nextPage();
+
+    // Barra de semestre y resumen rápido
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...C.ink);
+    doc.text(semester.label, margin, l.y + 3.5);
+    doc.setTextColor(...C.inkSub);
+    doc.text(
+      `Cumplimiento Anual: ${cumplimientoAnual}% (Plan: ${annualPlan} | Real: ${annualReal})`,
+      margin + contentWidth,
+      l.y + 3.5,
+      { align: 'right' }
+    );
+    l.y += 5.5;
+
+    const weekCols = [];
+    semester.months.forEach((m) => {
+      m.semanas.forEach((w) => weekCols.push({ mes: m.mes, semana: w.semana }));
+    });
+    const weekW = gridW / Math.max(weekCols.length, 1);
+
+    const drawTableHeader = () => {
+      const h1 = 5.5;
+      const h2 = 4.5;
+      doc.setDrawColor(...C.borderDark);
+      doc.setLineWidth(0.25);
+
+      // Columnas fijas (altura combinada h1 + h2)
+      let cx = margin;
+      fixedCols.forEach((col) => {
+        doc.setFillColor(...C.headBg);
+        doc.rect(cx, l.y, col.w, h1 + h2, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(...C.ink);
+        doc.text(col.label, cx + col.w / 2, l.y + (h1 + h2) / 2 + 1.1, { align: 'center', maxWidth: col.w - 2 });
+        cx += col.w;
+      });
+
+      // Meses y semanas
+      semester.months.forEach((m) => {
+        const mW = m.semanas.length * weekW;
+        doc.setFillColor(...C.secBg);
+        doc.rect(cx, l.y, mW, h1, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.8);
+        doc.setTextColor(...C.ink);
+        doc.text(m.nombre, cx + mW / 2, l.y + 3.8, { align: 'center' });
+
+        m.semanas.forEach((w, idx) => {
+          const wx = cx + idx * weekW;
+          doc.setFillColor(...C.headBg);
+          doc.rect(wx, l.y + h1, weekW, h2, 'FD');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.2);
+          doc.setTextColor(...C.inkSub);
+          doc.text(String(w.semana), wx + weekW / 2, l.y + h1 + 3.2, { align: 'center' });
+        });
+        cx += mW;
+      });
+
+      l.y += h1 + h2;
+    };
+
+    drawTableHeader();
+
+    const rowH = 4.2;
+    categorias.forEach((cat) => {
+      if (l.y + rowH * 2 > height - margin - 26) {
+        l.nextPage();
+        drawTableHeader();
+      }
+
+      const code = cat.codigo_r1pti1 || `TI-${String(cat.id).padStart(2, '0')}`;
+      const freq = cat.frecuencia || 'Semestral';
+
+      // Celdas fijas combinadas (P + R)
+      let cx = margin;
+      doc.setDrawColor(...C.borderDark);
+      doc.setFillColor(...C.white);
+      doc.rect(cx, l.y, fixedCols[0].w, rowH * 2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(...C.ink);
+      doc.text(code, cx + fixedCols[0].w / 2, l.y + rowH + 1, { align: 'center' });
+      cx += fixedCols[0].w;
+
+      doc.setFillColor(...C.white);
+      doc.rect(cx, l.y, fixedCols[1].w, rowH * 2, 'FD');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.text(String(cat.nombre || ''), cx + 1.5, l.y + rowH + 0.8, { maxWidth: fixedCols[1].w - 3 });
+      cx += fixedCols[1].w;
+
+      doc.setFillColor(...C.white);
+      doc.rect(cx, l.y, fixedCols[2].w, rowH * 2, 'FD');
+      doc.setFontSize(6.2);
+      doc.setTextColor(...C.inkSub);
+      doc.text(freq, cx + fixedCols[2].w / 2, l.y + rowH + 1, { align: 'center', maxWidth: fixedCols[2].w - 2 });
+      cx += fixedCols[2].w;
+
+      // Columna P/R
+      doc.setFillColor(...C.warnBg);
+      doc.rect(cx, l.y, fixedCols[3].w, rowH, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.2);
+      doc.setTextColor(...C.warnTxt);
+      doc.text('P', cx + fixedCols[3].w / 2, l.y + 3, { align: 'center' });
+
+      doc.setFillColor(...C.okBg);
+      doc.rect(cx, l.y + rowH, fixedCols[3].w, rowH, 'FD');
+      doc.setTextColor(...C.okTxt);
+      doc.text('R', cx + fixedCols[3].w / 2, l.y + rowH + 3, { align: 'center' });
+      cx += fixedCols[3].w;
+
+      // Celdas semanales P y R
+      weekCols.forEach((wc) => {
+        const key = `${cat.id}-${wc.mes}-${wc.semana}`;
+        const cell = cellMap.get(key);
+        const planVal = cell?.plan_tarea ? String(cell.plan_tarea) : '';
+        const manualReal = cell?.real_tarea_manual ? String(cell.real_tarea_manual) : '';
+        const autoCount = Number(realPorCelda[key]?.count || 0);
+        const realVal = manualReal || (autoCount > 0 ? String(autoCount) : '');
+
+        // Fila P
+        doc.setFillColor(...(planVal ? C.warnBg : C.white));
+        doc.rect(cx, l.y, weekW, rowH, 'FD');
+        if (planVal) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor(...C.ink);
+          doc.text(planVal, cx + weekW / 2, l.y + 3, { align: 'center' });
+        }
+
+        // Fila R
+        doc.setFillColor(...(realVal ? C.okBg : C.white));
+        doc.rect(cx, l.y + rowH, weekW, rowH, 'FD');
+        if (realVal) {
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor(...C.okTxt);
+          doc.text(realVal, cx + weekW / 2, l.y + rowH + 3, { align: 'center' });
+        }
+
+        cx += weekW;
+      });
+
+      l.y += rowH * 2;
+    });
+
+    // Filas resumen inferiores: PLAN, REAL, TOTAL PLAN, TOTAL REAL, CUMPLIMIENTO
+    const drawSummaryWeekRow = (label, keyName, fillColor) => {
+      doc.setFillColor(...fillColor);
+      doc.setDrawColor(...C.borderDark);
+      doc.rect(margin, l.y, fixedW, rowH, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(...C.ink);
+      doc.text(label, margin + fixedW - 2, l.y + 3, { align: 'right' });
+
+      let cx = margin + fixedW;
+      weekCols.forEach((wc) => {
+        const st = weeklyStats[`${wc.mes}-${wc.semana}`] || { plan: 0, real: 0 };
+        doc.setFillColor(...fillColor);
+        doc.rect(cx, l.y, weekW, rowH, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.2);
+        doc.text(String(st[keyName]), cx + weekW / 2, l.y + 3, { align: 'center' });
+        cx += weekW;
+      });
+      l.y += rowH;
+    };
+
+    const drawSummaryMonthRow = (label, formatter, fillColor) => {
+      doc.setFillColor(...fillColor);
+      doc.setDrawColor(...C.borderDark);
+      doc.rect(margin, l.y, fixedW, rowH, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(6.5);
+      doc.setTextColor(...C.ink);
+      doc.text(label, margin + fixedW - 2, l.y + 3, { align: 'right' });
+
+      let cx = margin + fixedW;
+      semester.months.forEach((m) => {
+        const mW = m.semanas.length * weekW;
+        const ms = monthlyStats[m.mes] || { plan: 0, real: 0, cumplimiento: null };
+        doc.setFillColor(...fillColor);
+        doc.rect(cx, l.y, mW, rowH, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(6.5);
+        doc.text(formatter(ms), cx + mW / 2, l.y + 3, { align: 'center' });
+        cx += mW;
+      });
+      l.y += rowH;
+    };
+
+    drawSummaryWeekRow('PLAN', 'plan', C.headBg);
+    drawSummaryWeekRow('REAL', 'real', C.softBg);
+    drawSummaryMonthRow('TOTAL PLAN', (ms) => String(ms.plan), C.warnBg);
+    drawSummaryMonthRow('TOTAL REAL', (ms) => String(ms.real), C.okBg);
+    drawSummaryMonthRow('CUMPLIMIENTO', (ms) => (ms.cumplimiento !== null ? `${ms.cumplimiento}%` : 'N/A'), C.secBg);
+  });
+
+  // Leyenda, simbología y notas al final de la página 2
+  l.y += 4;
+  if (l.y + 24 > height - margin) l.nextPage();
+
+  const half = contentWidth / 2;
+  doc.setDrawColor(...C.borderDark);
+  doc.setFillColor(...C.softBg);
+  doc.rect(margin, l.y, half - 2, 18, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.setTextColor(...C.ink);
+  doc.text('LEYENDA DE TAREAS (R1PTI1) Y SIMBOLOGÍA', margin + 2.5, l.y + 4);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.5);
+  TAREAS_R1PTI1.forEach((t, idx) => {
+    doc.text(t.label, margin + 2.5, l.y + 7.8 + idx * 2.5);
+  });
+  doc.setFont('helvetica', 'bold');
+  doc.text('P: Programado   |   R: Realizado', margin + 80, l.y + 15.3);
+
+  doc.setFillColor(...C.white);
+  doc.rect(margin + half + 2, l.y, half - 2, 18, 'FD');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7);
+  doc.setTextColor(...C.ink);
+  doc.text('NOTAS:', margin + half + 4.5, l.y + 4);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(6.5);
+  const noteLines = l.textLines(notas || 'Sin notas registradas.', half - 9, 6.5).slice(0, 4);
+  doc.text(noteLines, margin + half + 4.5, l.y + 8);
+
+  l.finish(`Programa_Anual_TI_R1PTI1_${anio}.pdf`);
 }
