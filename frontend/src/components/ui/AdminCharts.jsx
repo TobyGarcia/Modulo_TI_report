@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { aggregateTicketTimeseries, formatDurationMinutes } from '../../utils/ticketStats';
 
 const DEFAULT_PALETTE = [
-  '#059669',
-  '#2563eb',
-  '#d97706',
-  '#4f46e5',
-  '#0891b2',
-  '#e11d48',
-  '#7c3aed',
+  '#1c1917',
+  '#e6b520',
+  '#c68a1d',
+  '#96640e',
+  '#78350f',
+  '#b45309',
+  '#451a03',
 ];
 
 /**
@@ -132,7 +132,7 @@ export function DonutChart({
                     onMouseLeave={() => setActiveKey(null)}
                     onFocus={() => setActiveKey(key)}
                     onBlur={() => setActiveKey(null)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition text-left outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
                       isActive ? 'bg-slate-100' : 'hover:bg-slate-50'
                     }`}
                   >
@@ -165,7 +165,7 @@ export function HorizontalBarChart({
   title,
   subtitle,
   data = [],
-  barColor = '#2563eb',
+  barColor = '#c68a1d',
   valueSuffix = '',
   renderSubtext,
   emptyMessage = 'Sin datos suficientes',
@@ -230,10 +230,10 @@ export function HorizontalBarChart({
 }
 
 const TIMESERIES_SERIES = [
-  { key: 'respuesta', field: 'respuestaAvg', label: 'Respuesta', color: '#d97706' },
-  { key: 'abiertos', field: 'abiertosAvg', label: 'Abiertos', color: '#2563eb' },
-  { key: 'proceso', field: 'procesoAvg', label: 'Proceso', color: '#4f46e5' },
-  { key: 'finalizados', field: 'finalizadosAvg', label: 'Finalizados', color: '#059669' },
+  { key: 'respuesta', field: 'respuestaAvg', label: 'Respuesta', color: '#e6b520' },
+  { key: 'abiertos', field: 'abiertosAvg', label: 'Abiertos', color: '#c68a1d' },
+  { key: 'proceso', field: 'procesoAvg', label: 'Proceso', color: '#78350f' },
+  { key: 'finalizados', field: 'finalizadosAvg', label: 'Finalizados', color: '#1c1917' },
 ];
 
 function computeNiceYMax(rawMax) {
@@ -387,7 +387,7 @@ export function TimeSeriesDotChart({
               type="button"
               onClick={() => toggleSeries(s.key)}
               aria-pressed={isOn}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
                 isOn
                   ? 'bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
                   : 'bg-white border-slate-200 text-slate-400 opacity-60 hover:opacity-90'
@@ -406,7 +406,7 @@ export function TimeSeriesDotChart({
           <button
             type="button"
             onClick={showAllSeries}
-            className="text-[11px] font-bold text-blue-600 hover:text-blue-800 px-2 py-1"
+            className="text-[11px] font-bold text-amber-800 hover:text-amber-950 px-2 py-1"
           >
             Mostrar todas
           </button>

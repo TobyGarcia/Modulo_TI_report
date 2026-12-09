@@ -159,7 +159,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+          <div className="w-12 h-12 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
           <p className="text-gray-600 font-medium">Validando autorización de TI y cargando equipo...</p>
         </div>
       </div>
@@ -176,7 +176,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
           {onLogout && (
             <button
               onClick={onLogout}
-              className="mt-4 px-4 py-2 bg-indigo-600 text-white font-semibold rounded-xl text-xs"
+              className="mt-4 px-4 py-2 bg-[#1c1917] text-white font-semibold rounded-xl text-xs"
             >
               Volver a Iniciar Sesión
             </button>
@@ -215,7 +215,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             {onBack && (
               <button
                 onClick={onBack}
-                className="px-2.5 py-1 bg-white text-indigo-700 hover:text-indigo-900 rounded-lg border font-semibold shadow-sm"
+                className="px-2.5 py-1 bg-white text-amber-800 hover:text-amber-950 rounded-lg border font-semibold shadow-sm"
               >
                 ← {ticketId ? 'Volver al ticket' : 'Volver'}
               </button>
@@ -278,7 +278,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
               }}
               className="w-full mt-2 py-2 px-3 bg-white text-amber-900 font-bold rounded-xl text-xs shadow hover:bg-amber-100 flex items-center justify-center space-x-1.5 transition-colors"
             >
-              <CheckCircle className="w-4 h-4 text-emerald-600" />
+              <CheckCircle className="w-4 h-4 text-amber-800" />
               <span>Completar Mantenimiento Programado Ahora</span>
             </button>
           </div>
@@ -369,7 +369,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             {onResolveTicket && (
               <button
                 onClick={onResolveTicket}
-                className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
+                className="w-full py-2.5 px-3 bg-amber-800 hover:bg-amber-800 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
               >
                 <CheckCircle className="w-4 h-4" />
                 <span>Completar ticket {ticketFolio || ''}</span>
@@ -379,9 +379,9 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             {/* Botón Prominente de Baja de Equipos */}
             <button
               onClick={() => setIsBajaModalOpen(true)}
-                className="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all"
+                className="w-full py-2.5 px-3 bg-stone-100 hover:bg-stone-200 border border-amber-200 text-stone-800 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all"
             >
-              <ShieldAlert className="w-4 h-4 text-rose-700" />
+              <ShieldAlert className="w-4 h-4 text-stone-800" />
               <span>Dar de Baja Equipo (Acta R3PTI1)</span>
             </button>
           </div>
@@ -400,20 +400,20 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
               isBaja
                 ? 'bg-red-50 border-red-200'
                 : isAssigned
-                ? 'bg-indigo-50/40 border-indigo-100'
-                : 'bg-emerald-50/50 border-emerald-200'
+                ? 'bg-amber-50/40 border-amber-100'
+                : 'bg-amber-50/50 border-amber-200'
             }`}>
               <div className="flex justify-between items-center text-sm font-semibold">
-                <div className="flex items-center space-x-2 text-indigo-900">
-                  <User className="w-4 h-4 text-indigo-600" />
+                <div className="flex items-center space-x-2 text-amber-950">
+                  <User className="w-4 h-4 text-amber-800" />
                   <span>Estado del Equipo</span>
                 </div>
                 <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
                   isBaja
                     ? 'bg-red-100 text-red-800 border border-red-300'
                     : isAssigned
-                    ? 'bg-indigo-100 text-indigo-800'
-                    : 'bg-emerald-100 text-emerald-800'
+                    ? 'bg-amber-100 text-amber-950'
+                    : 'bg-amber-100 text-amber-950'
                 }`}>
                   {isBaja ? 'DADO DE BAJA' : isAssigned ? 'ASIGNADO' : 'EN RESGUARDO'}
                 </span>
@@ -425,7 +425,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                   : equipo.empleado_nombre || equipo.personal_asignado || 'No asignado (Equipo en Resguardo)'}
               </p>
 
-              <div className="grid grid-cols-2 gap-2 pl-6 pt-2 text-xs text-gray-600 border-t border-indigo-100">
+              <div className="grid grid-cols-2 gap-2 pl-6 pt-2 text-xs text-gray-600 border-t border-amber-100">
                 <div className="flex items-center space-x-1">
                   <Building2 className="w-3.5 h-3.5 text-gray-400" />
                   <span>{equipo.empresa || 'N/A'}</span>
@@ -444,7 +444,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                 {equipmentProfile.specs.map(([label, value, Icon]) => (
                   <div key={label} className="bg-gray-50 p-3 rounded-xl border">
                     <div className="flex items-center space-x-1.5 text-gray-500 text-xs mb-1">
-                      <Icon className="w-4 h-4 text-indigo-600" />
+                      <Icon className="w-4 h-4 text-amber-800" />
                       <span>{label}</span>
                     </div>
                     <p className="font-semibold text-gray-800 text-xs break-words">{value || 'No registrado'}</p>
@@ -468,10 +468,10 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
               </div>
               <div className="flex justify-between items-center py-1">
                 <span className="text-gray-500 flex items-center space-x-1">
-                  <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                  <CheckCircle className="w-3.5 h-3.5 text-[#c68a1d]" />
                   <span>Estado Físico:</span>
                 </span>
-                <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">{equipo.estado_fisico || 'Excelente'}</span>
+                <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">{equipo.estado_fisico || 'Excelente'}</span>
               </div>
             </div>
           </div>
@@ -487,7 +487,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                 <div key={m.id} className="p-3.5 rounded-xl border bg-gray-50 space-y-2 text-xs">
                   <div className="flex justify-between items-center">
                     <span className={`font-bold uppercase px-2 py-0.5 rounded text-[10px] ${
-                      m.tipo_mantenimiento === 'preventivo' ? 'bg-indigo-100 text-indigo-800' : 'bg-red-100 text-red-800'
+                      m.tipo_mantenimiento === 'preventivo' ? 'bg-amber-100 text-amber-950' : 'bg-red-100 text-red-800'
                     }`}>
                       {m.tipo_mantenimiento} • {m.estado}
                     </span>
@@ -503,7 +503,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                     {m.estado === 'completado' && (
                       <button
                         onClick={() => generarReportePDF(m, equipo)}
-                        className="text-indigo-600 hover:underline font-semibold flex items-center space-x-1 bg-white px-2 py-1 rounded border shadow-sm"
+                        className="text-amber-800 hover:underline font-semibold flex items-center space-x-1 bg-white px-2 py-1 rounded border shadow-sm"
                       >
                         <Download className="w-3 h-3" />
                         <span>PDF R2PTI1</span>

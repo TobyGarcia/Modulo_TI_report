@@ -75,12 +75,12 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
       {/* Barra Superior del Calendario: Mes, Año, Selector y Navegación */}
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border-b pb-4">
         <div className="flex items-center space-x-3">
-          <div className="p-2.5 bg-indigo-50 text-indigo-700 rounded-xl">
+          <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl">
             <CalendarIcon className="w-6 h-6" />
           </div>
           <div>
             <h2 className="text-xl font-bold text-gray-900">
-              {monthNames[month]} <span className="text-indigo-600">{year}</span>
+              {monthNames[month]} <span className="text-amber-800">{year}</span>
             </h2>
             <p className="text-xs text-gray-500">Ciclo de vida y programación de mantenimientos por fecha y hora</p>
           </div>
@@ -111,7 +111,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
 
           <button
             onClick={handleToday}
-            className="px-3 py-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold rounded-xl transition-colors"
+            className="px-3 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold rounded-xl transition-colors"
           >
             Hoy
           </button>
@@ -140,7 +140,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
         <div className="min-w-[640px] space-y-4">
           <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-gray-600 uppercase tracking-wider py-2 bg-gray-50 rounded-xl border">
             {dayNames.map((d, idx) => (
-              <div key={idx} className={idx >= 5 ? 'text-purple-600' : 'text-gray-700'}>
+              <div key={idx} className={idx >= 5 ? 'text-stone-800' : 'text-gray-700'}>
                 {d}
               </div>
             ))}
@@ -165,15 +165,15 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
           return (
             <div
               key={`day-${dayNum}`}
-              className={`h-28 sm:h-32 p-1.5 rounded-xl border flex flex-col justify-between transition-all group hover:border-indigo-400 hover:shadow-md ${
-                isCurrentDay ? 'bg-indigo-50/40 border-indigo-300 ring-2 ring-indigo-500/20' : 'bg-white border-gray-200'
+              className={`h-28 sm:h-32 p-1.5 rounded-xl border flex flex-col justify-between transition-all group hover:border-amber-600 hover:shadow-md ${
+                isCurrentDay ? 'bg-amber-50/40 border-amber-300 ring-2 ring-amber-600/20' : 'bg-white border-gray-200'
               }`}
             >
               {/* Encabezado del Día */}
               <div className="flex justify-between items-center text-xs">
                 <span
                   className={`font-bold w-6 h-6 flex items-center justify-center rounded-full ${
-                    isCurrentDay ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-800'
+                    isCurrentDay ? 'bg-[#1c1917] text-white shadow-sm' : 'text-gray-800'
                   }`}
                 >
                   {dayNum}
@@ -182,7 +182,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
                 <button
                   type="button"
                   onClick={() => onSelectDate(dateFormattedStr)}
-                  className="opacity-0 group-hover:opacity-100 text-indigo-600 hover:bg-indigo-100 p-1 rounded-md transition-opacity"
+                  className="opacity-0 group-hover:opacity-100 text-amber-800 hover:bg-amber-100 p-1 rounded-md transition-opacity"
                   title="Agendar en este día"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -204,7 +204,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
                           ? 'bg-red-50/80 border-red-200 text-red-700 line-through opacity-75 hover:bg-red-100'
                           : (isProgramado
                             ? 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
-                            : 'bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100')
+                            : 'bg-amber-50 border-amber-200 text-amber-950 hover:bg-amber-100')
                       }`}
                     >
                       <div className="font-bold flex justify-between items-center">
@@ -217,7 +217,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
                         ) : isProgramado ? (
                           <Clock className="w-2.5 h-2.5 shrink-0" />
                         ) : (
-                          <CheckCircle className="w-2.5 h-2.5 text-emerald-600 shrink-0" />
+                          <CheckCircle className="w-2.5 h-2.5 text-amber-800 shrink-0" />
                         )}
                         <span className="capitalize truncate">
                           {isCancelado ? 'Cancelado' : m.tipo_mantenimiento}
@@ -232,7 +232,7 @@ export default function CalendarView({ mantenimientos, onSelectDate, onSelectMai
               {maintsForDay.length === 0 && (
                 <button
                   onClick={() => onSelectDate(dateFormattedStr)}
-                  className="w-full py-0.5 text-[10px] text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded font-medium border border-transparent hover:border-indigo-100 transition-colors"
+                  className="w-full py-0.5 text-[10px] text-gray-400 hover:text-amber-800 hover:bg-amber-50 rounded font-medium border border-transparent hover:border-amber-100 transition-colors"
                 >
                   + Agendar
                 </button>

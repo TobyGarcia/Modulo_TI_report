@@ -90,7 +90,7 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
           {['abierto', 'asignado'].includes(ticket.estado) && (
             <button
               onClick={() => onStart(ticket)}
-              className="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold flex justify-center gap-1 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+              className="w-full py-2.5 rounded-xl bg-[#1c1917] text-white text-xs font-bold flex justify-center gap-1 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
             >
               <Play className="w-4 h-4" />Iniciar ticket
             </button>
@@ -101,18 +101,18 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
             </button>
           )}
           {ticket.mantenimiento_id && (
-            <p className="text-xs text-emerald-700 my-2">Reporte de mantenimiento vinculado</p>
+            <p className="text-xs text-amber-800 my-2">Reporte de mantenimiento vinculado</p>
           )}
           {ticket.estado === 'en_proceso' && (
             <button
               onClick={() => onFinish(ticket)}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold focus-visible:ring-2 focus-visible:ring-emerald-500 outline-none"
+              className="w-full py-2.5 rounded-xl bg-amber-800 text-white text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
             >
               Finalizar
             </button>
           )}
           {ticket.estado === 'resuelto' && (
-            <span className="text-xs font-bold text-emerald-700 flex gap-1">
+            <span className="text-xs font-bold text-amber-800 flex gap-1">
               <CheckCircle className="w-4 h-4" />Esperando confirmación del cliente
             </span>
           )}
@@ -323,12 +323,12 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         </div>
       </div>
     </header>
-    <div className="bg-emerald-50 border-b border-emerald-100">
+    <div className="bg-amber-50 border-b border-amber-100">
       <div className="max-w-2xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800"><Bell className="w-4 h-4" />{unreadNotifs.length > 0 ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'}` : 'Sin alertas nuevas'}</span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-amber-950"><Bell className="w-4 h-4" />{unreadNotifs.length > 0 ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'}` : 'Sin alertas nuevas'}</span>
         <div className="flex flex-wrap items-center gap-2">
-          {showActivateBtn && <button type="button" onClick={enableAlertsAndSound} className="rounded-lg bg-emerald-800 px-2.5 py-1.5 font-bold text-white focus-visible:ring-2 focus-visible:ring-emerald-600 outline-none">Activar alertas y sonido</button>}
-          <span className="font-mono text-emerald-800">{APP_RELEASE_TAG}</span>
+          {showActivateBtn && <button type="button" onClick={enableAlertsAndSound} className="rounded-lg bg-black px-2.5 py-1.5 font-bold text-white focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Activar alertas y sonido</button>}
+          <span className="font-mono text-amber-950">{APP_RELEASE_TAG}</span>
         </div>
       </div>
     </div>
@@ -360,7 +360,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         <p className="text-xs text-slate-500">El reporte documenta el trabajo realizado y queda vinculado al equipo correcto.</p>
         <div className="grid gap-2">
           <button type="button" onClick={() => { setFinishReminder(null); onOpenQrScanner?.(); }} className="w-full py-2.5 rounded-xl bg-[#1c1917] text-amber-400 text-sm font-black focus-visible:ring-2 focus-visible:ring-amber-500 outline-none">Escanear QR ahora</button>
-          <button type="button" onClick={() => { setFinish(finishReminder); setFinishReminder(null); setConfirming(false); }} className="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold focus-visible:ring-2 focus-visible:ring-emerald-500 outline-none">Ya levanté el reporte</button>
+          <button type="button" onClick={() => { setFinish(finishReminder); setFinishReminder(null); setConfirming(false); }} className="w-full py-2.5 rounded-xl bg-amber-800 text-white text-sm font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Ya levanté el reporte</button>
           <button type="button" onClick={() => setFinishReminder(null)} className="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold focus-visible:ring-2 focus-visible:ring-slate-400 outline-none">Volver al ticket</button>
         </div>
       </Modal>
@@ -376,12 +376,12 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         <h2 id="tech-finish-title" className="font-black">Diagnóstico y solución</h2>
         <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 space-y-1"><p><b>Cliente:</b> {finish.solicitante_nombre || 'No indicado'}</p><p><b>Falla:</b> {finish.categoria_falla || 'No indicada'}</p><p className="whitespace-pre-wrap"><b>Descripción:</b> {finish.descripcion_problema || 'No indicada'}</p></div>
         <p className="text-xs text-slate-500">Fecha de finalización: {new Date().toLocaleDateString('es-MX')}</p>
-        <textarea rows="3" value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} placeholder="Diagnóstico *" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-        <textarea rows="3" value={solucion} onChange={(e) => setSolucion(e.target.value)} placeholder="Solución *" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
-        <textarea rows="2" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Observaciones" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+        <textarea rows="3" value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} placeholder="Diagnóstico *" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
+        <textarea rows="3" value={solucion} onChange={(e) => setSolucion(e.target.value)} placeholder="Solución *" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
+        <textarea rows="2" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Observaciones" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
         <div className="flex gap-2">
           <button type="button" onClick={closeFinish} className="flex-1 py-2 rounded-xl bg-slate-100 text-sm font-bold focus-visible:ring-2 focus-visible:ring-slate-400 outline-none">Cancelar</button>
-          <button type="button" disabled={!diagnostico.trim() || !solucion.trim()} onClick={() => setConfirming(true)} className="flex-1 py-2 rounded-xl bg-emerald-600 disabled:opacity-50 text-white text-sm font-bold focus-visible:ring-2 focus-visible:ring-emerald-500 outline-none">Finalizar ticket</button>
+          <button type="button" disabled={!diagnostico.trim() || !solucion.trim()} onClick={() => setConfirming(true)} className="flex-1 py-2 rounded-xl bg-amber-800 disabled:opacity-50 text-white text-sm font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Finalizar ticket</button>
         </div>
       </Modal>
     )}
@@ -393,12 +393,12 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         overlayClassName="fixed inset-0 z-[60] bg-black/65 p-4 flex items-center justify-center animate-fade-in"
         className="bg-white max-w-sm w-full rounded-3xl p-6 text-center space-y-4 shadow-2xl"
       >
-        <CheckCircle className="w-12 h-12 mx-auto text-emerald-600" />
+        <CheckCircle className="w-12 h-12 mx-auto text-amber-800" />
         <h2 id="tech-confirm-title" className="font-black">¿Finalizar ticket?</h2>
         <p className="text-sm text-slate-600">El diagnóstico y la solución se enviarán al cliente para que confirme el cierre.</p>
         <div className="flex gap-2">
           <button type="button" onClick={() => setConfirming(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-sm focus-visible:ring-2 focus-visible:ring-slate-400 outline-none">Revisar</button>
-          <button type="button" onClick={complete} className="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm focus-visible:ring-2 focus-visible:ring-emerald-500 outline-none">Sí, finalizar</button>
+          <button type="button" onClick={complete} className="flex-1 py-2.5 rounded-xl bg-amber-800 text-white font-bold text-sm focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Sí, finalizar</button>
         </div>
       </Modal>
     )}

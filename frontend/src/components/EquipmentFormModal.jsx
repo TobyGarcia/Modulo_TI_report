@@ -235,7 +235,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
     if (attribute.clave === 'tipo_ups') {
       const selected = new Set(String(value).split(', ').filter(Boolean));
       return (
-        <fieldset key={attribute.clave} className={`rounded-lg border border-indigo-100 bg-indigo-50/40 p-3 ${fieldClass}`}>
+        <fieldset key={attribute.clave} className={`rounded-lg border border-amber-100 bg-amber-50/40 p-3 ${fieldClass}`}>
           <legend className="px-1 text-xs font-semibold text-gray-700">{attribute.nombre}</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {ATTRIBUTE_OPTIONS.tipo_ups.map(option => (
@@ -254,12 +254,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
         {options.textarea ? (
           <textarea name={attribute.clave} rows={3} required={attribute.requerido} value={value}
             onChange={handleCategoryAttributeChange}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
             placeholder="Detalles adicionales, accesorios o historial del equipo..." />
         ) : ATTRIBUTE_OPTIONS[attribute.clave] ? (
           <select name={attribute.clave} required={attribute.requerido} value={value}
             onChange={handleCategoryAttributeChange}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white">
             <option value="">Selecciona una opción</option>
             {value && !ATTRIBUTE_OPTIONS[attribute.clave].includes(value) && (
               <option value={value}>{value}</option>
@@ -271,7 +271,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             step={attribute.tipo === 'numero' ? 'any' : undefined} name={attribute.clave}
             required={attribute.requerido} value={value} onChange={handleCategoryAttributeChange}
             onBlur={['ram_capacidad', 'disco_capacidad'].includes(attribute.clave) ? handleCategoryCapacityBlur(attribute.clave) : undefined}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" />
+            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
         )}
       </div>
     );
@@ -285,12 +285,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
       overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 overflow-y-auto animate-fade-in"
       className="bg-white rounded-xl shadow-2xl max-w-4xl w-full my-8 overflow-hidden"
     >
-        <div className="flex justify-between items-center bg-indigo-700 px-6 py-4 text-white">
+        <div className="flex justify-between items-center bg-[#1c1917] px-6 py-4 text-white">
           <h2 id="equipment-form-modal-title" className="text-xl font-bold flex items-center space-x-2">
             <Layers className="w-5 h-5 text-amber-300" />
             <span>{equipmentToEdit ? 'Editar Equipo' : 'Nuevo Equipo de Inventario'}</span>
           </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-indigo-600 p-1 rounded-lg transition">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-[#1c1917] p-1 rounded-lg transition">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -298,19 +298,19 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
         <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
           {/* Clasificación de Categoría & Datos Generales */}
           <div>
-            <h3 className="text-sm font-semibold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-1">
+            <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
               Categoría del Equipo & Asignación
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-indigo-900 mb-1">
+                <label className="block text-xs font-bold text-amber-950 mb-1">
                   Tipo de Equipo / Categoría *
                 </label>
                 <select
                   name="tipo_equipo_id"
                   value={formData.tipo_equipo_id || 1}
                   onChange={handleChange}
-                  className="w-full border-2 border-indigo-200 rounded-lg px-3 py-2 text-sm font-bold bg-indigo-50/50 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border-2 border-amber-200 rounded-lg px-3 py-2 text-sm font-bold bg-amber-50/50 focus:ring-2 focus:ring-amber-600 outline-none"
                 >
                   {catalogos.tipos_equipo.length > 0 ? (
                     catalogos.tipos_equipo.map(t => (
@@ -339,7 +339,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="item"
                   value={formData.item || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="ej. 1"
                 />
               </div>
@@ -349,7 +349,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                 <select
                   value={formData.empleado_id || ''}
                   onChange={handleEmpleadoSelect}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                  className="w-full border rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                 >
                   <option value="">-- Sin asignar (Resguardo) --</option>
                   {empleados.map(emp => (
@@ -366,7 +366,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="empresa"
                   value={formData.empresa || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                 >
                   <option value="">Selecciona una empresa</option>
                   {formData.empresa && !catalogos.empresas.some(emp => (emp.acronimo || emp.nombre) === formData.empresa) && (
@@ -382,7 +382,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="ciudad"
                   value={formData.ciudad || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                 >
                   <option value="">Selecciona una base / ciudad</option>
                   {catalogos.bases.map(b => <option key={b.id} value={b.nombre}>{b.nombre}</option>)}
@@ -395,7 +395,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="area"
                   value={formData.area || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                 >
                   <option value="">Selecciona un área / departamento</option>
                   {catalogos.areas.map(a => <option key={a.id} value={a.nombre}>{a.nombre}</option>)}
@@ -406,7 +406,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
 
           {/* Especificaciones del Hardware Dinámicas según Categoría */}
           <div>
-            <h3 className="text-sm font-semibold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-1">
+            <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
               Identificación y Hardware / Especificaciones
             </h3>
 
@@ -426,7 +426,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="hostname"
                     value={formData.hostname || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
                     placeholder="PC-SYS-001"
                   />
                 </div>
@@ -437,7 +437,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Dell, Lenovo, HP"
                   />
                 </div>
@@ -448,7 +448,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Latitude 5420"
                   />
                 </div>
@@ -460,7 +460,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -471,7 +471,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="so"
                     value={formData.so || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Windows 11 Pro / Linux / N/A"
                   />
                 </div>
@@ -482,7 +482,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="cpu"
                     value={formData.cpu || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Intel i7 11th Gen"
                   />
                 </div>
@@ -493,7 +493,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="ram_capacidad"
                     value={formData.ram_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="16 GB"
                   />
                 </div>
@@ -504,7 +504,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="disco_capacidad"
                     value={formData.disco_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="512 GB SSD"
                   />
                 </div>
@@ -514,7 +514,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="gpu_tipo"
                     value={formData.gpu_tipo || 'Integrada'}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                   >
                     <option value="Integrada">Integrada</option>
                     <option value="Dedicada">Dedicada</option>
@@ -534,7 +534,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="HP, Epson, Canon, Brother"
                   />
                 </div>
@@ -546,7 +546,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="LaserJet Pro M404dn"
                   />
                 </div>
@@ -558,7 +558,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -568,7 +568,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="tipo_impresora"
                     value={extraSpecs.tipo_impresora || 'Tóner'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                   >
                     <option value="Tóner">Tóner (Láser)</option>
                     <option value="Cartucho">Cartucho</option>
@@ -590,7 +590,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Dell, Samsung, LG, HP"
                   />
                 </div>
@@ -602,7 +602,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="P2419H"
                   />
                 </div>
@@ -614,7 +614,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -625,7 +625,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="tamano_pantalla"
                     value={extraSpecs.tamano_pantalla || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="24 pulgadas, 27 pulgadas..."
                   />
                 </div>
@@ -635,7 +635,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="anclaje"
                     value={extraSpecs.anclaje || 'Base de mesa'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                   >
                     <option value="Base de mesa">Base de mesa</option>
                     <option value="Anclaje de pared">Anclaje de pared</option>
@@ -656,7 +656,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Cisco, Ubiquiti, TP-Link, Mikrotik"
                   />
                 </div>
@@ -668,7 +668,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="UniFi AP AC Pro"
                   />
                 </div>
@@ -680,7 +680,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -690,7 +690,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="tipo_redes"
                     value={extraSpecs.tipo_redes || 'Access Point'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                   >
                     <option value="Access Point">Access Point</option>
                     <option value="Router">Router</option>
@@ -713,7 +713,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Logitech, Dell, Hikvision"
                   />
                 </div>
@@ -725,7 +725,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="MX Master 3 / Docking Station WD19"
                   />
                 </div>
@@ -737,7 +737,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -748,13 +748,13 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="disco_capacidad"
                     value={formData.disco_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Ej. 2 TB (Si es NVR) / N/A"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo de accesorio</label>
-                  <select name="tipo_periferico" value={extraSpecs.tipo_periferico || 'Cámara'} onChange={handleExtraChange} className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white">
+                  <select name="tipo_periferico" value={extraSpecs.tipo_periferico || 'Cámara'} onChange={handleExtraChange} className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white">
                     <option value="Cámara">Cámara</option><option value="Teclado">Teclado</option><option value="Mouse">Mouse</option><option value="Docking Station">Docking Station</option><option value="NVR">NVR</option><option value="Otro">Otro</option>
                   </select>
                 </div>
@@ -772,7 +772,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Apple, Samsung, Xiaomi"
                   />
                 </div>
@@ -784,7 +784,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Galaxy S21 / iPhone 13"
                   />
                 </div>
@@ -796,7 +796,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -806,7 +806,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="so"
                     value={formData.so || 'Android'}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                   >
                     <option value="Android">Android</option>
                     <option value="iOS">iOS</option>
@@ -819,7 +819,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="ram_capacidad"
                     value={formData.ram_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="4 GB, 6 GB, 8 GB"
                   />
                 </div>
@@ -830,7 +830,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="disco_capacidad"
                     value={formData.disco_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="128 GB, 256 GB"
                   />
                 </div>
@@ -841,7 +841,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="numero_telefono"
                     value={extraSpecs.numero_telefono || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="ej. 9811234567"
                   />
                 </div>
@@ -852,7 +852,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="imei1"
                     value={extraSpecs.imei1 || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
                     placeholder="860123456789012"
                   />
                 </div>
@@ -863,7 +863,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="imei2"
                     value={extraSpecs.imei2 || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
                     placeholder="860123456789013"
                   />
                 </div>
@@ -881,7 +881,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="APC, CyberPower, Tripp Lite"
                   />
                 </div>
@@ -893,7 +893,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="Smart-UPS 1500VA"
                   />
                 </div>
@@ -905,7 +905,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono font-semibold"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
                     placeholder="SN12345678"
                   />
                 </div>
@@ -916,7 +916,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="capacidad_watts"
                     value={extraSpecs.capacidad_watts || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                     placeholder="ej. 900W / 1500VA"
                   />
                 </div>
@@ -926,7 +926,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                     name="tipo_ups"
                     value={extraSpecs.tipo_ups || 'Base'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white"
+                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
                   >
                     <option value="Base">Base / Torre</option>
                     <option value="Rack">Rack Mount</option>
@@ -981,7 +981,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
           {/* Detalles Técnicos Adicionales */}
           {usesStructuredSchema ? <>
             <div>
-              <h3 className="text-sm font-semibold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-1">
+              <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
                 Estado Físico & Uso
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -993,7 +993,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                       name="mac_wifi"
                       value={formData.mac_wifi || ''}
                       onChange={handleChange}
-                      className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono"
+                      className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
                       placeholder="AA:BB:CC:DD:EE:FF"
                     />
                   </div>
@@ -1005,7 +1005,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               <div>{renderCategoryAttribute(observationsAttribute, { textarea: true, fullWidth: true })}</div>
             )}
           </> : <div>
-            <h3 className="text-sm font-semibold text-indigo-700 uppercase tracking-wider mb-3 border-b pb-1">
+            <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
               Estado Físico & Uso
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1016,7 +1016,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="mac_wifi"
                   value={formData.mac_wifi || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none font-mono"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
                   placeholder="AA:BB:CC:DD:EE:FF"
                 />
               </div>
@@ -1027,7 +1027,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="estado_fisico"
                   value={formData.estado_fisico || 'Excelente'}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="Excelente, Bueno, Regular"
                 />
               </div>
@@ -1038,7 +1038,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   name="uso_recomendado"
                   value={formData.uso_recomendado || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="Desarrollo, Diseño, Ofimática"
                 />
               </div>
@@ -1053,7 +1053,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               rows={3}
               value={formData.observaciones || ''}
               onChange={handleChange}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
               placeholder="Detalles adicionales, accesorios o historial del equipo..."
             ></textarea>
           </div>}
@@ -1068,7 +1068,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             </button>
             <button
               type="submit"
-              className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow transition"
+              className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-lg shadow transition"
             >
               <Save className="w-4 h-4" />
               <span>{equipmentToEdit ? 'Guardar Cambios' : 'Crear Equipo'}</span>

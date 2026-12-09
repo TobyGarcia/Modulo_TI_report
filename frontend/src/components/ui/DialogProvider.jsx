@@ -7,14 +7,14 @@ const DialogContext = createContext(null);
 const VARIANT_STYLES = {
   info: {
     icon: Info,
-    iconWrap: 'bg-blue-100 text-blue-700',
-    confirmBtn: 'bg-blue-600 hover:bg-blue-700 text-white',
+    iconWrap: 'bg-amber-100 text-amber-800',
+    confirmBtn: 'bg-[#1c1917] hover:bg-[#1c1917] text-white',
     defaultTitle: 'Aviso',
   },
   success: {
     icon: CheckCircle2,
-    iconWrap: 'bg-emerald-100 text-emerald-700',
-    confirmBtn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+    iconWrap: 'bg-amber-100 text-amber-800',
+    confirmBtn: 'bg-amber-800 hover:bg-amber-800 text-white',
     defaultTitle: 'Operación exitosa',
   },
   warning: {

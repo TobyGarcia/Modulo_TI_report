@@ -643,7 +643,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                             {parseFloat(item.presentacion)}
                           </td>
                           <td className="px-4 py-3 text-center font-mono font-bold text-base">
-                            <span className={esAgotado ? 'text-red-500' : esBajo ? 'text-amber-400' : 'text-emerald-400'}>
+                            <span className={esAgotado ? 'text-red-500' : esBajo ? 'text-amber-400' : 'text-[#c68a1d]'}>
                               {stockVal}
                             </span>
                           </td>
@@ -658,7 +658,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                                 Reabastecer
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-800">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-[#c68a1d] border border-amber-800">
                                 Suficiente
                               </span>
                             )}
@@ -667,7 +667,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                             <button
                               onClick={() => handleOpenReabastecer(item)}
                               title="Reabastecer Almacén (+ Stock)"
-                              className="p-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-800/80 text-emerald-400 border border-emerald-800/60 transition inline-flex items-center"
+                              className="p-1.5 rounded-lg bg-black/60 hover:bg-amber-900/80 text-[#c68a1d] border border-amber-800/60 transition inline-flex items-center"
                             >
                               <Plus className="w-3.5 h-3.5" />
                             </button>
@@ -930,7 +930,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                           <td className="px-3 py-2.5">{row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}</td>
                           <td className="px-3 py-2.5">{row.insumo_nombre}</td>
                           <td className="px-3 py-2.5 text-center font-mono">{row.mantenimientos_count}</td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-emerald-400">
+                          <td className="px-3 py-2.5 text-right font-mono font-bold text-[#c68a1d]">
                             {parseFloat(row.unidades_consumidas)} {row.unidad_medida}
                           </td>
                         </tr>
@@ -1049,7 +1049,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                       </td>
                       <td className="px-4 py-3 text-center">
                         {m.tipo_movimiento === 'entrada' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-800">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-[#c68a1d] border border-amber-800">
                             <ArrowDownLeft className="w-3 h-3" /> Entrada
                           </span>
                         ) : (
@@ -1226,7 +1226,7 @@ export default function InsumosView({ token: tokenProp, user }) {
           <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
               <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Plus className="w-5 h-5 text-emerald-400" />
+                <Plus className="w-5 h-5 text-[#c68a1d]" />
                 <span>Reabastecer Almacén</span>
               </h3>
               <button
@@ -1240,7 +1240,7 @@ export default function InsumosView({ token: tokenProp, user }) {
             <div className="bg-neutral-950 p-3 rounded-xl border border-neutral-800 text-xs space-y-1">
               <p className="font-bold text-white">{reabastecerItem.nombre}</p>
               <p className="text-neutral-400 font-mono">
-                Código: <span className="text-amber-400 font-bold">{reabastecerItem.codigo}</span> | Stock Actual: <span className="text-emerald-400 font-bold">{parseFloat(reabastecerItem.stock_actual)} {reabastecerItem.unidad_medida}</span>
+                Código: <span className="text-amber-400 font-bold">{reabastecerItem.codigo}</span> | Stock Actual: <span className="text-[#c68a1d] font-bold">{parseFloat(reabastecerItem.stock_actual)} {reabastecerItem.unidad_medida}</span>
               </p>
             </div>
 
@@ -1263,7 +1263,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                   required
                   value={reabastecerForm.cantidad}
                   onChange={(e) => setReabastecerForm({ ...reabastecerForm, cantidad: e.target.value })}
-                  className="w-full bg-neutral-950 text-white text-base px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-emerald-500 font-mono font-bold"
+                  className="w-full bg-neutral-950 text-white text-base px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-600 font-mono font-bold"
                 />
               </div>
 
@@ -1285,7 +1285,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                   type="text"
                   value={reabastecerForm.motivo}
                   onChange={(e) => setReabastecerForm({ ...reabastecerForm, motivo: e.target.value })}
-                  className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-emerald-500"
+                  className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-600"
                 />
               </div>
 
@@ -1299,7 +1299,7 @@ export default function InsumosView({ token: tokenProp, user }) {
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg transition shadow"
+                  className="px-4 py-2 bg-amber-800 hover:bg-amber-700 text-white font-bold rounded-lg transition shadow"
                 >
                   Confirmar Entrada
                 </button>

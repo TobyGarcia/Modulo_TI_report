@@ -184,16 +184,16 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
           )}
 
           {/* Opción de Reasignación Directa */}
-          <div className="bg-indigo-50/60 p-3 rounded-xl border border-indigo-100 space-y-2">
-            <label className="flex items-center space-x-2 font-bold text-indigo-900 cursor-pointer">
+          <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-100 space-y-2">
+            <label className="flex items-center space-x-2 font-bold text-amber-950 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isReassign}
                 onChange={(e) => setIsReassign(e.target.checked)}
-                className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4"
+                className="rounded text-amber-800 focus:ring-amber-600 w-4 h-4"
               />
               <span className="flex items-center space-x-1">
-                <ArrowRightLeft className="w-4 h-4 text-indigo-600" />
+                <ArrowRightLeft className="w-4 h-4 text-amber-800" />
                 <span>¿Reasignar inmediatamente a otro personal?</span>
               </span>
             </label>
@@ -205,7 +205,7 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
                   value={nuevoEmpleadoId}
                   onChange={(e) => setNuevoEmpleadoId(e.target.value)}
                   required={isReassign}
-                  className="w-full bg-white border border-indigo-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full bg-white border border-amber-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-amber-600 outline-none"
                 >
                   <option value="">-- Seleccionar Nuevo Empleado --</option>
                   {employees

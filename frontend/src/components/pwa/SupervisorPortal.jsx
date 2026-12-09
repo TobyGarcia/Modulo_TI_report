@@ -321,9 +321,9 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   if (!token) {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 border border-emerald-500/30">
+        <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 border border-amber-600/30">
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 bg-emerald-600 text-white rounded-2xl flex items-center justify-center mx-auto shadow-md">
+            <div className="w-12 h-12 bg-amber-800 text-white rounded-2xl flex items-center justify-center mx-auto shadow-md">
               <ShieldCheck className="w-7 h-7" />
             </div>
             <h2 className="text-lg font-black text-slate-900">Portal Supervisión TI</h2>
@@ -347,7 +347,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="ej. supervisor"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-amber-600 outline-none"
               />
             </div>
 
@@ -361,14 +361,14 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-amber-600 outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-md transition"
+              className="w-full py-2.5 bg-amber-800 hover:bg-amber-800 text-white font-extrabold rounded-xl text-xs shadow-md transition"
             >
               {loginLoading ? 'Ingresando...' : 'Iniciar Sesión Supervisor'}
             </button>
@@ -382,20 +382,20 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900 pb-16">
       {/* Header Mobile */}
-      <header className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-900 text-white shadow-lg sticky top-0 z-30">
+      <header className="bg-gradient-to-r from-black via-neutral-900 to-black text-white shadow-lg sticky top-0 z-30">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
             <div className="w-9 h-9 bg-white rounded-xl p-1 flex items-center justify-center shadow">
-              <ShieldCheck className="w-6 h-6 text-emerald-700" />
+              <ShieldCheck className="w-6 h-6 text-amber-800" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
                 <h1 className="text-sm font-black">Supervisión TI</h1>
-                <span className="text-[9px] bg-emerald-500/40 text-emerald-100 px-1.5 py-0.2 rounded font-mono font-bold uppercase">
+                <span className="text-[9px] bg-amber-700/40 text-amber-200 px-1.5 py-0.2 rounded font-mono font-bold uppercase">
                   PWA Supervisor
                 </span>
               </div>
-              <p className="text-[11px] text-emerald-200 font-medium">
+              <p className="text-[11px] text-amber-200 font-medium">
                 {currentUser?.nombre || 'Coordinador TI'}
               </p>
             </div>
@@ -406,7 +406,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
               <button
                 type="button"
                 onClick={onOpenQrScanner}
-                className="px-2.5 py-1.5 bg-white text-emerald-800 hover:bg-emerald-50 rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"
+                className="px-2.5 py-1.5 bg-white text-amber-950 hover:bg-amber-50 rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"
                 title="Escanear QR"
               >
                 <QrCode className="w-4 h-4" />
@@ -431,14 +431,14 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         </div>
 
         {/* Pestañas */}
-        <div className="max-w-3xl mx-auto px-4 flex border-t border-emerald-600/40 overflow-x-auto">
-          <button onClick={() => setActiveTab('tablero')} className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold border-b-2 ${activeTab === 'tablero' ? 'border-white text-white' : 'border-transparent text-emerald-200'}`}>Tablero</button>
+        <div className="max-w-3xl mx-auto px-4 flex border-t border-amber-600/40 overflow-x-auto">
+          <button onClick={() => setActiveTab('tablero')} className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold border-b-2 ${activeTab === 'tablero' ? 'border-white text-white' : 'border-transparent text-amber-200'}`}>Tablero</button>
           <button
             onClick={() => setActiveTab('aprobaciones')}
             className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'aprobaciones'
                 ? 'border-white text-white'
-                : 'border-transparent text-emerald-200 hover:text-white'
+                : 'border-transparent text-amber-200 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1"><Inbox className="w-3.5 h-3.5" /> Aprobaciones ({pendientes.length})</span>
@@ -448,7 +448,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'gestion'
                 ? 'border-white text-white'
-                : 'border-transparent text-emerald-200 hover:text-white'
+                : 'border-transparent text-amber-200 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1"><CheckSquare className="w-3.5 h-3.5" /> Tickets / Preventivos</span>
@@ -458,7 +458,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'metricas'
                 ? 'border-white text-white'
-                : 'border-transparent text-emerald-200 hover:text-white'
+                : 'border-transparent text-amber-200 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1"><BarChart3 className="w-3.5 h-3.5" /> Métricas SLA</span>
@@ -472,15 +472,15 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             role={statusBanner.type === 'resolved' ? 'alert' : 'status'}
             className={`sticky top-20 z-20 rounded-2xl border-2 p-3.5 shadow-md flex items-center justify-between gap-3 ${
               statusBanner.type === 'resolved'
-                ? 'border-emerald-400 bg-emerald-50 text-emerald-950'
+                ? 'border-amber-600 bg-amber-50 text-amber-950'
                 : statusBanner.type === 'new'
                   ? 'border-amber-400 bg-amber-50 text-amber-950'
-                  : 'border-blue-400 bg-blue-50 text-blue-950'
+                  : 'border-amber-600 bg-amber-50 text-amber-950'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className={`p-2 rounded-xl shrink-0 ${
-                statusBanner.type === 'resolved' ? 'bg-emerald-600 text-white' : statusBanner.type === 'new' ? 'bg-amber-500 text-slate-900' : 'bg-blue-600 text-white'
+                statusBanner.type === 'resolved' ? 'bg-amber-800 text-white' : statusBanner.type === 'new' ? 'bg-amber-500 text-slate-900' : 'bg-[#1c1917] text-white'
               }`}>
                 <BellRing className="w-4 h-4" />
               </div>
@@ -514,11 +514,11 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
         {activeTab === 'tablero' && <TicketsManagementView token={token} currentUser={currentUser} />}
         {activeTab === 'gestion' && (
-          <div className="flex rounded-xl border border-emerald-200 bg-white p-1 shadow-sm">
-            <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-emerald-50'}`}>
+          <div className="flex rounded-xl border border-amber-200 bg-white p-1 shadow-sm">
+            <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-amber-800 text-white shadow-sm' : 'text-slate-600 hover:bg-amber-50'}`}>
               <CheckSquare className="mr-1 inline w-3.5 h-3.5" /> Tickets
             </button>
-            <button onClick={() => setGestionTab('preventivos')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'preventivos' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-emerald-50'}`}>
+            <button onClick={() => setGestionTab('preventivos')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'preventivos' ? 'bg-amber-800 text-white shadow-sm' : 'text-slate-600 hover:bg-amber-50'}`}>
               <Calendar className="mr-1 inline w-3.5 h-3.5" /> Preventivos
             </button>
           </div>
@@ -531,7 +531,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
               <h2 className="font-bold text-slate-800 text-sm">
                 Tickets Entrantes Pendientes de Revisión
               </h2>
-              <span className="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
+              <span className="text-xs bg-amber-100 text-amber-950 font-bold px-2 py-0.5 rounded-full">
                 {pendientes.length} pendientes
               </span>
             </div>
@@ -540,7 +540,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
               <div className="text-center py-12 text-slate-400 text-xs">Cargando bandeja...</div>
             ) : pendientes.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 text-center text-slate-400 space-y-2 border border-slate-200">
-                <CheckCircle className="w-10 h-10 mx-auto text-emerald-500" />
+                <CheckCircle className="w-10 h-10 mx-auto text-[#c68a1d]" />
                 <h3 className="font-bold text-slate-700 text-sm">¡Bandeja al día!</h3>
                 <p className="text-xs">No hay tickets pendientes de aprobación.</p>
               </div>
@@ -552,7 +552,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                      <span className="font-mono font-black text-xs text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                         {tck.folio}
                       </span>
                       <span className="text-[10px] bg-slate-100 text-slate-700 font-semibold px-2 py-0.5 rounded-full">
@@ -573,12 +573,12 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   </div>
 
                   {/* Datos del solicitante y equipo */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
                     <div>
                       <span className="text-slate-500 block text-[10px] uppercase font-bold">Solicitante:</span>
                       <strong className="text-slate-800">{tck.solicitante_nombre}</strong>
                       <div className="text-[11px] text-slate-500">{tck.area_solicitante || 'General'} • {tck.solicitante_email || 'Sin correo'}</div>
-                      {tck.area_afectada && <div className="text-[11px] font-bold text-indigo-700">Área con falla: {tck.area_afectada}</div>}
+                      {tck.area_afectada && <div className="text-[11px] font-bold text-amber-800">Área con falla: {tck.area_afectada}</div>}
                     </div>
 
                     <div>
@@ -611,7 +611,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                         setAsignPrioridad(tck.prioridad || 'media');
                         if (tecnicosList.length > 0) setSelectedTecnicoId(String(tecnicosList[0].id));
                       }}
-                      className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5"
+                      className="px-4 py-1.5 bg-amber-800 hover:bg-amber-800 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Aprobar y Asignar Técnico</span>
@@ -629,12 +629,12 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-emerald-600" />
+                  <Calendar className="w-4 h-4 text-amber-800" />
                   <span>Calendario de mantenimientos preventivos</span>
                 </h2>
                 <p className="mt-1 text-[11px] text-slate-500">Selecciona el usuario, su equipo asignado, día y hora de 09:00 a 16:00.</p>
               </div>
-              <button onClick={() => openNewPreventiveSchedule()} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">
+              <button onClick={() => openNewPreventiveSchedule()} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-800 px-3 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-amber-800">
                 <Calendar className="w-4 h-4" /> Programar preventivo
               </button>
             </div>
@@ -652,7 +652,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         {activeTab === 'gestion' && gestionTab === 'tickets' && (
           <div className="space-y-3">
             <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-              <CheckSquare className="w-4 h-4 text-emerald-600" />
+              <CheckSquare className="w-4 h-4 text-amber-800" />
               Programación y seguimiento de tickets
             </h3>
 
@@ -671,17 +671,17 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                         <span className="font-semibold text-slate-700">• {tck.solicitante_nombre}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 mt-0.5">
-                        Técnico: <strong className="text-emerald-700">{tck.tecnico_nombre || 'Pendiente'}</strong> • Fecha: {tck.fecha_programada_atencion ? new Date(tck.fecha_programada_atencion).toLocaleDateString() : 'Hoy'}
+                        Técnico: <strong className="text-amber-800">{tck.tecnico_nombre || 'Pendiente'}</strong> • Fecha: {tck.fecha_programada_atencion ? new Date(tck.fecha_programada_atencion).toLocaleDateString() : 'Hoy'}
                       </div>
                     </div>
 
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                         tck.estado === 'en_proceso'
-                          ? 'bg-indigo-100 text-indigo-800'
+                          ? 'bg-amber-100 text-amber-950'
                           : ['resuelto', 'cerrado'].includes(tck.estado)
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-blue-100 text-blue-800'
+                          ? 'bg-amber-100 text-amber-950'
+                          : 'bg-amber-100 text-amber-950'
                       }`}
                     >
                       {ticketBoardLabel(tck.estado)}
@@ -705,12 +705,12 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 <span className="text-2xl font-black text-amber-600">{Number(stats.abiertos || 0) + Number(stats.asignados || 0)}</span>
               </div>
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-indigo-500 uppercase">En Proceso</span>
-                <span className="text-2xl font-black text-indigo-600">{stats.en_proceso || 0}</span>
+                <span className="block text-[11px] font-bold text-[#c68a1d] uppercase">En Proceso</span>
+                <span className="text-2xl font-black text-amber-800">{stats.en_proceso || 0}</span>
               </div>
               <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-emerald-500 uppercase">Cerrados</span>
-                <span className="text-2xl font-black text-emerald-600">{Number(stats.resueltos || 0) + Number(stats.cerrados || 0)}</span>
+                <span className="block text-[11px] font-bold text-[#c68a1d] uppercase">Cerrados</span>
+                <span className="text-2xl font-black text-amber-800">{Number(stats.resueltos || 0) + Number(stats.cerrados || 0)}</span>
               </div>
             </div>
 
@@ -734,7 +734,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             onClose={() => setTicketToAssign(null)}
             titleId="supervisor-assign-title"
             overlayClassName="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-            className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-emerald-500 animate-scale-up"
+            className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-amber-600 animate-scale-up"
           >
               <div className="flex justify-between items-center border-b border-slate-100 pb-2">
                 <h3 id="supervisor-assign-title" className="font-extrabold text-sm text-slate-800">
@@ -753,7 +753,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   <select
                     value={selectedTecnicoId}
                     onChange={(e) => setSelectedTecnicoId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-600"
                   >
                     <option value="">Selecciona un técnico...</option>
                     {tecnicosList.map((tec) => (
@@ -771,7 +771,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   <select
                     value={asignPrioridad}
                     onChange={(e) => setAsignPrioridad(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-600"
                   >
                     <option value="baja">Baja</option>
                     <option value="media">Media</option>
@@ -788,7 +788,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                     type="date"
                     value={asignFecha}
                     onChange={(e) => setAsignFecha(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-600"
                   />
                 </div>
               </div>
@@ -805,7 +805,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   type="button"
                   disabled={assigning}
                   onClick={handleConfirmAssign}
-                  className="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition"
+                  className="flex-1 py-2 bg-amber-800 hover:bg-amber-800 text-white font-bold rounded-xl text-xs shadow-md transition"
                 >
                   {assigning ? 'Asignando...' : 'Aprobar'}
                 </button>

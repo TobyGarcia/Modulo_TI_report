@@ -137,19 +137,19 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
       className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-8 border"
     >
         {/* Encabezado */}
-        <div className="bg-gradient-to-r from-indigo-700 to-purple-700 p-5 text-white flex justify-between items-center">
+        <div className="bg-gradient-to-r from-neutral-900 to-neutral-900 p-5 text-white flex justify-between items-center">
           <div className="flex items-center space-x-2">
-            <Laptop className="w-6 h-6 text-indigo-200" />
+            <Laptop className="w-6 h-6 text-amber-200" />
             <div>
               <h2 id="assignment-modal-title" className="font-bold text-lg leading-tight">Asignación de Equipo</h2>
-              <p className="text-xs text-indigo-200 font-mono">{equipment.hostname} ({equipment.serial})</p>
+              <p className="text-xs text-amber-200 font-mono">{equipment.hostname} ({equipment.serial})</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="text-indigo-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition"
+            className="text-amber-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition"
           >
             <X className="w-5 h-5" />
           </button>
@@ -168,7 +168,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
               type="button"
               onClick={() => setIsNewEmployee(false)}
               className={`flex-1 py-2 text-center rounded-lg transition flex items-center justify-center space-x-1 ${
-                !isNewEmployee ? 'bg-white text-indigo-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                !isNewEmployee ? 'bg-white text-amber-950 shadow-sm' : 'text-gray-500 hover:text-gray-800'
               }`}
             >
               <UserCheck className="w-3.5 h-3.5" />
@@ -179,7 +179,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
               type="button"
               onClick={() => setIsNewEmployee(true)}
               className={`flex-1 py-2 text-center rounded-lg transition flex items-center justify-center space-x-1 ${
-                isNewEmployee ? 'bg-white text-indigo-900 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+                isNewEmployee ? 'bg-white text-amber-950 shadow-sm' : 'text-gray-500 hover:text-gray-800'
               }`}
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -195,7 +195,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                 value={selectedEmployeeId}
                 onChange={(e) => setSelectedEmployeeId(e.target.value)}
                 required={!isNewEmployee}
-                className="w-full bg-white border border-gray-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-indigo-500 outline-none"
+                className="w-full bg-white border border-gray-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-amber-600 outline-none"
               >
                 <option value="">-- Seleccionar de la lista --</option>
                 {employees.map(emp => (
@@ -207,9 +207,9 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
             </div>
           ) : (
             /* Opción 2: Formulario Nuevo Personal de Ingreso */
-            <div className="space-y-3 bg-indigo-50/50 p-3.5 rounded-xl border border-indigo-100">
-              <h3 className="font-bold text-indigo-900 flex items-center space-x-1">
-                <UserPlus className="w-4 h-4 text-indigo-600" />
+            <div className="space-y-3 bg-amber-50/50 p-3.5 rounded-xl border border-amber-100">
+              <h3 className="font-bold text-amber-950 flex items-center space-x-1">
+                <UserPlus className="w-4 h-4 text-amber-800" />
                 <span>Datos del Nuevo Personal de Ingreso</span>
               </h3>
 
@@ -221,7 +221,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                   onChange={(e) => setNewEmployeeData({ ...newEmployeeData, nombre: e.target.value })}
                   placeholder="Ej. Juan Pérez García"
                   required={isNewEmployee}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
                 />
               </div>
 
@@ -233,7 +233,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                     value={newEmployeeData.area}
                     onChange={(e) => setNewEmployeeData({ ...newEmployeeData, area: e.target.value })}
                     placeholder="Ej. Operaciones"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
                   />
                 </div>
 
@@ -245,7 +245,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                     value={newEmployeeData.empresa}
                     onChange={(e) => setNewEmployeeData({ ...newEmployeeData, empresa: e.target.value })}
                     placeholder="Ej. ITZ OIL & GAS"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
                   />
                   <datalist id="assignment-companies-list">
                     {companies.map(company => <option key={company.id} value={company.nombre} />)}
@@ -263,7 +263,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               placeholder="Ej. Se entrega con cargador original, funda y mouse."
-              className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
             />
           </div>
 
@@ -286,7 +286,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5"
+              className="flex-1 py-2.5 px-4 bg-[#1c1917] hover:bg-[#1c1917] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5"
             >
               {submitting ? (
                 <span>Procesando...</span>

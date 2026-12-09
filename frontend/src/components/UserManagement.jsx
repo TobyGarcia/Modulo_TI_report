@@ -196,8 +196,8 @@ export default function UserManagement({ token, currentUser }) {
                     <td className="p-4 font-mono font-bold text-black">{u.role === 'cliente' ? (u.empleado_nombre || 'Cliente') : u.username}</td>
                     <td className="p-4">
                       {u.email ? (
-                        <div className="flex items-center space-x-1.5 text-xs text-indigo-900 font-mono font-medium">
-                          <Mail className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <div className="flex items-center space-x-1.5 text-xs text-amber-950 font-mono font-medium">
+                          <Mail className="w-3.5 h-3.5 text-amber-800 shrink-0" />
                           <span>{u.email}</span>
                         </div>
                       ) : (
@@ -205,7 +205,7 @@ export default function UserManagement({ token, currentUser }) {
                       )}
                     </td>
                     <td className="p-4">
-                      <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-100 text-purple-800">
+                      <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-stone-200 text-stone-800">
                         <Shield className="w-3 h-3" />
                         <span className="uppercase">{u.role}</span>
                       </span>
@@ -223,7 +223,7 @@ export default function UserManagement({ token, currentUser }) {
                           <Edit3 className="w-4 h-4" />
                         </button>
                         {u.role === 'cliente' && (
-                          <button onClick={() => handleGeneratePin(u)} className="p-1.5 text-blue-700 hover:bg-blue-50 rounded-lg transition" title="Generar nuevo PIN">
+                          <button onClick={() => handleGeneratePin(u)} className="p-1.5 text-amber-800 hover:bg-amber-50 rounded-lg transition" title="Generar nuevo PIN">
                             <KeyRound className="w-4 h-4" />
                           </button>
                         )}
@@ -236,7 +236,7 @@ export default function UserManagement({ token, currentUser }) {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         ) : (
-                          <span className="text-[10px] font-mono text-emerald-600 font-bold bg-emerald-50 px-2 py-0.5 rounded">
+                          <span className="text-[10px] font-mono text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded">
                             Sesión Activa
                           </span>
                         )}
@@ -261,12 +261,12 @@ export default function UserManagement({ token, currentUser }) {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="flex justify-between items-center bg-indigo-700 px-6 py-4 text-white">
+            <div className="flex justify-between items-center bg-[#1c1917] px-6 py-4 text-white">
               <h2 className="text-lg font-bold flex items-center space-x-2">
                 <UserPlus className="w-5 h-5" />
                 <span>{editingUser ? 'Editar Usuario TI' : 'Crear Nuevo Usuario TI'}</span>
               </h2>
-              <button onClick={() => setIsModalOpen(false)} className="hover:bg-indigo-600 p-1 rounded-lg">
+              <button onClick={() => setIsModalOpen(false)} className="hover:bg-[#1c1917] p-1 rounded-lg">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -279,7 +279,7 @@ export default function UserManagement({ token, currentUser }) {
                   required
                   value={formData.nombre}
                   onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="ej. Carlos Pérez"
                 />
               </div>}
@@ -291,7 +291,7 @@ export default function UserManagement({ token, currentUser }) {
                   required
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="ej. cperez"
                 />
               </div>}
@@ -302,7 +302,7 @@ export default function UserManagement({ token, currentUser }) {
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="ej. cperez@itz.com.mx"
                 />
               </div>}
@@ -316,7 +316,7 @@ export default function UserManagement({ token, currentUser }) {
                   required={!editingUser}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                   placeholder="••••••••"
                 />
               </div>}
@@ -326,7 +326,7 @@ export default function UserManagement({ token, currentUser }) {
                 <select
                   value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
                 >
                   <option value="admin">Administrador (Acceso Completo)</option>
                   <option value="supervisor">Supervisor</option>
@@ -336,13 +336,13 @@ export default function UserManagement({ token, currentUser }) {
               </div>
 
               {formData.role === 'cliente' && (
-                <div className="space-y-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
-                  <label className="block text-xs font-semibold text-blue-950">Empleado asociado *</label>
-                  <select required disabled={Boolean(editingUser)} value={formData.empleado_id} onChange={(e) => setFormData({ ...formData, empleado_id: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none disabled:bg-slate-100">
+                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                  <label className="block text-xs font-semibold text-amber-950">Empleado asociado *</label>
+                  <select required disabled={Boolean(editingUser)} value={formData.empleado_id} onChange={(e) => setFormData({ ...formData, empleado_id: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-600 outline-none disabled:bg-slate-100">
                     <option value="">Selecciona un empleado...</option>
                     {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.nombre} · {employee.area || 'General'}</option>)}
                   </select>
-                  <p className="text-[11px] text-blue-800">{editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 4 dígitos, asociado a los equipos que tenga asignados este empleado.'}</p>
+                  <p className="text-[11px] text-amber-950">{editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 4 dígitos, asociado a los equipos que tenga asignados este empleado.'}</p>
                 </div>
               )}
 
@@ -356,7 +356,7 @@ export default function UserManagement({ token, currentUser }) {
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow"
+                  className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-lg shadow"
                 >
                   <Save className="w-4 h-4" />
                   <span>{editingUser ? 'Guardar Cambios' : 'Crear Usuario'}</span>

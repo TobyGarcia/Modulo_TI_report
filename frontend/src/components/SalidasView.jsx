@@ -454,7 +454,7 @@ export default function SalidasView({ token, currentUser }) {
 
                       <td className="py-3.5 px-4">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
-                          esPermanente ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'
+                          esPermanente ? 'bg-stone-200 text-stone-800' : 'bg-amber-100 text-amber-950'
                         }`}>
                           {item.tipo_solicitud || 'Temporal'}
                         </span>
@@ -486,7 +486,7 @@ export default function SalidasView({ token, currentUser }) {
 
                       <td className="py-3.5 px-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          item.estado === 'activo' ? 'bg-emerald-100 text-emerald-800' :
+                          item.estado === 'activo' ? 'bg-amber-100 text-amber-950' :
                           item.estado === 'vencido' ? 'bg-red-100 text-red-800' : 'bg-gray-100 text-gray-700'
                         }`}>
                           {item.estado ? item.estado.toUpperCase() : 'ACTIVO'}
@@ -658,7 +658,7 @@ export default function SalidasView({ token, currentUser }) {
                         onChange={() => handleTipoSolicitudChange('permanente')}
                         className="text-amber-600 focus:ring-amber-500"
                       />
-                      <span className="font-semibold text-purple-900 bg-purple-100 px-2 py-0.5 rounded-full text-[10px]">Permanente (6 Meses)</span>
+                      <span className="font-semibold text-stone-800 bg-stone-200 px-2 py-0.5 rounded-full text-[10px]">Permanente (6 Meses)</span>
                     </label>
                   </div>
                 </div>

@@ -127,8 +127,8 @@ export default function DashboardView({ token, onNavigateTab }) {
     let color = '#64748b';
     if (norm.includes('asignado')) color = '#10b981';
     else if (norm.includes('resguardo')) color = '#f59e0b';
-    else if (norm.includes('mantenimiento')) color = '#4f46e5';
-    else if (norm.includes('baja')) color = '#e11d48';
+    else if (norm.includes('mantenimiento')) color = '#96640e';
+    else if (norm.includes('baja')) color = '#78350f';
     return {
       key: est.estado_id,
       label: est.estado_nombre,
@@ -152,10 +152,10 @@ export default function DashboardView({ token, onNavigateTab }) {
   // Asignar colores a los estados de equipo
   const getEstadoBadge = (nombre) => {
     const norm = (nombre || '').toLowerCase();
-    if (norm.includes('asignado')) return { bg: 'bg-emerald-500/10 text-emerald-700 border-emerald-200', dot: 'bg-emerald-500' };
+    if (norm.includes('asignado')) return { bg: 'bg-amber-700/10 text-amber-800 border-amber-200', dot: 'bg-amber-700' };
     if (norm.includes('resguardo')) return { bg: 'bg-amber-500/10 text-amber-700 border-amber-200', dot: 'bg-amber-500' };
-    if (norm.includes('mantenimiento')) return { bg: 'bg-indigo-500/10 text-indigo-700 border-indigo-200', dot: 'bg-indigo-500' };
-    if (norm.includes('baja')) return { bg: 'bg-rose-500/10 text-rose-700 border-rose-200', dot: 'bg-rose-500' };
+    if (norm.includes('mantenimiento')) return { bg: 'bg-amber-700/10 text-amber-800 border-amber-200', dot: 'bg-amber-700' };
+    if (norm.includes('baja')) return { bg: 'bg-amber-700/10 text-stone-800 border-amber-200', dot: 'bg-amber-700' };
     return { bg: 'bg-gray-500/10 text-gray-700 border-gray-200', dot: 'bg-gray-500' };
   };
 
@@ -214,7 +214,7 @@ export default function DashboardView({ token, onNavigateTab }) {
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Personal Activo</span>
-            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-110 transition">
+            <div className="p-3 bg-amber-50 text-amber-800 rounded-xl group-hover:scale-110 transition">
               <Users className="w-5 h-5 stroke-[2.5]" />
             </div>
           </div>
@@ -222,7 +222,7 @@ export default function DashboardView({ token, onNavigateTab }) {
             <span className="text-3xl font-extrabold text-gray-900">{resumen?.totalEmpleados || 0}</span>
             <button
               onClick={() => onNavigateTab && onNavigateTab('empleados')}
-              className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1 group-hover:translate-x-0.5 transition"
+              className="text-xs font-semibold text-amber-800 hover:text-amber-800 flex items-center gap-1 group-hover:translate-x-0.5 transition"
             >
               Ver personal <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -234,13 +234,13 @@ export default function DashboardView({ token, onNavigateTab }) {
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Mantenimientos del Mes</span>
-            <div className="p-3 bg-blue-50 text-blue-600 rounded-xl group-hover:scale-110 transition">
+            <div className="p-3 bg-amber-50 text-amber-800 rounded-xl group-hover:scale-110 transition">
               <Wrench className="w-5 h-5 stroke-[2.5]" />
             </div>
           </div>
           <div className="mt-4 flex items-baseline justify-between">
             <span className="text-3xl font-extrabold text-gray-900">{resumen?.mantenimientosMes || 0}</span>
-            <span className="text-xs font-bold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+            <span className="text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">
               Total: {resumen?.totalMantenimientos || 0}
             </span>
           </div>
@@ -251,7 +251,7 @@ export default function DashboardView({ token, onNavigateTab }) {
         <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Eficiencia Preventiva</span>
-            <div className="p-3 bg-purple-50 text-purple-600 rounded-xl group-hover:scale-110 transition">
+            <div className="p-3 bg-stone-100 text-stone-800 rounded-xl group-hover:scale-110 transition">
               <TrendingUp className="w-5 h-5 stroke-[2.5]" />
             </div>
           </div>
@@ -259,7 +259,7 @@ export default function DashboardView({ token, onNavigateTab }) {
             <span className="text-3xl font-extrabold text-gray-900">
               {kpisMantenimiento?.cumplimientoPreventivo == null ? 'Sin datos' : `${kpisMantenimiento.cumplimientoPreventivo}%`}
             </span>
-            <span className="text-xs font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md">
+            <span className="text-xs font-bold text-stone-800 bg-stone-100 px-2 py-0.5 rounded-md">
               {kpisMantenimiento?.preventivos || 0} Preventivos
             </span>
           </div>
@@ -320,7 +320,7 @@ export default function DashboardView({ token, onNavigateTab }) {
         {/* Distribución por Estados */}
         <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
           <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
-            <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+            <div className="p-2 bg-amber-50 text-amber-800 rounded-xl">
               <Activity className="w-5 h-5" />
             </div>
             <div>
@@ -371,7 +371,7 @@ export default function DashboardView({ token, onNavigateTab }) {
         <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl">
+              <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl">
                 <Ticket className="w-5 h-5" />
               </div>
               <div>
@@ -383,7 +383,7 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
             <button
               onClick={() => onNavigateTab && onNavigateTab('tickets')}
-              className="self-start sm:self-auto text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
+              className="self-start sm:self-auto text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
             >
               <span>Ver Tickets Cerrados</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -391,31 +391,31 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
-              <span className="text-[11px] font-bold uppercase text-emerald-800">Cerrados</span>
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <span className="text-[11px] font-bold uppercase text-amber-950">Cerrados</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-emerald-950">{totalCerrados}</span>
-                <span className="text-xs font-bold text-emerald-700">{cerradosPct}% del total</span>
+                <span className="text-2xl font-black text-amber-950">{totalCerrados}</span>
+                <span className="text-xs font-bold text-amber-800">{cerradosPct}% del total</span>
               </div>
-              <p className="text-[11px] text-emerald-700/80 mt-1">De {totalTickets} tickets totales</p>
+              <p className="text-[11px] text-amber-800/80 mt-1">De {totalTickets} tickets totales</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200">
-              <span className="text-[11px] font-bold uppercase text-blue-800">En flujo activo</span>
+            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
+              <span className="text-[11px] font-bold uppercase text-amber-950">En flujo activo</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-blue-950">{activosTickets}</span>
-                <span className="text-xs font-bold text-blue-700">Resueltos: {ticketResumen.resueltos || 0}</span>
+                <span className="text-2xl font-black text-amber-950">{activosTickets}</span>
+                <span className="text-xs font-bold text-amber-800">Resueltos: {ticketResumen.resueltos || 0}</span>
               </div>
-              <p className="text-[11px] text-blue-700/80 mt-1">Abiertos, asignados y en proceso</p>
+              <p className="text-[11px] text-amber-800/80 mt-1">Abiertos, asignados y en proceso</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200">
-              <span className="text-[11px] font-bold uppercase text-rose-800">Críticos pendientes</span>
+            <div className="p-4 rounded-2xl bg-stone-100 border border-amber-200">
+              <span className="text-[11px] font-bold uppercase text-stone-800">Críticos pendientes</span>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-rose-950">{ticketResumen.criticos_pendientes || 0}</span>
-                <span className="text-xs font-bold text-rose-700">Rechazados: {ticketResumen.rechazados || 0}</span>
+                <span className="text-2xl font-black text-amber-950">{ticketResumen.criticos_pendientes || 0}</span>
+                <span className="text-xs font-bold text-stone-800">Rechazados: {ticketResumen.rechazados || 0}</span>
               </div>
-              <p className="text-[11px] text-rose-700/80 mt-1">Prioridad crítica sin resolver</p>
+              <p className="text-[11px] text-stone-800/80 mt-1">Prioridad crítica sin resolver</p>
             </div>
 
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
@@ -444,7 +444,7 @@ export default function DashboardView({ token, onNavigateTab }) {
               title="Cerrados por Categoría"
               subtitle="Fallas resueltas y cerradas"
               data={closedByCategory}
-              barColor="#2563eb"
+              barColor="#c68a1d"
               emptyMessage="Aún no hay tickets cerrados"
             />
 
@@ -452,7 +452,7 @@ export default function DashboardView({ token, onNavigateTab }) {
               title="Cerrados por Técnico"
               subtitle="Productividad y tiempo promedio"
               data={closedByTech}
-              barColor="#059669"
+              barColor="#96640e"
               emptyMessage="Aún no hay tickets cerrados"
               renderSubtext={(item) => (
                 <span>
@@ -500,19 +500,19 @@ export default function DashboardView({ token, onNavigateTab }) {
 
           <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
             <span className="text-[11px] font-semibold text-gray-400 uppercase">Correctivos</span>
-            <p className="text-2xl font-extrabold text-orange-400 mt-1">{kpisMantenimiento?.correctivos || 0}</p>
+            <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.correctivos || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">Reparaciones de emergencia</p>
           </div>
 
           <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
             <span className="text-[11px] font-semibold text-gray-400 uppercase">Realizados</span>
-            <p className="text-2xl font-extrabold text-emerald-400 mt-1">{kpisMantenimiento?.realizados || 0}</p>
+            <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.realizados || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">Completados con éxito</p>
           </div>
 
           <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
             <span className="text-[11px] font-semibold text-gray-400 uppercase">Programados / Pendientes</span>
-            <p className="text-2xl font-extrabold text-blue-400 mt-1">{kpisMantenimiento?.programados || 0}</p>
+            <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.programados || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">En cola de trabajo</p>
           </div>
         </div>
@@ -535,7 +535,7 @@ export default function DashboardView({ token, onNavigateTab }) {
       <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
+            <div className="p-2 bg-amber-50 text-amber-800 rounded-xl">
               <Calendar className="w-5 h-5" />
             </div>
             <div>
@@ -546,7 +546,7 @@ export default function DashboardView({ token, onNavigateTab }) {
 
           <button
             onClick={() => onNavigateTab && onNavigateTab('agenda')}
-            className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 self-start sm:self-auto"
+            className="text-xs font-semibold text-amber-800 hover:text-amber-800 flex items-center gap-1 self-start sm:self-auto"
           >
             Ver agenda completa <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -621,7 +621,7 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         ) : (
           <div className="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-            <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+            <CheckCircle2 className="w-8 h-8 text-[#c68a1d] mx-auto mb-2" />
             <p className="text-xs font-bold text-gray-700">No hay mantenimientos pendientes agendados</p>
             <p className="text-[11px] text-gray-400">Todos los mantenimientos programados se encuentran al día.</p>
           </div>

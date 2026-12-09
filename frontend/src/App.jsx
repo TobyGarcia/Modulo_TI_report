@@ -391,13 +391,13 @@ export default function App() {
             {/* Opción 1: Empleado reporta falla */}
             <button
               onClick={() => setShowClientPortal(true)}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white rounded-2xl font-black text-xs shadow-lg flex items-center justify-between transition group"
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-neutral-900 to-neutral-900 hover:from-neutral-900 hover:to-black text-white rounded-2xl font-black text-xs shadow-lg flex items-center justify-between transition group"
             >
               <div className="flex items-center gap-2">
-                <Laptop className="w-4 h-4 text-blue-200" />
+                <Laptop className="w-4 h-4 text-amber-200" />
                 <div className="text-left">
                   <div className="leading-tight">Reportar Falla o Falla Técnica</div>
-                  <div className="text-[10px] text-blue-200 font-normal">Levantar ticket en Mesa de Ayuda</div>
+                  <div className="text-[10px] text-amber-200 font-normal">Levantar ticket en Mesa de Ayuda</div>
                 </div>
               </div>
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />

@@ -21,8 +21,8 @@ import TicketChat from './pwa/TicketChat';
 
 const COLUMNS = [
   { key: 'nuevo', title: 'Nuevos', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-900', accent: 'text-amber-800 bg-amber-50' },
-  { key: 'asignado', title: 'Asignados', classes: 'bg-cyan-50 border-cyan-200', header: 'bg-cyan-100 text-cyan-900', accent: 'text-cyan-800 bg-cyan-50' },
-  { key: 'en_proceso', title: 'En progreso', classes: 'bg-indigo-50 border-indigo-200', header: 'bg-indigo-100 text-indigo-900', accent: 'text-indigo-800 bg-indigo-50' },
+  { key: 'asignado', title: 'Asignados', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-950', accent: 'text-amber-950 bg-amber-50' },
+  { key: 'en_proceso', title: 'En progreso', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-950', accent: 'text-amber-950 bg-amber-50' },
 ];
 const minutes = (from, to = new Date()) => businessMinutes(from, to) ?? 0;
 const duration = (value) => (value >= 60 ? `${Math.floor(value / 60)} h ${value % 60} min` : `${value} min`);
@@ -32,14 +32,14 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
   return (
     <article className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2">
       <div className="flex justify-between gap-2">
-        <b className="font-mono text-xs text-blue-700">{ticket.folio}</b>
+        <b className="font-mono text-xs text-amber-800">{ticket.folio}</b>
         <span className="text-[10px] uppercase font-bold text-slate-500">{ticket.prioridad}</span>
       </div>
       <p className="font-bold text-xs text-slate-800">{ticket.categoria_falla}</p>
       <p className="text-[11px] text-slate-500">
         {ticket.solicitante_nombre} · {ticket.area_solicitante || 'General'}
       </p>
-      {ticket.area_afectada && <p className="text-[11px] font-semibold text-indigo-700">Área con falla: {ticket.area_afectada}</p>}
+      {ticket.area_afectada && <p className="text-[11px] font-semibold text-amber-800">Área con falla: {ticket.area_afectada}</p>}
       {ticket.tecnico_nombre && <p className="text-[11px] text-slate-700"><b>Técnico:</b> {ticket.tecnico_nombre}</p>}
       {elapsed && (
         <div className={`flex justify-between text-[11px] font-bold rounded-lg px-2 py-1.5 ${accent}`}>
@@ -53,7 +53,7 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
       <button
         type="button"
         onClick={() => onSelect(ticket)}
-        className="w-full text-[11px] font-bold text-slate-600 hover:text-blue-700 flex justify-center gap-1 rounded-lg py-1 focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
+        className="w-full text-[11px] font-bold text-slate-600 hover:text-amber-800 flex justify-center gap-1 rounded-lg py-1 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
       >
         <Eye className="w-3.5 h-3.5" />
         {isTerminal ? 'Ver detalle y KPI' : 'Ver detalle'}
@@ -247,7 +247,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
       <header className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between gap-4 items-center">
         <div>
           <h1 className="text-xl font-black text-slate-900 flex gap-2 items-center">
-            <Ticket className="text-blue-600" /> Mesa de Ayuda
+            <Ticket className="text-amber-800" /> Mesa de Ayuda
           </h1>
           <p className="text-xs text-slate-500 mt-1">Supervisión del flujo y resultados de atención.</p>
         </div>
@@ -278,7 +278,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
           type="button"
           onClick={() => setTab('activos')}
           className={`flex-1 py-2 rounded-xl text-xs font-bold ${
-            tab === 'activos' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            tab === 'activos' ? 'bg-[#1c1917] text-white' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           Tickets activos
@@ -287,7 +287,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
           type="button"
           onClick={() => setTab('cerrados')}
           className={`flex-1 py-2 rounded-xl text-xs font-bold ${
-            tab === 'cerrados' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+            tab === 'cerrados' ? 'bg-amber-800 text-white' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
           Cerrados y estadísticas ({closed.length})
@@ -362,7 +362,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               title="Tickets cerrados por técnico"
               subtitle="Volumen de cierres, tiempo laboral promedio y satisfacción"
               data={closedByTech}
-              barColor="#059669"
+              barColor="#96640e"
               emptyMessage="Aún no hay tickets cerrados asignados a técnicos."
               renderSubtext={(item) => (
                 <span>
@@ -376,7 +376,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               title="Tickets cerrados por categoría de falla"
               subtitle="Incidencias resueltas y confirmadas por tipo"
               data={closedByCategory}
-              barColor="#2563eb"
+              barColor="#c68a1d"
               emptyMessage="Aún no hay categorías registradas en tickets cerrados."
             />
 
@@ -399,7 +399,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
             <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="font-black text-sm text-slate-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 text-amber-800" />
                   Tickets Cerrados
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -407,7 +407,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">
                   {closed.length} {closed.length === 1 ? 'cerrado' : 'cerrados'}
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">
@@ -455,11 +455,11 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
                                 handlePinClosedTicket(ticket);
                               }
                             }}
-                            className={`cursor-pointer transition outline-none focus-visible:bg-blue-50/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
-                              isHighlighted ? 'bg-blue-50/60' : 'hover:bg-slate-50/90'
+                            className={`cursor-pointer transition outline-none focus-visible:bg-amber-50/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 ${
+                              isHighlighted ? 'bg-amber-50/60' : 'hover:bg-slate-50/90'
                             }`}
                           >
-                            <td className="py-3 px-4 font-mono font-bold text-blue-700 whitespace-nowrap">
+                            <td className="py-3 px-4 font-mono font-bold text-amber-800 whitespace-nowrap">
                               {ticket.folio}
                             </td>
                             <td className="py-3 px-4">
@@ -543,7 +543,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               type="button"
               onClick={() => setSelected(null)}
               aria-label="Cerrar"
-              className="text-slate-400 hover:text-slate-700 p-1 rounded-lg focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
+              className="text-slate-400 hover:text-slate-700 p-1 rounded-lg focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
             >
               ✕
             </button>
@@ -566,8 +566,8 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               {selected.comentarios_cierre ? ` · ${selected.comentarios_cierre}` : ''}
             </p>
             {['resuelto', 'cerrado'].includes(selected.estado) && (
-              <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
-                <p className="font-black text-blue-900 mb-2">KPI individuales de atención</p>
+              <div className="rounded-xl border border-amber-100 bg-amber-50 p-3">
+                <p className="font-black text-amber-950 mb-2">KPI individuales de atención</p>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <p className="bg-white rounded-lg p-2">
                     <b>Respuesta</b>
@@ -584,7 +584,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
                     <br />
                     {duration(ticketKpi(selected).execution)}
                   </p>
-                  <p className="bg-blue-600 text-white rounded-lg p-2">
+                  <p className="bg-[#1c1917] text-white rounded-lg p-2">
                     <b>Total</b>
                     <br />
                     {duration(ticketKpi(selected).total)}
@@ -593,7 +593,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               </div>
             )}
             {selected.diagnostico_tecnico && (
-              <p className="bg-emerald-50 rounded-xl p-3">
+              <p className="bg-amber-50 rounded-xl p-3">
                 <b>Diagnóstico:</b> {selected.diagnostico_tecnico}
                 <br />
                 <b>Solución:</b> {selected.solucion_tecnico}
@@ -604,7 +604,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-blue-500 outline-none"
+            className="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
           >
             Cerrar
           </button>
@@ -631,7 +631,7 @@ function Metric({ label, value, highlight, totalReference }) {
       <span className="block text-[10px] uppercase font-bold text-slate-500">{label}</span>
       <span className="block text-lg font-black mt-1 text-slate-800">{value}</span>
       <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden" aria-label={`${label}: ${value}`}>
-        <div className={`h-full rounded-full ${highlight ? 'bg-amber-500' : 'bg-blue-600'}`} style={{ width: `${width}%` }} />
+        <div className={`h-full rounded-full ${highlight ? 'bg-amber-500' : 'bg-[#1c1917]'}`} style={{ width: `${width}%` }} />
       </div>
     </div>
   );

@@ -322,8 +322,8 @@ export default function CatalogosView({ token }) {
       )}
 
       {success && (
-        <div className="flex items-center space-x-2 bg-emerald-50 text-emerald-800 p-4 rounded-xl text-xs font-semibold border border-emerald-200">
-          <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+        <div className="flex items-center space-x-2 bg-amber-50 text-amber-950 p-4 rounded-xl text-xs font-semibold border border-amber-200">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-800" />
           <span>{success}</span>
         </div>
       )}
@@ -605,11 +605,11 @@ export default function CatalogosView({ token }) {
                         {item.descripcion && (
                           <p className="text-xs text-gray-500 mt-0.5">{item.descripcion}</p>
                         )}
-                        <p className="mt-1 text-[10px] text-indigo-600">Tabla: {item.tabla_detalle || `equipos_categoria_${item.id}`} · {item.atributos?.length || 0} atributo(s)</p>
+                        <p className="mt-1 text-[10px] text-amber-800">Tabla: {item.tabla_detalle || `equipos_categoria_${item.id}`} · {item.atributos?.length || 0} atributo(s)</p>
                       </div>
                       {item.id !== 1 ? (
                         <div className="flex items-center gap-1">
-                        <button onClick={() => openEditCatalog('tipos-equipo', item)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Editar categoría"><Edit3 className="w-4 h-4" /></button>
+                        <button onClick={() => openEditCatalog('tipos-equipo', item)} className="p-2 text-amber-800 hover:bg-amber-50 rounded-xl transition" title="Editar categoría"><Edit3 className="w-4 h-4" /></button>
                         <button
                           onClick={() => handleDeleteTipo(item.id, item.nombre)}
                           className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition"
@@ -633,10 +633,10 @@ export default function CatalogosView({ token }) {
                   catalogos.empresas.map(item => (
                     <div key={item.id} className="p-4 flex items-center justify-between hover:bg-amber-50/30 transition">
                       <div className="flex items-center space-x-2">
-                        <Building2 className="w-4 h-4 text-indigo-600" />
+                        <Building2 className="w-4 h-4 text-amber-800" />
                         <div><span className="font-semibold text-gray-900 text-sm">{item.nombre}</span><p className="text-[10px] text-gray-500 font-mono">Equipos: {item.acronimo || 'Sin acrónimo'}</p></div>
                       </div>
-                      <div className="flex items-center gap-1"><button onClick={() => openEditCatalog('empresas', item)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Editar empresa"><Edit3 className="w-4 h-4" /></button><button
+                      <div className="flex items-center gap-1"><button onClick={() => openEditCatalog('empresas', item)} className="p-2 text-amber-800 hover:bg-amber-50 rounded-xl transition" title="Editar empresa"><Edit3 className="w-4 h-4" /></button><button
                         onClick={() => handleDeleteEmpresa(item.id, item.nombre)}
                         className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition"
                         title="Eliminar empresa"
@@ -655,10 +655,10 @@ export default function CatalogosView({ token }) {
                   catalogos.bases.map(item => (
                     <div key={item.id} className="p-4 flex items-center justify-between hover:bg-amber-50/30 transition">
                       <div className="flex items-center space-x-2">
-                        <MapPin className="w-4 h-4 text-emerald-600" />
+                        <MapPin className="w-4 h-4 text-amber-800" />
                         <span className="font-semibold text-gray-900 text-sm">{item.nombre}</span>
                       </div>
-                      <div className="flex items-center gap-1"><button onClick={() => openEditCatalog('bases', item)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Editar base/ciudad"><Edit3 className="w-4 h-4" /></button><button
+                      <div className="flex items-center gap-1"><button onClick={() => openEditCatalog('bases', item)} className="p-2 text-amber-800 hover:bg-amber-50 rounded-xl transition" title="Editar base/ciudad"><Edit3 className="w-4 h-4" /></button><button
                         onClick={() => handleDeleteBase(item.id, item.nombre)}
                         className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition"
                         title="Eliminar base/ciudad"
@@ -677,10 +677,10 @@ export default function CatalogosView({ token }) {
                   catalogos.areas.map(item => (
                     <div key={item.id} className="p-4 flex items-center justify-between hover:bg-amber-50/30 transition">
                       <div className="flex items-center space-x-2">
-                        <Briefcase className="w-4 h-4 text-purple-600" />
+                        <Briefcase className="w-4 h-4 text-stone-800" />
                         <span className="font-semibold text-gray-900 text-sm">{item.nombre}</span>
                       </div>
-                      <div className="flex items-center gap-1"><button onClick={() => openEditCatalog('areas', item)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Editar área"><Edit3 className="w-4 h-4" /></button><button
+                      <div className="flex items-center gap-1"><button onClick={() => openEditCatalog('areas', item)} className="p-2 text-amber-800 hover:bg-amber-50 rounded-xl transition" title="Editar área"><Edit3 className="w-4 h-4" /></button><button
                         onClick={() => handleDeleteArea(item.id, item.nombre)}
                         className="p-2 text-red-600 hover:bg-red-50 rounded-xl transition"
                         title="Eliminar área"
@@ -705,7 +705,7 @@ export default function CatalogosView({ token }) {
                           <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">{item.categoria}</p>
                         </div>
                       </div>
-                      <button onClick={() => openEditCatalog('procedimientos-mantenimiento', item)} className="p-2 text-indigo-600 hover:bg-indigo-50 rounded-xl transition" title="Editar procedimiento"><Edit3 className="w-4 h-4" /></button>
+                      <button onClick={() => openEditCatalog('procedimientos-mantenimiento', item)} className="p-2 text-amber-800 hover:bg-amber-50 rounded-xl transition" title="Editar procedimiento"><Edit3 className="w-4 h-4" /></button>
                     </div>
                   ))
                 )

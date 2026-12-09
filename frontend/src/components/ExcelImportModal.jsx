@@ -70,12 +70,12 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
       overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 animate-fade-in"
       className="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden"
     >
-        <div className="flex justify-between items-center bg-emerald-700 px-6 py-4 text-white">
+        <div className="flex justify-between items-center bg-amber-800 px-6 py-4 text-white">
           <div className="flex items-center space-x-2">
             <FileSpreadsheet className="w-6 h-6" />
             <h2 id="excel-import-modal-title" className="text-xl font-bold">Importar Equipos desde Excel</h2>
           </div>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-emerald-600 p-1 rounded-lg transition">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-amber-800 p-1 rounded-lg transition">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -87,14 +87,14 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                 Selecciona tu archivo de Excel para alimentar la base de datos de PostgreSQL. El sistema mapeará automáticamente las 19 columnas de tu plantilla.
               </p>
 
-              <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-emerald-500 transition cursor-pointer relative bg-gray-50">
+              <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-amber-600 transition cursor-pointer relative bg-gray-50">
                 <input
                   type="file"
                   accept=".xlsx, .xls"
                   onChange={handleFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
-                <Upload className="w-12 h-12 text-emerald-600 mx-auto mb-2" />
+                <Upload className="w-12 h-12 text-amber-800 mx-auto mb-2" />
                 <p className="text-sm font-semibold text-gray-700">
                   {file ? file.name : 'Haz clic o arrastra tu archivo Excel aquí'}
                 </p>
@@ -120,7 +120,7 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                   type="button"
                   onClick={handleUpload}
                   disabled={loading || !file}
-                  className={`flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow transition ${
+                  className={`flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-amber-800 hover:bg-amber-800 rounded-lg shadow transition ${
                     loading || !file ? 'opacity-50 cursor-not-allowed' : ''
                   }`}
                 >
@@ -137,20 +137,20 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
             </>
           ) : (
             <div className="text-center py-4 space-y-4">
-              <CheckCircle2 className="w-16 h-16 text-emerald-600 mx-auto" />
+              <CheckCircle2 className="w-16 h-16 text-amber-800 mx-auto" />
               <h3 className="text-lg font-bold text-gray-800">{result.message}</h3>
               
-              <div className="bg-emerald-50 rounded-lg p-4 text-sm text-emerald-900 grid grid-cols-3 gap-2 font-medium">
+              <div className="bg-amber-50 rounded-lg p-4 text-sm text-amber-950 grid grid-cols-3 gap-2 font-medium">
                 <div>
-                  <span className="block text-xs text-emerald-600">Total Leídos</span>
+                  <span className="block text-xs text-amber-800">Total Leídos</span>
                   <span className="text-lg font-bold">{result.totalProcesados}</span>
                 </div>
                 <div>
-                  <span className="block text-xs text-emerald-600">Nuevos Inserts</span>
+                  <span className="block text-xs text-amber-800">Nuevos Inserts</span>
                   <span className="text-lg font-bold">{result.insertados}</span>
                 </div>
                 <div>
-                  <span className="block text-xs text-emerald-600">Actualizados</span>
+                  <span className="block text-xs text-amber-800">Actualizados</span>
                   <span className="text-lg font-bold">{result.actualizados}</span>
                 </div>
               </div>
@@ -164,7 +164,7 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                 </button>
                 <button
                   onClick={onClose}
-                  className="px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow transition"
+                  className="px-5 py-2 text-sm font-semibold text-white bg-amber-800 hover:bg-amber-800 rounded-lg shadow transition"
                 >
                   Finalizar
                 </button>

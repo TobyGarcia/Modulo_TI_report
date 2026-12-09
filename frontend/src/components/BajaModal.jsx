@@ -266,7 +266,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
 
           {/* Bloque 1: Solicitante (Técnico / Personal de TI) */}
           <div className="space-y-2 border-t pt-3">
-            <h3 className="font-bold text-gray-800 uppercase text-[11px] tracking-wider text-indigo-900">
+            <h3 className="font-bold text-gray-800 uppercase text-[11px] tracking-wider text-amber-950">
               1. Datos de Quien Solicita la Baja
             </h3>
             <div className="grid grid-cols-2 gap-2">
@@ -277,7 +277,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
                   value={solicitanteNombre}
                   onChange={(e) => setSolicitanteNombre(e.target.value)}
                   placeholder="Nombre de quien solicita"
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
                 />
               </div>
               <div>
@@ -287,7 +287,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
                   value={solicitanteCargo}
                   onChange={(e) => setSolicitanteCargo(e.target.value)}
                   placeholder="Cargo"
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
                 />
               </div>
             </div>

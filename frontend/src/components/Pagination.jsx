@@ -48,7 +48,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Anterior</span>
@@ -58,7 +58,7 @@ export default function Pagination({
           <>
             <button
               onClick={() => onPageChange(1)}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-medium focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
             >
               1
             </button>
@@ -70,9 +70,9 @@ export default function Pagination({
           <button
             key={p}
             onClick={() => onPageChange(p)}
-            className={`px-3 py-1.5 rounded-lg font-medium transition focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none ${
+            className={`px-3 py-1.5 rounded-lg font-medium transition focus-visible:ring-2 focus-visible:ring-amber-600 outline-none ${
               p === currentPage
-                ? 'bg-indigo-600 text-white shadow-sm'
+                ? 'bg-[#1c1917] text-white shadow-sm'
                 : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
             }`}
           >
@@ -87,7 +87,7 @@ export default function Pagination({
             )}
             <button
               onClick={() => onPageChange(totalPages)}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-medium focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
             >
               {totalPages}
             </button>
@@ -97,7 +97,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
+          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
         >
           <span>Siguiente</span>
           <ChevronRight className="w-4 h-4" />

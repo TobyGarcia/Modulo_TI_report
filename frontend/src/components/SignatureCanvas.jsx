@@ -35,7 +35,7 @@ export default function SignatureCanvas({
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#0f172a'; // Slate-900
+      ctx.strokeStyle = '#1c1917'; // Slate-900
 
       if (currentSignature) {
         const img = new Image();
@@ -117,7 +117,7 @@ export default function SignatureCanvas({
     <div className="space-y-1.5">
       <div className="flex justify-between items-center text-xs font-semibold text-gray-700">
         <span className="flex items-center space-x-1">
-          <Edit3 className="w-3.5 h-3.5 text-indigo-600" />
+          <Edit3 className="w-3.5 h-3.5 text-amber-800" />
           <span>{label}</span>
         </span>
         {currentSignature ? (
@@ -125,7 +125,7 @@ export default function SignatureCanvas({
             <button
               type="button"
               onClick={() => setIsOpenModal(true)}
-              className="text-indigo-600 hover:text-indigo-800 text-[11px] font-bold bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200"
+              className="text-amber-800 hover:text-amber-950 text-[11px] font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200"
             >
               Modificar
             </button>
@@ -144,10 +144,10 @@ export default function SignatureCanvas({
       {currentSignature ? (
         <div
           onClick={() => setIsOpenModal(true)}
-          className="relative border-2 border-indigo-200 rounded-xl bg-white p-2 flex items-center justify-center cursor-pointer hover:border-indigo-400 transition-colors shadow-sm group"
+          className="relative border-2 border-amber-200 rounded-xl bg-white p-2 flex items-center justify-center cursor-pointer hover:border-amber-600 transition-colors shadow-sm group"
         >
           <img src={currentSignature} alt={label} className="max-h-24 object-contain" />
-          <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs font-bold text-indigo-900 bg-white/80 rounded-xl">
+          <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs font-bold text-amber-950 bg-white/80 rounded-xl">
             Clic para editar firma
           </div>
         </div>
@@ -155,12 +155,12 @@ export default function SignatureCanvas({
         <button
           type="button"
           onClick={() => setIsOpenModal(true)}
-          className="w-full border-2 border-dashed border-gray-300 hover:border-indigo-500 rounded-xl bg-gray-50 hover:bg-indigo-50/50 p-4 transition flex flex-col items-center justify-center space-y-1 group"
+          className="w-full border-2 border-dashed border-gray-300 hover:border-amber-600 rounded-xl bg-gray-50 hover:bg-amber-50/50 p-4 transition flex flex-col items-center justify-center space-y-1 group"
         >
-          <div className="bg-indigo-100 text-indigo-700 p-2 rounded-full group-hover:scale-110 transition-transform">
+          <div className="bg-amber-100 text-amber-800 p-2 rounded-full group-hover:scale-110 transition-transform">
             <PenTool className="w-5 h-5" />
           </div>
-          <span className="text-xs font-bold text-gray-700 group-hover:text-indigo-900">
+          <span className="text-xs font-bold text-gray-700 group-hover:text-amber-950">
             Capturar Firma Manuscrita
           </span>
           <span className="text-[10px] text-gray-400">
@@ -178,7 +178,7 @@ export default function SignatureCanvas({
           overlayClassName="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/70 backdrop-blur-sm animate-fade-in"
           className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100"
         >
-            <div className="bg-indigo-900 p-4 text-white flex justify-between items-center">
+            <div className="bg-black p-4 text-white flex justify-between items-center">
               <div className="flex items-center space-x-2">
                 <PenTool className="w-5 h-5 text-amber-400" />
                 <h3 id="signature-modal-title" className="font-bold text-sm">{label} - Captura Digital</h3>
@@ -198,7 +198,7 @@ export default function SignatureCanvas({
                 Dibuje su firma dentro del recuadro usando su dedo (en móvil/pantalla táctil) o mouse.
               </p>
 
-              <div className="relative border-2 border-dashed border-indigo-300 rounded-xl bg-gray-50 overflow-hidden touch-none">
+              <div className="relative border-2 border-dashed border-amber-300 rounded-xl bg-gray-50 overflow-hidden touch-none">
                 <canvas
                   ref={canvasRef}
                   onMouseDown={startDrawing}
@@ -240,7 +240,7 @@ export default function SignatureCanvas({
                   <button
                     type="button"
                     onClick={handleSaveSignature}
-                    className="flex items-center space-x-1 px-4 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow transition"
+                    className="flex items-center space-x-1 px-4 py-2 text-xs font-bold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-xl shadow transition"
                   >
                     <Check className="w-4 h-4" />
                     <span>Guardar Firma</span>
