@@ -201,11 +201,31 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
         },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) throw new Error('Error al procesar la programación del mantenimiento');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Error al procesar la programación del mantenimiento');
       setIsScheduleModalOpen(false);
       setSelectedDateForSchedule(null);
       setExistingScheduleToEdit(null);
       fetchMantenimientos();
+
+      const emailInfo = data?.emailNotification;
+      if (emailInfo?.sent) {
+        await dialog.alert(
+          `Mantenimiento guardado. Se envió el correo de confirmación a ${emailInfo.recipient}.`,
+          { title: 'Correo enviado', variant: 'success' }
+        );
+      } else if (
+        scheduleData.enviar_correo !== false &&
+        emailInfo &&
+        emailInfo.reason &&
+        emailInfo.reason !== 'Sin cambios en fecha u horario' &&
+        emailInfo.reason !== 'No aplica para este estado o tipo de mantenimiento'
+      ) {
+        await dialog.alert(
+          `Mantenimiento guardado, pero no se envió el correo de confirmación: ${emailInfo.reason}.`,
+          { title: 'Aviso de correo', variant: 'warning' }
+        );
+      }
     } catch (err) {
       dialog.alert(err.message, { variant: 'danger' });
     }
@@ -607,6 +627,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                     <th className="p-3">Hora</th>
                     <th className="p-3">Equipo</th>
                     <th className="p-3">Personal Asignado</th>
+                    <th className="p-3">Confirmación</th>
                     <th className="p-3">Tipo</th>
                     <th className="p-3">Observaciones / Notas</th>
                     <th className="p-3 text-center">Acción</th>
@@ -628,6 +649,23 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                       <td className="p-3">
                         <div className="font-medium text-slate-800">{maint.equipo_personal_asignado || 'N/A'}</div>
                         <div className="text-[10px] text-slate-400">{maint.equipo_area || 'General'}</div>
+                      </td>
+                      <td className="p-3">
+                        {maint.confirmacion_usuario === 'confirmado' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#1c1917] text-[#e6b520] border border-[#e6b520]">
+                            Confirmado
+                          </span>
+                        ) : maint.confirmacion_usuario === 'reprogramar_solicitado' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#78350f] text-[#fef3c7] border border-[#96640e]">
+                            Cambio solicitado
+                          </span>
+                        ) : maint.confirmacion_usuario === 'pendiente' ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#fef9c3] text-[#78350f] border border-[#e6b520]">
+                            Pendiente confirmar
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
                       </td>
                       <td className="p-3">
                         <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${

@@ -269,7 +269,90 @@ async function getTicketEmailLogs(ticketId) {
   return result.rows;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function sendScheduledMaintenanceEmail({
+  to,
+  equipment = {},
+  schedule = {},
+  confirmUrl,
+  rescheduleUrl,
+  isReschedule = false
+}) {
+  const hostname = equipment.hostname || 'Equipo sin hostname';
+  const marcaModelo = [equipment.marca, equipment.modelo].filter(Boolean).join(' ') || 'No especificado';
+  const serial = equipment.serial || 'N/A';
+  const fecha = schedule.fecha_programada
+    ? String(schedule.fecha_programada).split('T')[0]
+    : 'Por definir';
+  const hora = schedule.hora_programada || 'Por definir';
+  const tecnico = schedule.tecnico_nombre || 'Equipo de TI';
+  const notas = schedule.observaciones_equipo || 'Mantenimiento preventivo programado.';
+  const recipientName = to?.name || 'Usuario';
+
+  const subject = isReschedule
+    ? `[TI] Reprogramación de mantenimiento preventivo — ${hostname} (${fecha} ${hora})`
+    : `[TI] Mantenimiento preventivo agendado — ${hostname} (${fecha} ${hora})`;
+
+  const htmlContent = `
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1c1917;border:1px solid #e7e5e4;border-radius:12px;overflow:hidden;background:#ffffff">
+      <div style="background:#1c1917;color:#ffffff;padding:18px 22px;border-bottom:3px solid #e6b520">
+        <h2 style="margin:0;font-size:18px;color:#e6b520">${isReschedule ? 'Mantenimiento Preventivo Reprogramado' : 'Mantenimiento Preventivo Agendado'}</h2>
+        <p style="margin:4px 0 0;font-size:13px;color:#fef3c7">Equipo: <strong>${escapeHtml(hostname)}</strong></p>
+      </div>
+      <div style="padding:20px 22px;font-size:14px;line-height:1.5">
+        <p style="margin-top:0">Hola <strong>${escapeHtml(recipientName)}</strong>,</p>
+        <p>Te informamos que se ha ${isReschedule ? 'reprogramado' : 'agendado'} un mantenimiento preventivo para tu equipo asignado. Por favor confirma tu disponibilidad o solicita un cambio de horario con un clic:</p>
+        <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px">
+          <tr><td style="padding:8px 12px;color:#78350f;width:150px;font-weight:bold">Equipo:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(hostname)}</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Marca / Modelo:</td><td style="padding:8px 12px">${escapeHtml(marcaModelo)}</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">No. de Serie:</td><td style="padding:8px 12px">${escapeHtml(serial)}</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Fecha:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(fecha)}</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Hora:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(hora)} h</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Técnico asignado:</td><td style="padding:8px 12px">${escapeHtml(tecnico)}</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold;vertical-align:top">Notas:</td><td style="padding:8px 12px">${escapeHtml(notas)}</td></tr>
+        </table>
+        <div style="margin:22px 0;text-align:center">
+          <a href="${escapeHtml(confirmUrl)}" style="display:inline-block;background:#1c1917;color:#e6b520;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;margin:6px 6px">Confirmar cita</a>
+          <a href="${escapeHtml(rescheduleUrl)}" style="display:inline-block;background:#fef3c7;color:#78350f;border:1px solid #d97706;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;margin:6px 6px">Solicitar cambio de horario</a>
+        </div>
+        <p style="font-size:12px;color:#78716c;margin-bottom:0">Si los botones no funcionan, copia y pega el enlace correspondiente en tu navegador:<br>
+        Confirmar: ${escapeHtml(confirmUrl)}<br>
+        Cambiar horario: ${escapeHtml(rescheduleUrl)}</p>
+      </div>
+    </div>`;
+
+  const textContent = [
+    `Hola ${recipientName},`,
+    `Se ha ${isReschedule ? 'reprogramado' : 'agendado'} un mantenimiento preventivo para tu equipo:`,
+    `- Equipo: ${hostname} (${marcaModelo}, Serie: ${serial})`,
+    `- Fecha: ${fecha} a las ${hora} h`,
+    `- Técnico asignado: ${tecnico}`,
+    `- Notas: ${notas}`,
+    ``,
+    `Confirmar cita: ${confirmUrl}`,
+    `Solicitar cambio de horario: ${rescheduleUrl}`
+  ].join('\n');
+
+  return sendTransactionalEmail({
+    ticketId: null,
+    evento: isReschedule ? 'mantenimiento_reprogramado' : 'mantenimiento_agendado',
+    to,
+    subject,
+    htmlContent,
+    textContent
+  });
+}
+
 module.exports = {
   sendTransactionalEmail,
-  getTicketEmailLogs
+  getTicketEmailLogs,
+  sendScheduledMaintenanceEmail
 };

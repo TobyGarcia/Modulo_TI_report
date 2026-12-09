@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, Clock, FileText, Laptop, Search, User, X } from 'lucide-react';
+import { Calendar, Check, Clock, FileText, Laptop, Layers, Search, User, X } from 'lucide-react';
 import Modal from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
 
@@ -15,11 +15,15 @@ const getEquipmentEmployeeName = (item) => {
   return name;
 };
 
+const getEquipmentTypeName = (item) => (item?.tipo_equipo_nombre || item?.categoria || '').trim() || 'Sin tipo';
+
 const formatEquipmentLabel = (item) => {
   const host = item.hostname || 'Sin hostname';
   const serial = item.serial || 'Sin serie';
   const model = [item.marca, item.modelo].filter(Boolean).join(' ');
-  return model ? `${host} · ${model} · ${serial}` : `${host} · ${serial}`;
+  const owner = getEquipmentEmployeeName(item);
+  const location = owner ? owner : `Área: ${item.area || 'Sin área'}`;
+  return model ? `${host} · ${model} · ${serial} (${location})` : `${host} · ${serial} (${location})`;
 };
 
 export default function ScheduleMaintenanceModal({
@@ -35,8 +39,9 @@ export default function ScheduleMaintenanceModal({
   existingSchedule = null,
 }) {
   const dialog = useDialog();
-  const [selectedEq, setSelectedEq] = useState(null);
+  const [selectedType, setSelectedType] = useState('');
   const [selectedEmployee, setSelectedEmployee] = useState('');
+  const [selectedEq, setSelectedEq] = useState(null);
   const [searchFilter, setSearchFilter] = useState('');
   const [formData, setFormData] = useState({
     id: null,
@@ -47,9 +52,13 @@ export default function ScheduleMaintenanceModal({
     turno: 'Horario laboral',
     tecnico_nombre: '',
     observaciones_equipo: '',
+    enviar_correo: false,
   });
 
-  // Mapa de empleados por nombre normalizado e ID para emparejar equipos de forma fiable
+  const hasAssignedEmployee = Boolean(getEquipmentEmployeeName(selectedEq));
+
+  const isDateFromCalendar = Boolean(initialDate) && !existingSchedule;
+
   const employeeIdByName = useMemo(() => {
     const map = new Map();
     employees.forEach((emp) => {
@@ -61,23 +70,22 @@ export default function ScheduleMaintenanceModal({
     return map;
   }, [employees]);
 
-  const assignedEmployees = useMemo(() => {
-    const names = new Map();
-    employees.forEach((emp) => {
-      const name = emp?.nombre?.trim();
-      if (name) names.set(normalizeText(name), name);
-    });
+  const equipmentTypes = useMemo(() => {
+    const types = new Set();
     equiposList.forEach((item) => {
-      const name = getEquipmentEmployeeName(item);
-      if (name && !names.has(normalizeText(name))) {
-        names.set(normalizeText(name), name);
-      }
+      const typeName = getEquipmentTypeName(item);
+      if (typeName) types.add(typeName);
     });
-    return [...names.values()].sort((a, b) => a.localeCompare(b, 'es'));
-  }, [employees, equiposList]);
+    return [...types].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [equiposList]);
 
-  const matchesSelectedEmployee = (item, empName) => {
-    if (!empName) return false;
+  const matchesType = (item, typeName) => {
+    if (!typeName) return true;
+    return normalizeText(getEquipmentTypeName(item)) === normalizeText(typeName);
+  };
+
+  const matchesEmployee = (item, empName) => {
+    if (!empName) return true;
     const targetName = normalizeText(empName);
     const targetId = employeeIdByName.get(targetName);
     if (targetId != null && item?.empleado_id != null && Number(item.empleado_id) === targetId) {
@@ -86,35 +94,41 @@ export default function ScheduleMaintenanceModal({
     return normalizeText(getEquipmentEmployeeName(item)) === targetName;
   };
 
-  const employeeEquipment = useMemo(() => {
-    if (!selectedEmployee) return [];
-    return equiposList.filter((item) => matchesSelectedEmployee(item, selectedEmployee));
-  }, [equiposList, selectedEmployee, employeeIdByName]);
+  const availableEmployees = useMemo(() => {
+    const names = new Map();
+    equiposList.forEach((item) => {
+      if (!matchesType(item, selectedType)) return;
+      const name = getEquipmentEmployeeName(item);
+      if (name) names.set(normalizeText(name), name);
+    });
+    if (!selectedType) {
+      employees.forEach((emp) => {
+        const name = emp?.nombre?.trim();
+        if (name && !names.has(normalizeText(name))) {
+          names.set(normalizeText(name), name);
+        }
+      });
+    }
+    return [...names.values()].sort((a, b) => a.localeCompare(b, 'es'));
+  }, [equiposList, employees, selectedType]);
 
-  const otherEquipment = useMemo(() => {
-    if (!selectedEmployee) return equiposList;
-    const assignedIds = new Set(employeeEquipment.map((item) => item.id));
-    return equiposList.filter((item) => !assignedIds.has(item.id));
-  }, [equiposList, selectedEmployee, employeeEquipment]);
-
-  const filterByTerm = (list) => {
+  const filteredEquipment = useMemo(() => {
     const term = searchFilter.trim().toLowerCase();
-    if (!term) return list;
-    return list.filter((item) =>
-      [
+    return equiposList.filter((item) => {
+      if (!matchesType(item, selectedType)) return false;
+      if (!matchesEmployee(item, selectedEmployee)) return false;
+      if (!term) return true;
+      return [
         item.hostname,
         item.serial,
         item.marca,
         item.modelo,
         item.area,
+        getEquipmentTypeName(item),
         getEquipmentEmployeeName(item),
-      ].some((value) => String(value || '').toLowerCase().includes(term))
-    );
-  };
-
-  const filteredEmployeeEquipment = useMemo(() => filterByTerm(employeeEquipment), [employeeEquipment, searchFilter]);
-  const filteredOtherEquipment = useMemo(() => filterByTerm(otherEquipment), [otherEquipment, searchFilter]);
-  const totalFilteredCount = filteredEmployeeEquipment.length + filteredOtherEquipment.length;
+      ].some((value) => String(value || '').toLowerCase().includes(term));
+    });
+  }, [equiposList, selectedType, selectedEmployee, searchFilter, employeeIdByName]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -130,7 +144,8 @@ export default function ScheduleMaintenanceModal({
         ? currentUser?.nombre
         : technicians[0]?.nombre || currentUser?.nombre || '');
 
-    setSelectedEmployee(getEquipmentEmployeeName(initialEquipment));
+    setSelectedType(initialEquipment ? getEquipmentTypeName(initialEquipment) : '');
+    setSelectedEmployee(initialEquipment ? getEquipmentEmployeeName(initialEquipment) : '');
     setSelectedEq(initialEquipment);
     setSearchFilter('');
     setFormData({
@@ -142,28 +157,53 @@ export default function ScheduleMaintenanceModal({
       turno: 'Horario laboral',
       tecnico_nombre: technicianName,
       observaciones_equipo: existingSchedule?.observaciones_equipo || '',
+      enviar_correo: Boolean(getEquipmentEmployeeName(initialEquipment)),
     });
   }, [isOpen, equipment?.id, existingSchedule?.id, initialDate, equiposList, technicians, currentUser?.nombre]);
 
-  const selectEmployee = (name) => {
+  const handleTypeChange = (nextType) => {
+    setSelectedType(nextType);
+    setSearchFilter('');
+    // Si el equipo actual no coincide con el nuevo tipo, limpiar selección o tomar el primero si aplica
+    if (selectedEq && !matchesType(selectedEq, nextType)) {
+      setSelectedEq(null);
+      setSelectedEmployee('');
+      setFormData((current) => ({ ...current, equipo_id: '', enviar_correo: false }));
+    }
+  };
+
+  const handleEmployeeChange = (name) => {
     setSelectedEmployee(name);
     setSearchFilter('');
     if (!name) {
+      if (selectedEq && getEquipmentEmployeeName(selectedEq)) {
+        setSelectedEq(null);
+        setFormData((current) => ({ ...current, equipo_id: '', enviar_correo: false }));
+      }
       return;
     }
-    const nextEquipment = equiposList.find((item) => matchesSelectedEmployee(item, name)) || null;
-    setSelectedEq(nextEquipment);
-    setFormData((current) => ({ ...current, equipo_id: nextEquipment?.id || '' }));
+    const matching = equiposList.filter((item) => matchesType(item, selectedType) && matchesEmployee(item, name));
+    const nextEq = matching.length === 1 ? matching[0] : matching[0] || null;
+    setSelectedEq(nextEq);
+    setFormData((current) => ({
+      ...current,
+      equipo_id: nextEq?.id || '',
+      enviar_correo: Boolean(getEquipmentEmployeeName(nextEq)),
+    }));
   };
 
-  const selectEquipment = (id) => {
-    const nextEquipment = equiposList.find((item) => Number(item.id) === Number(id)) || null;
-    setSelectedEq(nextEquipment);
-    if (nextEquipment) {
-      const owner = getEquipmentEmployeeName(nextEquipment);
-      setSelectedEmployee(owner);
+  const handleEquipmentChange = (id) => {
+    const nextEq = equiposList.find((item) => Number(item.id) === Number(id)) || null;
+    setSelectedEq(nextEq);
+    if (nextEq) {
+      if (!selectedType) setSelectedType(getEquipmentTypeName(nextEq));
+      setSelectedEmployee(getEquipmentEmployeeName(nextEq));
     }
-    setFormData((current) => ({ ...current, equipo_id: nextEquipment?.id || '' }));
+    setFormData((current) => ({
+      ...current,
+      equipo_id: nextEq?.id || '',
+      enviar_correo: Boolean(getEquipmentEmployeeName(nextEq)),
+    }));
   };
 
   const handleSubmit = (event) => {
@@ -191,7 +231,7 @@ export default function ScheduleMaintenanceModal({
           </div>
           <div>
             <h2 id="schedule-modal-title" className="font-bold text-base">
-              {existingSchedule ? 'Reprogramar mantenimiento preventivo' : 'Programar mantenimiento preventivo'}
+              {existingSchedule ? 'Reprogramar mantenimiento' : 'Agendar mantenimiento'}
             </h2>
             <p className="text-[11px] text-amber-200">Disponible de 09:00 a 16:00 h</p>
           </div>
@@ -209,40 +249,24 @@ export default function ScheduleMaintenanceModal({
       <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 space-y-5">
         <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4 space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wide text-amber-950">
-            1. Persona y equipo para mantenimiento
+            1. Tipo de equipo, personal y equipo
           </p>
-
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-amber-700" />
-            <input
-              type="text"
-              value={searchFilter}
-              onChange={(event) => setSearchFilter(event.target.value)}
-              placeholder="Buscar equipo por hostname, serie, marca, modelo, área o persona..."
-              className="w-full rounded-xl border border-amber-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
-            />
-            {searchFilter && (
-              <div className="mt-1 text-[11px] text-amber-900">
-                {totalFilteredCount} equipo(s) encontrado(s)
-              </div>
-            )}
-          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-stone-800">
-                <User className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-                Persona asignada (opcional)
+                <Layers className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
+                1. Tipo de equipo
               </label>
               <select
-                value={selectedEmployee}
-                onChange={(event) => selectEmployee(event.target.value)}
+                value={selectedType}
+                onChange={(event) => handleTypeChange(event.target.value)}
                 className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
               >
-                <option value="">Todos los equipos / Sin filtro</option>
-                {assignedEmployees.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                <option value="">Todos los tipos</option>
+                {equipmentTypes.map((typeName) => (
+                  <option key={typeName} value={typeName}>
+                    {typeName}
                   </option>
                 ))}
               </select>
@@ -250,54 +274,64 @@ export default function ScheduleMaintenanceModal({
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-stone-800">
-                <Laptop className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-                Equipo a dar mantenimiento *
+                <User className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
+                2. Personal (si aplica)
               </label>
               <select
-                required
-                disabled={!equiposList.length}
-                value={selectedEq?.id || ''}
-                onChange={(event) => selectEquipment(event.target.value)}
-                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 disabled:cursor-not-allowed disabled:bg-stone-100 focus:ring-2 focus:ring-amber-600 outline-none"
+                value={selectedEmployee}
+                onChange={(event) => handleEmployeeChange(event.target.value)}
+                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
               >
-                <option value="">
-                  {equiposList.length ? 'Selecciona un equipo' : 'No hay equipos registrados'}
-                </option>
-                {selectedEmployee && filteredEmployeeEquipment.length > 0 && (
-                  <optgroup label={`Equipos asignados a ${selectedEmployee}`}>
-                    {filteredEmployeeEquipment.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {formatEquipmentLabel(item)}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-                {filteredOtherEquipment.length > 0 && (
-                  <optgroup label={selectedEmployee ? 'Otros equipos del inventario' : 'Todos los equipos'}>
-                    {filteredOtherEquipment.map((item) => {
-                      const owner = getEquipmentEmployeeName(item);
-                      return (
-                        <option key={item.id} value={item.id}>
-                          {formatEquipmentLabel(item)}{owner ? ` (${owner})` : ' (Sin asignar)'}
-                        </option>
-                      );
-                    })}
-                  </optgroup>
-                )}
+                <option value="">Todos / Solo por área</option>
+                {availableEmployees.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          {selectedEmployee && employeeEquipment.length === 0 && (
-            <p className="text-xs text-amber-900">
-              {selectedEmployee} no tiene equipos asignados directamente; puedes elegir otro equipo en la lista.
-            </p>
-          )}
+          <div className="relative">
+            <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-amber-700" />
+            <input
+              type="text"
+              value={searchFilter}
+              onChange={(event) => setSearchFilter(event.target.value)}
+              placeholder="Buscar equipo por hostname, serie, marca, modelo o área..."
+              className="w-full rounded-xl border border-amber-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-stone-800">
+              <Laptop className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
+              Equipo a dar mantenimiento *
+            </label>
+            <select
+              required
+              disabled={!filteredEquipment.length}
+              value={selectedEq?.id || ''}
+              onChange={(event) => handleEquipmentChange(event.target.value)}
+              className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 disabled:cursor-not-allowed disabled:bg-stone-100 focus:ring-2 focus:ring-amber-600 outline-none"
+            >
+              <option value="">
+                {filteredEquipment.length ? `Selecciona un equipo (${filteredEquipment.length})` : 'Sin equipos con ese filtro'}
+              </option>
+              {filteredEquipment.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {formatEquipmentLabel(item)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {selectedEq && (
           <div className="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-700 flex flex-wrap items-center gap-x-2 gap-y-1">
             <b className="text-stone-950">{selectedEq.hostname || 'Equipo sin hostname'}</b>
+            <span>·</span>
+            <span>{getEquipmentTypeName(selectedEq)}</span>
             <span>·</span>
             <span>{[selectedEq.marca, selectedEq.modelo].filter(Boolean).join(' ') || 'Sin modelo'}</span>
             <span>·</span>
@@ -305,23 +339,31 @@ export default function ScheduleMaintenanceModal({
             <span>·</span>
             <span>Área: {selectedEq.area || 'Sin área'}</span>
             <span>·</span>
-            <span>Persona: {getEquipmentEmployeeName(selectedEq) || 'Sin asignar (Resguardo)'}</span>
+            <span>Personal: {getEquipmentEmployeeName(selectedEq) || 'Solo asignado a área'}</span>
           </div>
         )}
 
         <div>
           <p className="text-[11px] font-bold uppercase tracking-wide text-stone-700 mb-3">
-            2. Fecha y horario
+            3. Fecha y horario
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-stone-800">Día *</label>
+              <label className="mb-1 block text-xs font-semibold text-stone-800">
+                Fecha seleccionada {isDateFromCalendar ? '(calendario)' : '*'}
+              </label>
               <input
                 type="date"
                 required
+                readOnly={isDateFromCalendar}
                 value={formData.fecha_programada}
-                onChange={(event) => setFormData({ ...formData, fecha_programada: event.target.value })}
-                className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                onChange={(event) => {
+                  if (isDateFromCalendar) return;
+                  setFormData({ ...formData, fecha_programada: event.target.value });
+                }}
+                className={`w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 outline-none ${
+                  isDateFromCalendar ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : 'bg-white focus:ring-2 focus:ring-amber-600'
+                }`}
               />
             </div>
             <div>
@@ -346,7 +388,7 @@ export default function ScheduleMaintenanceModal({
 
         <div className="space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wide text-stone-700">
-            3. Técnico y trabajo a realizar
+            4. Técnico y trabajo a realizar
           </p>
           <div>
             <label className="mb-1 block text-xs font-semibold text-stone-800">Técnico asignado *</label>
@@ -388,6 +430,30 @@ export default function ScheduleMaintenanceModal({
               className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none resize-y"
             />
           </div>
+
+          <div className={`rounded-xl border p-3 text-xs ${
+            hasAssignedEmployee ? 'border-amber-200 bg-amber-50/70' : 'border-stone-200 bg-stone-50'
+          }`}>
+            <label className={`flex items-start gap-2.5 ${hasAssignedEmployee ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'}`}>
+              <input
+                type="checkbox"
+                checked={hasAssignedEmployee && Boolean(formData.enviar_correo)}
+                disabled={!hasAssignedEmployee}
+                onChange={(event) => setFormData({ ...formData, enviar_correo: event.target.checked })}
+                className="mt-0.5 h-4 w-4 rounded border-amber-400 text-[#1c1917] focus:ring-amber-600"
+              />
+              <div>
+                <span className="font-semibold text-stone-900 block">
+                  Enviar correo de confirmación al usuario asignado
+                </span>
+                <span className="text-[11px] text-stone-600 block mt-0.5">
+                  {hasAssignedEmployee
+                    ? 'El usuario recibirá los detalles de la cita y enlaces de 1 clic para confirmar o solicitar cambio de horario.'
+                    : 'Este equipo está asignado sólo por área o sin usuario asignado; no se enviará correo.'}
+                </span>
+              </div>
+            </label>
+          </div>
         </div>
 
         <div className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-stone-200 bg-white pt-4 sm:flex-row sm:justify-end">
@@ -403,7 +469,7 @@ export default function ScheduleMaintenanceModal({
             className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1c1917] px-4 py-2.5 text-sm font-bold text-[#e6b520] hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
           >
             <Check className="w-4 h-4" />
-            {existingSchedule ? 'Guardar cambios' : 'Agendar preventivo'}
+            {existingSchedule ? 'Guardar cambios' : 'Agendar'}
           </button>
         </div>
       </form>

@@ -1,10 +1,203 @@
 const express = require('express');
+const crypto = require('crypto');
 const { centroPorEquipo } = require('../services/centro-stock.service');
 const { consumir, devolver } = require('../services/stock-consumo.service');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
+const { sendScheduledMaintenanceEmail } = require('../services/email.service');
 
 const router = express.Router();
+
+const UNASSIGNED_LABELS = new Set(['sin asignar', 'no asignado', 'no asignado (resguardo)', 'resguardo']);
+let confirmacionColumnsReady = false;
+
+async function ensureConfirmacionColumns(db = pool) {
+  if (confirmacionColumnsReady) return;
+  try {
+    await db.query(`
+      ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS confirmacion_usuario VARCHAR(30);
+      ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS confirmacion_token VARCHAR(128);
+      ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS confirmado_at TIMESTAMP;
+      ALTER TABLE mantenimientos ADD COLUMN IF NOT EXISTS correo_confirmacion_enviado BOOLEAN DEFAULT FALSE;
+    `);
+    confirmacionColumnsReady = true;
+  } catch (err) {
+    console.warn('No se pudieron verificar columnas de confirmación en mantenimientos:', err.message);
+  }
+}
+
+function normalizeDateOnly(value) {
+  if (!value) return '';
+  if (value instanceof Date) return value.toISOString().split('T')[0];
+  return String(value).split('T')[0];
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function resolvePublicApiBaseUrl(req) {
+  const configured = (
+    process.env.PUBLIC_API_URL ||
+    process.env.PUBLIC_APP_URL ||
+    process.env.APP_URL ||
+    process.env.PUBLIC_QR_BASE_URL ||
+    ''
+  ).trim().replace(/\/+$/, '');
+  if (configured) return configured;
+
+  if (process.env.NODE_ENV === 'production') {
+    const corsHttps = (process.env.CORS_ORIGINS || '')
+      .split(',')
+      .map((v) => v.trim().replace(/\/+$/, ''))
+      .find((v) => v.startsWith('https://'));
+    if (corsHttps) return corsHttps;
+  }
+
+  const host = req.get('host');
+  if (host) {
+    return `${req.protocol || 'http'}://${host}`;
+  }
+  return 'http://localhost:3000';
+}
+
+async function findAssignedEmployeeForEquipment(db, equipoId) {
+  const eqRes = await db.query(
+    'SELECT id, hostname, marca, modelo, serial, personal_asignado, empleado_id FROM equipos WHERE id = $1',
+    [equipoId]
+  );
+  const equipment = eqRes.rows[0] || null;
+  if (!equipment) return { equipment: null, employee: null };
+
+  let employee = null;
+  if (equipment.empleado_id) {
+    const empRes = await db.query(
+      'SELECT id, nombre, email FROM empleados WHERE id = $1',
+      [equipment.empleado_id]
+    );
+    employee = empRes.rows[0] || null;
+  } else {
+    const assignedName = String(equipment.personal_asignado || '').trim();
+    if (assignedName && !UNASSIGNED_LABELS.has(assignedName.toLowerCase())) {
+      const empRes = await db.query(
+        'SELECT id, nombre, email FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1)) LIMIT 1',
+        [assignedName]
+      );
+      employee = empRes.rows[0] || null;
+    }
+  }
+  return { equipment, employee };
+}
+
+async function notifyMaintenanceConfirmation({ req, maintenance, isReschedule = false }) {
+  try {
+    await ensureConfirmacionColumns();
+    const { equipment, employee } = await findAssignedEmployeeForEquipment(pool, maintenance.equipo_id);
+    if (!equipment) {
+      return { sent: false, skipped: true, recipient: null, reason: 'Equipo no encontrado' };
+    }
+
+    const email = String(employee?.email || '').trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return {
+        sent: false,
+        skipped: true,
+        recipient: null,
+        reason: employee
+          ? `El usuario ${employee.nombre} no tiene un correo electrónico válido`
+          : 'El equipo no tiene un usuario asignado con correo válido'
+      };
+    }
+
+    const token = crypto.randomBytes(24).toString('hex');
+    await pool.query(
+      `UPDATE mantenimientos
+       SET confirmacion_token = $1,
+           confirmacion_usuario = 'pendiente',
+           confirmado_at = NULL,
+           correo_confirmacion_enviado = FALSE,
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $2`,
+      [token, maintenance.id]
+    );
+    maintenance.confirmacion_usuario = 'pendiente';
+    maintenance.confirmado_at = null;
+    maintenance.correo_confirmacion_enviado = false;
+
+    const baseUrl = resolvePublicApiBaseUrl(req);
+    const confirmUrl = `${baseUrl}/api/mantenimientos/confirmar/${token}`;
+    const rescheduleUrl = `${baseUrl}/api/mantenimientos/confirmar/${token}?accion=reprogramar`;
+
+    const emailResult = await sendScheduledMaintenanceEmail({
+      to: { email, name: employee.nombre || equipment.personal_asignado || 'Usuario' },
+      equipment,
+      schedule: maintenance,
+      confirmUrl,
+      rescheduleUrl,
+      isReschedule
+    });
+
+    if (!emailResult.skipped && !emailResult.error) {
+      await pool.query(
+        'UPDATE mantenimientos SET correo_confirmacion_enviado = TRUE WHERE id = $1',
+        [maintenance.id]
+      );
+      maintenance.correo_confirmacion_enviado = true;
+      return { sent: true, skipped: false, recipient: email, reason: null };
+    }
+
+    return {
+      sent: false,
+      skipped: Boolean(emailResult.skipped),
+      recipient: email,
+      reason: emailResult.error || emailResult.reason || 'No se pudo enviar el correo'
+    };
+  } catch (err) {
+    console.warn('Error en notifyMaintenanceConfirmation:', err.message);
+    return {
+      sent: false,
+      skipped: false,
+      recipient: null,
+      reason: err.message || 'Error inesperado al enviar correo'
+    };
+  }
+}
+
+function renderConfirmationHtml({ title, badge, message, detailRows = [], isError = false }) {
+  const rowsHtml = detailRows
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:8px 12px;color:#78350f;font-weight:bold;width:140px;border-bottom:1px solid #fde68a">${escapeHtml(label)}</td><td style="padding:8px 12px;color:#1c1917;border-bottom:1px solid #fde68a">${escapeHtml(value)}</td></tr>`
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)} · Mantenimiento TI</title>
+</head>
+<body style="margin:0;padding:24px;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f5f5f4;color:#1c1917;">
+  <div style="max-width:540px;margin:32px auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e7e5e4;box-shadow:0 10px 25px rgba(28,25,23,0.08);">
+    <div style="background:#1c1917;padding:22px 24px;border-bottom:3px solid #e6b520;">
+      <span style="display:inline-block;background:${isError ? '#78350f' : '#e6b520'};color:${isError ? '#fef3c7' : '#1c1917'};font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;padding:4px 10px;border-radius:999px;">${escapeHtml(badge)}</span>
+      <h1 style="margin:10px 0 0;font-size:20px;color:#ffffff;">${escapeHtml(title)}</h1>
+    </div>
+    <div style="padding:24px;">
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#44403c;">${escapeHtml(message)}</p>
+      ${rowsHtml ? `<table style="width:100%;border-collapse:collapse;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:13px;margin-bottom:16px;">${rowsHtml}</table>` : ''}
+      <p style="margin:0;font-size:12px;color:#78716c;">Puedes cerrar esta ventana de forma segura.</p>
+    </div>
+  </div>
+</body>
+</html>`;
+}
 
 // Helper para calcular la siguiente fecha a 6 meses dentro del rango de Lunes a Sábado
 function calcularProximaFecha6Meses(fechaBase) {
@@ -151,6 +344,107 @@ router.get('/equipo/:equipoId', authenticateToken, authorizeRoles('admin', 'supe
   }
 });
 
+// Endpoint público de confirmación con 1 clic (declarado antes de /:id)
+router.get('/confirmar/:token', async (req, res) => {
+  try {
+    await ensureConfirmacionColumns();
+    const token = String(req.params.token || '').trim();
+    if (!/^[a-f0-9]{48}$/i.test(token)) {
+      return res.status(404).type('html').send(
+        renderConfirmationHtml({
+          title: 'Enlace inválido',
+          badge: 'No encontrado',
+          message: 'El enlace de confirmación no es válido o ha expirado. Si necesitas confirmar o cambiar tu cita, contacta al área de TI.',
+          isError: true
+        })
+      );
+    }
+
+    const result = await pool.query(
+      `SELECT m.id, m.fecha_programada, m.hora_programada, m.tecnico_nombre, m.estado,
+              e.hostname, e.marca, e.modelo, e.serial
+       FROM mantenimientos m
+       JOIN equipos e ON e.id = m.equipo_id
+       WHERE m.confirmacion_token = $1
+       LIMIT 1`,
+      [token]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).type('html').send(
+        renderConfirmationHtml({
+          title: 'Enlace inválido o expirado',
+          badge: 'No encontrado',
+          message: 'No encontramos una cita de mantenimiento asociada a este enlace. Es posible que haya sido reprogramada con un enlace más reciente.',
+          isError: true
+        })
+      );
+    }
+
+    const maint = result.rows[0];
+    const accion = String(req.query.accion || '').trim().toLowerCase();
+    const isReschedule = accion === 'reprogramar';
+
+    if (isReschedule) {
+      await pool.query(
+        `UPDATE mantenimientos
+         SET confirmacion_usuario = 'reprogramar_solicitado',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [maint.id]
+      );
+    } else {
+      await pool.query(
+        `UPDATE mantenimientos
+         SET confirmacion_usuario = 'confirmado',
+             confirmado_at = NOW(),
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1`,
+        [maint.id]
+      );
+    }
+
+    const equipoLabel = [maint.hostname || 'Equipo', [maint.marca, maint.modelo].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+    const detailRows = [
+      ['Equipo', equipoLabel],
+      ['No. de Serie', maint.serial || 'N/A'],
+      ['Fecha', normalizeDateOnly(maint.fecha_programada) || 'Por definir'],
+      ['Horario', maint.hora_programada ? `${maint.hora_programada} h` : 'Por definir'],
+      ['Técnico', maint.tecnico_nombre || 'Equipo de TI']
+    ];
+
+    if (isReschedule) {
+      return res.status(200).type('html').send(
+        renderConfirmationHtml({
+          title: 'Solicitud de cambio de horario registrada',
+          badge: 'Cambio solicitado',
+          message: 'Hemos notificado al equipo de TI que necesitas reprogramar este mantenimiento. Se pondrán en contacto contigo para acordar un nuevo horario.',
+          detailRows
+        })
+      );
+    }
+
+    return res.status(200).type('html').send(
+      renderConfirmationHtml({
+        title: 'Cita de mantenimiento confirmada',
+        badge: 'Confirmado',
+        message: 'Gracias por confirmar tu disponibilidad. El equipo de TI atenderá tu equipo en la fecha y horario indicados.',
+        detailRows
+      })
+    );
+  } catch (err) {
+    console.error('Error al confirmar mantenimiento por token:', err);
+    return res.status(500).type('html').send(
+      renderConfirmationHtml({
+        title: 'Error al procesar confirmación',
+        badge: 'Error',
+        message: 'Ocurrió un problema al registrar tu respuesta. Por favor intenta nuevamente o contacta al área de TI.',
+        isError: true
+      })
+    );
+  }
+});
+
 // Obtener un registro de mantenimiento por ID
 router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
@@ -206,6 +500,7 @@ router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
 // Programar mantenimiento futuro (Estado: 'programado')
 router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
+    await ensureConfirmacionColumns();
     const {
       equipo_id,
       tipo_mantenimiento,
@@ -246,7 +541,13 @@ router.post('/programar', authenticateToken, authorizeRoles('admin', 'supervisor
     ];
 
     const result = await pool.query(query, values);
-    res.status(201).json(result.rows[0]);
+    const savedRecord = result.rows[0];
+
+    const emailNotification = req.body.enviar_correo !== false
+      ? await notifyMaintenanceConfirmation({ req, maintenance: savedRecord, isReschedule: false })
+      : { sent: false, skipped: true, recipient: null, reason: 'Envío de correo desactivado' };
+
+    res.status(201).json({ ...savedRecord, emailNotification });
   } catch (err) {
     console.error('Error al agendar mantenimiento:', err);
     res.status(500).json({ error: 'Error al agendar el mantenimiento' });
@@ -486,6 +787,7 @@ router.post('/reporte', authenticateToken, authorizeRoles('admin', 'supervisor',
 router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   const client = await pool.connect();
   try {
+    await ensureConfirmacionColumns(client);
     await client.query('BEGIN');
     const { id } = req.params;
     const {
@@ -517,6 +819,16 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
       await client.query('ROLLBACK');
       return res.status(400).json({ error: 'Las programaciones preventivas deben usar una hora entre las 09:00 y las 16:00' });
     }
+
+    const existingRes = await client.query(
+      'SELECT id, equipo_id, fecha_programada, hora_programada FROM mantenimientos WHERE id = $1',
+      [parseInt(id, 10)]
+    );
+    if (existingRes.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Mantenimiento no encontrado' });
+    }
+    const existingMaint = existingRes.rows[0];
 
     const query = `
       UPDATE mantenimientos SET
@@ -609,7 +921,45 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
     }
 
     await client.query('COMMIT');
-    res.json(updatedMaint);
+
+    const fechaChanged = normalizeDateOnly(existingMaint.fecha_programada) !== normalizeDateOnly(updatedMaint.fecha_programada);
+    const horaChanged = String(existingMaint.hora_programada || '') !== String(updatedMaint.hora_programada || '');
+    const solicitaReenviar = req.body.reenviar_correo === true;
+
+    let emailNotification;
+    if (esProgramacionPreventiva && req.body.enviar_correo !== false && (fechaChanged || horaChanged || solicitaReenviar)) {
+      emailNotification = await notifyMaintenanceConfirmation({
+        req,
+        maintenance: updatedMaint,
+        isReschedule: true
+      });
+    } else {
+      if (esProgramacionPreventiva && (fechaChanged || horaChanged)) {
+        await pool.query(
+          `UPDATE mantenimientos
+           SET confirmacion_usuario = 'pendiente',
+               confirmado_at = NULL,
+               correo_confirmacion_enviado = FALSE
+           WHERE id = $1`,
+          [updatedMaint.id]
+        ).catch(() => {});
+        updatedMaint.confirmacion_usuario = 'pendiente';
+        updatedMaint.confirmado_at = null;
+        updatedMaint.correo_confirmacion_enviado = false;
+      }
+      emailNotification = {
+        sent: false,
+        skipped: true,
+        recipient: null,
+        reason: !esProgramacionPreventiva
+          ? 'No aplica para este estado o tipo de mantenimiento'
+          : req.body.enviar_correo === false
+            ? 'Envío de correo desactivado'
+            : 'Sin cambios en fecha u horario'
+      };
+    }
+
+    res.json({ ...updatedMaint, emailNotification });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Error al actualizar mantenimiento:', err);
