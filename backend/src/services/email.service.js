@@ -278,6 +278,47 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function formatSpanishScheduleDate(rawDate) {
+  if (!rawDate) return 'Por definir';
+  let year;
+  let month;
+  let day;
+  if (rawDate instanceof Date && !Number.isNaN(rawDate.getTime())) {
+    year = rawDate.getUTCFullYear();
+    month = rawDate.getUTCMonth() + 1;
+    day = rawDate.getUTCDate();
+  } else {
+    const match = String(rawDate).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (match) {
+      year = Number(match[1]);
+      month = Number(match[2]);
+      day = Number(match[3]);
+    } else {
+      const parsed = new Date(rawDate);
+      if (Number.isNaN(parsed.getTime())) return String(rawDate);
+      year = parsed.getUTCFullYear();
+      month = parsed.getUTCMonth() + 1;
+      day = parsed.getUTCDate();
+    }
+  }
+  const utcDate = new Date(Date.UTC(year, month - 1, day));
+  const formatted = new Intl.DateTimeFormat('es-MX', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(utcDate);
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+function formatShortTime(rawTime) {
+  const val = String(rawTime || '').trim();
+  if (!val) return 'Por definir';
+  const match = val.match(/^(\d{1,2}:\d{2})/);
+  return match ? `${match[1].padStart(5, '0')} h` : val;
+}
+
 async function sendScheduledMaintenanceEmail({
   to,
   equipment = {},
@@ -289,10 +330,8 @@ async function sendScheduledMaintenanceEmail({
   const hostname = equipment.hostname || 'Equipo sin hostname';
   const marcaModelo = [equipment.marca, equipment.modelo].filter(Boolean).join(' ') || 'No especificado';
   const serial = equipment.serial || 'N/A';
-  const fecha = schedule.fecha_programada
-    ? String(schedule.fecha_programada).split('T')[0]
-    : 'Por definir';
-  const hora = schedule.hora_programada || 'Por definir';
+  const fecha = formatSpanishScheduleDate(schedule.fecha_programada);
+  const hora = formatShortTime(schedule.hora_programada);
   const tecnico = schedule.tecnico_nombre || 'Equipo de TI';
   const notas = schedule.observaciones_equipo || 'Mantenimiento preventivo programado.';
   const recipientName = to?.name || 'Usuario';
@@ -315,7 +354,7 @@ async function sendScheduledMaintenanceEmail({
           <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Marca / Modelo:</td><td style="padding:8px 12px">${escapeHtml(marcaModelo)}</td></tr>
           <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">No. de Serie:</td><td style="padding:8px 12px">${escapeHtml(serial)}</td></tr>
           <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Fecha:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(fecha)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Hora:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(hora)} h</td></tr>
+          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Hora:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(hora)}</td></tr>
           <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Técnico asignado:</td><td style="padding:8px 12px">${escapeHtml(tecnico)}</td></tr>
           <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold;vertical-align:top">Notas:</td><td style="padding:8px 12px">${escapeHtml(notas)}</td></tr>
         </table>
@@ -333,7 +372,7 @@ async function sendScheduledMaintenanceEmail({
     `Hola ${recipientName},`,
     `Se ha ${isReschedule ? 'reprogramado' : 'agendado'} un mantenimiento preventivo para tu equipo:`,
     `- Equipo: ${hostname} (${marcaModelo}, Serie: ${serial})`,
-    `- Fecha: ${fecha} a las ${hora} h`,
+    `- Fecha: ${fecha} a las ${hora}`,
     `- Técnico asignado: ${tecnico}`,
     `- Notas: ${notas}`,
     ``,
