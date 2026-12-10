@@ -10,6 +10,7 @@ import {
   generarFormatoAsignacionPDF,
   generarFormatoDesasignacionPDF
 } from '../utils/pdfGenerator';
+import { openPdfInBrowser } from '../utils/pdfPreview';
 import MaintenanceReportModal from './MaintenanceReportModal';
 import ScheduleMaintenanceModal from './ScheduleMaintenanceModal';
 import CalendarView from './CalendarView';
@@ -147,15 +148,9 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const downloadTicketReport = async (ticket) => {
     try {
       const res = await fetch(`/api/tickets/reportes/${ticket.id}/pdf`, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error('No fue posible descargar el reporte.');
-      const url = URL.createObjectURL(await res.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `reporte-ticket-${ticket.id}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (!res.ok) throw new Error('No fue posible abrir el reporte.');
+      const blob = await res.blob();
+      openPdfInBrowser(blob, `reporte-ticket-${ticket.id}.pdf`);
     } catch (err) { setReportesError(err.message); }
   };
 

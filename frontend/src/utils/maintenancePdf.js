@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { LOGO_ITZ_BASE64 } from './logoBase64';
+import { openPdfInBrowser } from './pdfPreview';
 import { computeProgramaSummary, formatPlanCellDisplay, TAREAS_R1PTI1 } from './programaAnualCalendar';
 
 // Paleta unificada extraída del sistema de diseño FigCraft (SGI ITZ)
@@ -197,7 +198,7 @@ function createLayout(orientation, code, title) {
       doc.setTextColor(...C.ink);
       doc.text(`${page} de ${total}`, colMetaValX + 3, margin + 19.4);
     }
-    doc.save(filename);
+    openPdfInBrowser(doc, filename);
   }
 
   header();

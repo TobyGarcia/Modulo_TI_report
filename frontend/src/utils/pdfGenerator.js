@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { LOGO_ITZ_BASE64 } from './logoBase64';
+import { openPdfInBrowser } from './pdfPreview';
 
 export { generarReportePDF, generarBitacoraPDF, generarProgramaAnualPDF } from './maintenancePdf';
 
@@ -240,7 +241,7 @@ export function generarFormatoAsignacionPDF(datosAsignacion, equipo, empleado) {
   doc.setFontSize(8);
   doc.text('Nombre completo y firma', margin + (contentWidth / 2), currentY + 4, { align: 'center' });
 
-  doc.save(`Responsiva_Asignacion_${equipo.hostname || equipo.serial}_${dia}-${mes}-${anio}.pdf`);
+  openPdfInBrowser(doc, `Responsiva_Asignacion_${equipo.hostname || equipo.serial}_${dia}-${mes}-${anio}.pdf`);
 }
 
 /**
@@ -470,7 +471,7 @@ export function generarFormatoDesasignacionPDF(datosDesasignacion, equipo, emple
   doc.text(empleado?.nombre || equipo.personal_asignado || 'Empleado', margin + halfCol / 2, currentY + 26, { align: 'center' });
   doc.text('Personal Soporte TI', margin + halfCol + halfCol / 2, currentY + 26, { align: 'center' });
 
-  doc.save(`Acta_Desasignacion_${equipo.hostname || equipo.serial}_${dia}-${mes}-${anio}.pdf`);
+  openPdfInBrowser(doc, `Acta_Desasignacion_${equipo.hostname || equipo.serial}_${dia}-${mes}-${anio}.pdf`);
 }
 
 /**
@@ -808,7 +809,7 @@ export function generarFormatoSalidaPDF(salidaData, opciones = { firmaEnBlanco: 
   doc.text('Copia Empleado', margin, currentY + 7);
 
   const filename = `Solicitud_Salida_${(salidaData.solicitante_nombre || 'Equipo').replace(/\s+/g, '_')}_${fechaSol.replace(/\//g, '-')}.pdf`;
-  doc.save(filename);
+  openPdfInBrowser(doc, filename);
 }
 
 /**
@@ -1037,7 +1038,7 @@ export function generarFormatoM365PDF(solicitudData, opciones = {}) {
   doc.text(solicitudData.coordinador_ti || 'Alejandro del Carmen Huchin Aban', margin + colFirmaW * 2 + colFirmaW / 2, currentY + 28, { align: 'center' });
 
   const filename = `Solicitud_Cuenta_M365_${(solicitudData.no_orden || 'R1TI4').replace(/\s+/g, '_')}_${fechaSol.replace(/\//g, '-')}.pdf`;
-  doc.save(filename);
+  openPdfInBrowser(doc, filename);
 }
 
 /**
@@ -1309,7 +1310,7 @@ export function generarFormatoBajaPDF(bajaData, equipoData) {
   doc.line(margin + colFirmaW + 20, currentY + 36, margin + contentWidth - 5, currentY + 36);
 
   const filename = `Acta_Baja_Activos_TI_${equipoData.serial || equipoData.hostname || 'R3PTI1'}.pdf`;
-  doc.save(filename);
+  openPdfInBrowser(doc, filename);
 }
 
 
