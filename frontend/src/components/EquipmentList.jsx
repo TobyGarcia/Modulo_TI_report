@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, FileSpreadsheet, FileJson, Printer, Edit3, Trash2, QrCode, Eye, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck } from 'lucide-react';
+import { Search, Plus, FileSpreadsheet, FileJson, Printer, Edit3, Trash2, QrCode, Eye, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck, RotateCcw } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
@@ -184,6 +184,40 @@ export default function EquipmentList({
     setSelectedIds(prev =>
       prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]
     );
+  };
+
+  const handleRestore = async (baja) => {
+    if (!baja?.equipo_id) return;
+    const label = baja.hostname || baja.serial || `ID #${baja.equipo_id}`;
+    const ok = await dialog.confirm(
+      `¿Deseas restaurar el equipo "${label}" al inventario activo en estado Resguardo? El acta R3PTI1 se conservará en auditoría.`,
+      {
+        title: 'Restaurar equipo al inventario',
+        confirmText: 'Sí, restaurar',
+        variant: 'primary'
+      }
+    );
+    if (!ok) return;
+    try {
+      const res = await fetch(`/api/bajas/equipos/${baja.equipo_id}/restaurar`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ motivo: `Restaurado desde historial R3PTI1` })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        dialog.alert(data.message || 'Equipo restaurado al inventario en estado Resguardo', { variant: 'success' });
+        fetchEquipments(search, statusFilter);
+      } else {
+        dialog.alert(data.error || 'Error al restaurar el equipo', { variant: 'danger' });
+      }
+    } catch (err) {
+      console.error('Error al restaurar:', err);
+      dialog.alert('Error de conexión al restaurar el equipo', { variant: 'danger' });
+    }
   };
 
   const handleDelete = async (id) => {
@@ -564,6 +598,17 @@ export default function EquipmentList({
                             <Download className="w-3.5 h-3.5" />
                             <span>Descargar PDF (R3PTI1)</span>
                           </button>
+
+                          {baja.equipo_id && (currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
+                            <button
+                              onClick={() => handleRestore(baja)}
+                              className="px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition shadow-sm flex items-center space-x-1"
+                              title="Restaurar equipo al inventario activo (Resguardo)"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Restaurar</span>
+                            </button>
+                          )}
 
                           {baja.equipo_id && (
                             <button

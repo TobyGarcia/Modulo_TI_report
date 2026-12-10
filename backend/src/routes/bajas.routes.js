@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../config/db');
-const { authenticateToken } = require('../middleware/auth.middleware');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
 
@@ -22,9 +22,15 @@ async function ensureTablesExist(dbClient) {
         firma_autoriza TEXT NOT NULL,
         ciudad VARCHAR(150) DEFAULT 'San Francisco de Campeche, Campeche',
         fecha_baja TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        restaurado_at TIMESTAMP,
+        restaurado_por VARCHAR(150),
+        motivo_restauracion TEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
+      ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS restaurado_at TIMESTAMP;
+      ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS restaurado_por VARCHAR(150);
+      ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS motivo_restauracion TEXT;
     `);
   } catch (e) {
     console.error('Error al verificar tabla bajas_equipos:', e);
@@ -146,7 +152,79 @@ router.post('/equipos/:id/baja', authenticateToken, async (req, res) => {
   }
 });
 
-// Obtener todas las bajas registradas (Protegido)
+// Restaurar un equipo dado de baja al inventario activo en estado Resguardo (Protegido)
+router.post('/equipos/:id/restaurar', authenticateToken, authorizeRoles('admin', 'supervisor'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const { id } = req.params;
+    const motivoRestauracion = String(req.body?.motivo || '').trim() || 'Restaurado al inventario activo (Resguardo)';
+
+    await ensureTablesExist(client);
+    await client.query('BEGIN');
+
+    const eqCheck = await client.query('SELECT * FROM equipos WHERE id = $1', [id]);
+    if (eqCheck.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Equipo no encontrado' });
+    }
+
+    const equipoActual = eqCheck.rows[0];
+    if (Number(equipoActual.estado_id) !== 4) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'El equipo ya se encuentra activo en el inventario' });
+    }
+
+    const restauradoPor = req.user?.nombre || req.user?.username || 'Administrador TI';
+
+    // 1. Marcar los registros activos de bajas_equipos como restaurados (conservando historial)
+    await client.query(`
+      UPDATE bajas_equipos
+      SET restaurado_at = CURRENT_TIMESTAMP,
+          restaurado_por = $1,
+          motivo_restauracion = $2,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE equipo_id = $3 AND restaurado_at IS NULL;
+    `, [restauradoPor, motivoRestauracion, id]);
+
+    // 2. Regresar el equipo a estado_id = 1 (Resguardo)
+    const eqRes = await client.query(`
+      UPDATE equipos SET
+        estado_id = 1,
+        observaciones = TRIM(BOTH ' ' FROM COALESCE(observaciones, '') || ' [RESTAURADO: ' || $1 || ']'),
+        updated_at = CURRENT_TIMESTAMP
+      WHERE id = $2
+      RETURNING *;
+    `, [motivoRestauracion, id]);
+
+    // 3. Registrar en historial de movimientos
+    await client.query(`
+      INSERT INTO asignaciones (
+        equipo_id, empleado_id, tipo_movimiento, motivo, usuario_id, observaciones
+      ) VALUES ($1, NULL, 'restauracion', $2, $3, $4);
+    `, [id, motivoRestauracion, req.user?.id || null, `Restaurado por ${restauradoPor}`]);
+
+    await client.query(`
+      INSERT INTO historial_asignaciones (
+        equipo_id, empleado_id, tipo_movimiento, motivo, usuario_id, observaciones
+      ) VALUES ($1, NULL, 'restauracion', $2, $3, $4);
+    `, [id, motivoRestauracion, req.user?.id || null, `Restaurado por ${restauradoPor}`]);
+
+    await client.query('COMMIT');
+
+    res.json({
+      message: 'Equipo restaurado al inventario en estado Resguardo',
+      equipo: eqRes.rows[0]
+    });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Error al restaurar equipo:', err);
+    res.status(500).json({ error: err.message || 'Error al restaurar el equipo' });
+  } finally {
+    client.release();
+  }
+});
+
+// Obtener todas las bajas activas registradas (Protegido)
 router.get('/', authenticateToken, async (req, res) => {
   try {
     const { q } = req.query;
@@ -156,11 +234,12 @@ router.get('/', authenticateToken, async (req, res) => {
              eq.hostname, eq.serial, eq.marca, eq.modelo, eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.area, eq.empresa
       FROM bajas_equipos b
       LEFT JOIN equipos eq ON b.equipo_id = eq.id
+      WHERE b.restaurado_at IS NULL
     `;
     let params = [];
     if (q) {
       params.push(`%${q}%`);
-      query += ` WHERE (
+      query += ` AND (
         eq.hostname ILIKE $1 OR 
         eq.serial ILIKE $1 OR 
         eq.marca ILIKE $1 OR 
