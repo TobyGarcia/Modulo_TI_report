@@ -1,6 +1,7 @@
 require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
@@ -19,6 +20,8 @@ const catalogosRoutes = require('./routes/catalogos.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
 const insumosRoutes = require('./routes/insumos.routes');
 const ticketsRoutes = require('./routes/tickets.routes');
+const remoteRoutes = require('./routes/remote.routes');
+const { attachRemoteAgentWebSocket } = require('./services/remote-agent.service');
 const { createDetailTable, DEFAULT_CATEGORY_ATTRIBUTES } = require('./services/category-schema.service');
 
 const app = express();
@@ -65,6 +68,7 @@ app.use('/api/catalogos', catalogosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/insumos', insumosRoutes);
 app.use('/api/tickets', ticketsRoutes);
+app.use('/api/remote', remoteRoutes);
 
 // Ruta de comprobación de salud del servidor
 app.get('/health', (req, res) => {
@@ -832,7 +836,9 @@ async function initDatabase() {
 
 async function start() {
   await initDatabase();
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  attachRemoteAgentWebSocket(server);
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor Backend ejecutándose en http://localhost:${PORT}`);
   });
 }

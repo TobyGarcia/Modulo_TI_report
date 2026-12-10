@@ -1,0 +1,90 @@
+# Ecosistema beta independiente de producción.
+# Configura este archivo como Blueprint en Render desde la rama de pruebas.
+# La base Free es desechable y Render la elimina tras 30 días.
+services:
+  - type: web
+    name: sistema-qr-beta-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: cd backend && npm ci --omit=dev
+    startCommand: cd backend && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sistema-qr-beta-db
+          property: connectionString
+      # La conexión a Postgres usa la red privada de Render.
+      - key: DB_SSL
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: BOOTSTRAP_ADMIN_USERNAME
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        value: https://sistema-qr-beta-admin.onrender.com,https://sistema-qr-beta-tecnicos.onrender.com,https://sistema-qr-beta-qr.onrender.com
+      - key: PUBLIC_QR_BASE_URL
+        value: https://sistema-qr-beta-qr.onrender.com
+      - key: REMOTE_BETA_ENABLED
+        value: "true"
+      - key: REMOTE_AGENT_TOKEN
+        sync: false
+
+  - type: web
+    name: sistema-qr-beta-admin
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sistema-qr-beta-api.onrender.com/api
+      - key: VITE_NGROK_DOMAIN
+        value: https://sistema-qr-beta-qr.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: sistema-qr-beta-tecnicos
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sistema-qr-beta-api.onrender.com/api
+    routes:
+      - type: redirect
+        source: /
+        destination: /tecnico
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: sistema-qr-beta-qr
+    runtime: static
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://sistema-qr-beta-api.onrender.com/api
+    routes:
+      - type: redirect
+        source: /
+        destination: /aplicacion
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+databases:
+  - name: sistema-qr-beta-db
+    databaseName: sistema_qr_beta
+    plan: free
+    region: oregon
+    ipAllowList: []
