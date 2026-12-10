@@ -49,7 +49,7 @@ router.get('/reportes/:id/pdf', authenticateToken, authorizeRoles('admin', 'supe
     const result = await pool.query('SELECT pdf FROM reportes_tickets WHERE ticket_id = $1', [id]);
     if (!result.rows.length) return res.status(404).json({ error: 'Reporte no encontrado' });
     res.set('Content-Type', 'application/pdf');
-    res.set('Content-Disposition', `attachment; filename="reporte-ticket-${id}.pdf"`);
+    res.set('Content-Disposition', `inline; filename="reporte-ticket-${id}.pdf"`);
     res.set('Cache-Control', 'private, no-store');
     res.send(result.rows[0].pdf);
   } catch (err) {
