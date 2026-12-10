@@ -1,0 +1,15 @@
+{
+  "name": "sistema-qr-remote-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agente local en 172.26.10.0/24 que conecta por WebSocket a Render y ejecuta SSH localmente.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "ssh2": "^1.16.0",
+    "ws": "^8.18.0"
+  }
+}

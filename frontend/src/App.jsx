@@ -15,6 +15,7 @@ import CatalogosView from './components/CatalogosView';
 import DashboardView from './components/DashboardView';
 import InsumosView from './components/InsumosView';
 import TicketsManagementView from './components/TicketsManagementView';
+import RemoteBetaView from './components/RemoteBetaView';
 
 // PWAs
 import ClientPortal from './components/pwa/ClientPortal';
@@ -557,6 +558,9 @@ export default function App() {
           )}
           {activeTab === 'm365' && (
             <M365View token={token} currentUser={user} />
+          )}
+          {activeTab === 'remote-beta' && user?.role === 'admin' && (
+            <RemoteBetaView token={token} />
           )}
         </ErrorBoundary>
       </main>

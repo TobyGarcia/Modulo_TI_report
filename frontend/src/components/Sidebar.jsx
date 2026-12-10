@@ -14,7 +14,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Ticket
+  Ticket,
+  Terminal
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -41,6 +42,9 @@ export default function Sidebar({
     { id: 'bitacora', label: 'Bitácora mensual', icon: ClipboardList },
     { id: 'salidas', label: 'Salidas Equipos', icon: ExternalLink },
     { id: 'm365', label: 'Cuentas M365', icon: Mail },
+    ...(user?.role === 'admin'
+      ? [{ id: 'remote-beta', label: 'Remoto SSH (Beta)', icon: Terminal }]
+      : []),
   ];
 
   const handleSelectTab = (tabId) => {
