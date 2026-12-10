@@ -1,7 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const pool = require('../config/db');
-const { parseExcelBuffer, buildInventoryWorkbook } = require('../services/excel.service');
+const { parseExcelBuffer, buildInventoryWorkbook, analyzeImportDuplicates } = require('../services/excel.service');
 const { generateQRDataUrl, getLocalIpAddress, getQrBaseUrl } = require('../services/qr.service');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { saveDetail, quoteIdentifier, tableName } = require('../services/category-schema.service');
@@ -59,9 +59,16 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   fileFilter: (req, file, callback) => {
-    const isXlsx = file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      || file.originalname.toLowerCase().endsWith('.xlsx');
-    callback(isXlsx ? null : new Error('Sólo se permiten archivos .xlsx'), isXlsx);
+    const lower = file.originalname.toLowerCase();
+    const allowedMime = [
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-excel',
+      'text/csv',
+      'application/csv'
+    ].includes(file.mimetype);
+    const allowedExt = lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv');
+    const ok = allowedMime || allowedExt;
+    callback(ok ? null : new Error('Sólo se permiten archivos .xlsx, .xls o .csv'), ok);
   }
 });
 
@@ -412,115 +419,166 @@ router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async
   }
 });
 
-// Importar equipos desde Excel (Protegido)
+// Importar equipos desde Excel/CSV con escudo anti-duplicados (Protegido)
 router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'), upload.single('file'), async (req, res) => {
   if (!req.file) {
-    return res.status(400).json({ error: 'No se ha adjuntado ningún archivo Excel' });
+    return res.status(400).json({ error: 'No se ha adjuntado ningún archivo Excel o CSV' });
   }
+
+  const updateExisting = String(req.body?.modoDuplicados || '').toLowerCase() === 'actualizar';
+  const client = await pool.connect();
 
   try {
     const records = parseExcelBuffer(req.file.buffer);
+    const existingResult = await client.query('SELECT id, serial, hostname, mac_wifi FROM equipos');
+    const { accepted, duplicates, skippedInvalid } = analyzeImportDuplicates(records, existingResult.rows);
+
+    const tiposResult = await client.query('SELECT id, nombre FROM tipos_equipo');
+    const tipoByName = new Map(tiposResult.rows.map(t => [t.nombre.trim().toLowerCase(), t.id]));
+
+    const estadosResult = await client.query('SELECT id, nombre FROM estados_equipo');
+    const estadoByName = new Map(estadosResult.rows.map(e => [e.nombre.trim().toLowerCase(), e.id]));
+
+    await client.query('BEGIN');
+
     let insertedCount = 0;
     let updatedCount = 0;
+    const omittedDuplicates = [];
 
-    for (const record of records) {
-      const {
-        item, personal_asignado, tipo_equipo_id, tipo_equipo, empresa, ciudad, area, hostname,
-        marca, modelo, serial, so, cpu, ram_capacidad, disco_capacidad,
-        gpu_tipo, gpu_modelo, estado_fisico, mac_wifi, uso_recomendado, observaciones,
-        bitlocker_habilitado, bitlocker_identificador, bitlocker_clave
-      } = record;
+    const resolveEmployee = async (personalAsignado, area, empresa) => {
+      const pAsignado = personalAsignado ? personalAsignado.trim() : null;
+      if (!pAsignado || pAsignado === 'No asignado' || pAsignado === 'SIN ASIGNAR') {
+        return { empId: null, pAsignado: null };
+      }
+      const empFind = await client.query('SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1))', [pAsignado]);
+      if (empFind.rows.length > 0) {
+        return { empId: empFind.rows[0].id, pAsignado };
+      }
+      const empNew = await client.query(
+        'INSERT INTO empleados (nombre, area, empresa) VALUES ($1, $2, $3) RETURNING id',
+        [pAsignado, area || 'General', empresa || 'ITZ']
+      );
+      return { empId: empNew.rows[0].id, pAsignado };
+    };
 
-      if (!serial && !hostname) continue;
-
-      let empId = null;
-      let pAsignado = personal_asignado ? personal_asignado.trim() : null;
-
-      if (pAsignado && pAsignado !== 'No asignado' && pAsignado !== 'SIN ASIGNAR') {
-        const empFind = await pool.query('SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1))', [pAsignado]);
-        if (empFind.rows.length > 0) {
-          empId = empFind.rows[0].id;
-        } else {
-          const empNew = await pool.query(
-            'INSERT INTO empleados (nombre, area, empresa) VALUES ($1, $2, $3) RETURNING id',
-            [pAsignado, area || 'General', empresa || 'ITZ OIL & GAS']
-          );
-          empId = empNew.rows[0].id;
-        }
+    const resolveRecordFields = async (record) => {
+      const { empId, pAsignado } = await resolveEmployee(record.personal_asignado, record.area, record.empresa);
+      let stId = empId ? 2 : 1;
+      if (record.estado && estadoByName.has(record.estado.trim().toLowerCase())) {
+        stId = estadoByName.get(record.estado.trim().toLowerCase());
+      }
+      let targetTipoEquipoId = record.tipo_equipo_id ? parseInt(record.tipo_equipo_id, 10) : 1;
+      if (!record.tipo_equipo_id && record.tipo_equipo && tipoByName.has(record.tipo_equipo.trim().toLowerCase())) {
+        targetTipoEquipoId = tipoByName.get(record.tipo_equipo.trim().toLowerCase());
       }
 
-      const stId = empId ? 2 : 1;
-      let targetTipoEquipoId = tipo_equipo_id ? parseInt(tipo_equipo_id, 10) : 1;
-
-      if (!tipo_equipo_id && tipo_equipo && tipo_equipo.trim()) {
-        const teFind = await pool.query('SELECT id FROM tipos_equipo WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1))', [tipo_equipo.trim()]);
-        if (teFind.rows.length > 0) {
-          targetTipoEquipoId = teFind.rows[0].id;
-        }
+      let bitLocker = { enabled: false, identificador: null, clave: null };
+      try {
+        bitLocker = normalizeBitLocker(record);
+      } catch (_) {
+        // Si el archivo trae notas de texto en lugar de claves válidas, no abortar toda la importación.
       }
 
-      const bitLocker = normalizeBitLocker({ bitlocker_habilitado, bitlocker_identificador, bitlocker_clave });
+      return {
+        item: record.item ? parseInt(record.item, 10) || null : null,
+        pAsignado,
+        empId,
+        stId,
+        targetTipoEquipoId,
+        empresa: record.empresa || null,
+        ciudad: record.ciudad || null,
+        area: record.area || null,
+        hostname: record.hostname || null,
+        marca: record.marca || null,
+        modelo: record.modelo || null,
+        serial: record.serial || null,
+        so: record.so || null,
+        cpu: record.cpu || null,
+        ram_capacidad: record.ram_capacidad || null,
+        disco_capacidad: record.disco_capacidad || null,
+        gpu_tipo: record.gpu_tipo || null,
+        gpu_modelo: record.gpu_modelo || null,
+        estado_fisico: record.estado_fisico || null,
+        mac_wifi: record.mac_wifi || null,
+        uso_recomendado: record.uso_recomendado || null,
+        observaciones: record.observaciones || null,
+        bitLocker
+      };
+    };
 
-      const upsertQuery = `
+    for (const { record } of accepted) {
+      const f = await resolveRecordFields(record);
+      const insertQuery = `
         INSERT INTO equipos (
           item, personal_asignado, empleado_id, estado_id, tipo_equipo_id, empresa, ciudad, area, hostname,
           marca, modelo, serial, so, cpu, ram_capacidad, disco_capacidad,
           gpu_tipo, gpu_modelo, estado_fisico, mac_wifi, uso_recomendado, observaciones,
           bitlocker_habilitado, bitlocker_identificador, bitlocker_clave
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25)
-        ON CONFLICT (serial) DO UPDATE SET
-          item = EXCLUDED.item,
-          personal_asignado = EXCLUDED.personal_asignado,
-          empleado_id = EXCLUDED.empleado_id,
-          estado_id = EXCLUDED.estado_id,
-          tipo_equipo_id = EXCLUDED.tipo_equipo_id,
-          empresa = EXCLUDED.empresa,
-          ciudad = EXCLUDED.ciudad,
-          area = EXCLUDED.area,
-          hostname = EXCLUDED.hostname,
-          marca = EXCLUDED.marca,
-          modelo = EXCLUDED.modelo,
-          so = EXCLUDED.so,
-          cpu = EXCLUDED.cpu,
-          ram_capacidad = EXCLUDED.ram_capacidad,
-          disco_capacidad = EXCLUDED.disco_capacidad,
-          gpu_tipo = EXCLUDED.gpu_tipo,
-          gpu_modelo = EXCLUDED.gpu_modelo,
-          estado_fisico = EXCLUDED.estado_fisico,
-          mac_wifi = EXCLUDED.mac_wifi,
-          uso_recomendado = EXCLUDED.uso_recomendado,
-          observaciones = EXCLUDED.observaciones,
-          bitlocker_habilitado = EXCLUDED.bitlocker_habilitado,
-          bitlocker_identificador = EXCLUDED.bitlocker_identificador,
-          bitlocker_clave = EXCLUDED.bitlocker_clave,
-          updated_at = CURRENT_TIMESTAMP
-        RETURNING xmax;
+        RETURNING id;
       `;
-
       const values = [
-        item ? parseInt(item, 10) : null, pAsignado, empId, stId, targetTipoEquipoId, empresa, ciudad, area, hostname,
-        marca, modelo, serial, so, cpu, ram_capacidad, disco_capacidad,
-        gpu_tipo, gpu_modelo, estado_fisico, mac_wifi, uso_recomendado, observaciones,
-        bitLocker.enabled, bitLocker.identificador, bitLocker.clave
+        f.item, f.pAsignado, f.empId, f.stId, f.targetTipoEquipoId, f.empresa, f.ciudad, f.area, f.hostname,
+        f.marca, f.modelo, f.serial, f.so, f.cpu, f.ram_capacidad, f.disco_capacidad,
+        f.gpu_tipo, f.gpu_modelo, f.estado_fisico, f.mac_wifi, f.uso_recomendado, f.observaciones,
+        f.bitLocker.enabled, f.bitLocker.identificador, f.bitLocker.clave
       ];
+      const inserted = await client.query(insertQuery, values);
+      await saveCategoryAttributes(client, f.targetTipoEquipoId, inserted.rows[0].id, f);
+      insertedCount++;
+    }
 
-      const resInsert = await pool.query(upsertQuery, values);
-      if (resInsert.rows[0].xmax === '0') {
-        insertedCount++;
-      } else {
+    for (const dup of duplicates) {
+      if (updateExisting && dup.origen === 'bd' && dup.matchedId && dup.record) {
+        const f = await resolveRecordFields(dup.record);
+        const updateQuery = `
+          UPDATE equipos SET
+            item = $1, personal_asignado = $2, empleado_id = $3, estado_id = $4, tipo_equipo_id = $5,
+            empresa = $6, ciudad = $7, area = $8, hostname = $9, marca = $10, modelo = $11,
+            so = $12, cpu = $13, ram_capacidad = $14, disco_capacidad = $15, gpu_tipo = $16,
+            gpu_modelo = $17, estado_fisico = $18, mac_wifi = $19, uso_recomendado = $20,
+            observaciones = $21, bitlocker_habilitado = $22, bitlocker_identificador = $23,
+            bitlocker_clave = $24, updated_at = CURRENT_TIMESTAMP
+          WHERE id = $25;
+        `;
+        await client.query(updateQuery, [
+          f.item, f.pAsignado, f.empId, f.stId, f.targetTipoEquipoId,
+          f.empresa, f.ciudad, f.area, f.hostname, f.marca, f.modelo,
+          f.so, f.cpu, f.ram_capacidad, f.disco_capacidad, f.gpu_tipo,
+          f.gpu_modelo, f.estado_fisico, f.mac_wifi, f.uso_recomendado,
+          f.observaciones, f.bitLocker.enabled, f.bitLocker.identificador,
+          f.bitLocker.clave, dup.matchedId
+        ]);
+        await saveCategoryAttributes(client, f.targetTipoEquipoId, dup.matchedId, f);
         updatedCount++;
+      } else {
+        omittedDuplicates.push({
+          fila: dup.fila,
+          serial: dup.serial,
+          hostname: dup.hostname,
+          origen: dup.origen,
+          motivo: dup.motivo
+        });
       }
     }
 
+    await client.query('COMMIT');
+
     res.json({
-      message: 'Importación realizada con éxito',
+      message: 'Importación realizada con escudo anti-duplicados',
       totalProcesados: records.length,
       insertados: insertedCount,
-      actualizados: updatedCount
+      actualizados: updatedCount,
+      omitidosDuplicados: omittedDuplicates.length,
+      omitidosInvalidos: skippedInvalid.length,
+      duplicadosDetalle: omittedDuplicates.slice(0, 100)
     });
   } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
     console.error('Error al procesar archivo Excel:', err);
     res.status(500).json({ error: 'Error al procesar e importar la hoja de Excel' });
+  } finally {
+    client.release();
   }
 });
 
