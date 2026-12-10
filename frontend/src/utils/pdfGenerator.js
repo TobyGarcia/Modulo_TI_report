@@ -3,6 +3,18 @@ import { LOGO_ITZ_BASE64 } from './logoBase64';
 
 export { generarReportePDF, generarBitacoraPDF, generarProgramaAnualPDF } from './maintenancePdf';
 
+const TIPO_EQUIPO_BY_ID = {
+  1: 'Equipo de Cómputo',
+  2: 'Impresión / Escaneo',
+  3: 'Redes / Conectividad',
+  4: 'Energía / Protección',
+  5: 'Periféricos',
+  6: 'Audio / Video',
+  7: 'Movilidad / Smartphone / Tablet',
+  8: 'Almacenamiento',
+  9: 'Licencias / Software'
+};
+
 function resolveTipoEquipoLabel(equipo) {
   if (!equipo) return 'Laptop';
   return (
@@ -10,6 +22,7 @@ function resolveTipoEquipoLabel(equipo) {
     equipo.tipo_nombre ||
     equipo.tipo_equipo ||
     equipo.tipo ||
+    TIPO_EQUIPO_BY_ID[Number(equipo.tipo_equipo_id)] ||
     (equipo.item && equipo.item !== 'N/A' ? equipo.item : '') ||
     'Laptop'
   );

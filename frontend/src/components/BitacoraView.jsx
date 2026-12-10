@@ -361,6 +361,8 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
       ram_capacidad: hist.ram_capacidad,
       disco_capacidad: hist.disco_capacidad,
       estado_fisico: hist.estado_fisico,
+      tipo_equipo_id: hist.tipo_equipo_id,
+      tipo_equipo_nombre: hist.tipo_equipo_nombre,
       personal_asignado: hist.empleado_nombre || hist.equipo_personal_actual,
       area: hist.empleado_area,
       empresa: hist.empleado_empresa

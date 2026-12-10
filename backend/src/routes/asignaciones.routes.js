@@ -4,6 +4,12 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth.middle
 
 const router = express.Router();
 
+async function attachTipoEquipoNombre(dbClient, equipo) {
+  if (!equipo || !equipo.tipo_equipo_id) return equipo;
+  const tipoRes = await dbClient.query('SELECT nombre FROM tipos_equipo WHERE id = $1', [equipo.tipo_equipo_id]);
+  return { ...equipo, tipo_equipo_nombre: tipoRes.rows[0]?.nombre || 'Equipo de Cómputo' };
+}
+
 async function ensureTablesExist(dbClient) {
   try {
     await dbClient.query(`
@@ -192,10 +198,11 @@ router.post('/equipos/:id/asignar', authenticateToken, authorizeRoles('admin', '
     ]);
 
     await client.query('COMMIT');
+    const equipoConTipo = await attachTipoEquipoNombre(client, equipoActualizado);
 
     res.json({
       message: 'Equipo asignado con éxito',
-      equipo: equipoActualizado,
+      equipo: equipoConTipo,
       empleado,
       historial: histRes.rows[0]
     });
@@ -284,10 +291,11 @@ router.post('/equipos/:id/desasignar', authenticateToken, authorizeRoles('admin'
     ]);
 
     await client.query('COMMIT');
+    const equipoConTipo = await attachTipoEquipoNombre(client, equipoActualizado);
 
     res.json({
       message: 'Equipo desasignado correctamente y pasado a resguardo',
-      equipo: equipoActualizado,
+      equipo: equipoConTipo,
       empleadoAnterior: empleadoAnterior || { nombre: equipoActual.personal_asignado || 'No asignado', area: equipoActual.area, empresa: equipoActual.empresa },
       motivo: motivoFinal,
       historial: histRes.rows[0]
@@ -431,10 +439,11 @@ router.post('/equipos/:id/reasignar', authenticateToken, authorizeRoles('admin',
     );
 
     await client.query('COMMIT');
+    const equipoConTipo = await attachTipoEquipoNombre(client, equipoActualizado);
 
     res.json({
       message: 'Equipo reasignado con éxito',
-      equipo: equipoActualizado,
+      equipo: equipoConTipo,
       empleadoAnterior,
       nuevoEmpleado,
       historial: histNew.rows[0]
@@ -454,11 +463,12 @@ router.get('/historial', authenticateToken, async (req, res) => {
     await ensureTablesExist(pool);
     const query = `
       SELECT a.*, 
-             eq.hostname, eq.serial, eq.marca, eq.modelo, eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.estado_fisico, eq.personal_asignado as equipo_personal_actual,
+             eq.hostname, eq.serial, eq.marca, eq.modelo, eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.estado_fisico, eq.tipo_equipo_id, COALESCE(te.nombre, 'Equipo de Cómputo') as tipo_equipo_nombre, eq.personal_asignado as equipo_personal_actual,
              emp.nombre as empleado_nombre, emp.area as empleado_area, emp.empresa as empleado_empresa, emp.no_empleado,
              u.nombre as usuario_ti_nombre
       FROM asignaciones a
       LEFT JOIN equipos eq ON a.equipo_id = eq.id
+      LEFT JOIN tipos_equipo te ON eq.tipo_equipo_id = te.id
       LEFT JOIN empleados emp ON a.empleado_id = emp.id
       LEFT JOIN usuarios u ON a.usuario_id = u.id
       ORDER BY a.fecha_movimiento DESC, a.id DESC;
@@ -478,11 +488,12 @@ router.get('/equipos/:id/historial-asignaciones', authenticateToken, authorizeRo
     await ensureTablesExist(pool);
     const query = `
       SELECT a.*, 
-             eq.hostname, eq.serial, eq.marca, eq.modelo, eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.estado_fisico,
+             eq.hostname, eq.serial, eq.marca, eq.modelo, eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.estado_fisico, eq.tipo_equipo_id, COALESCE(te.nombre, 'Equipo de Cómputo') as tipo_equipo_nombre,
              emp.nombre as empleado_nombre, emp.area as empleado_area, emp.empresa as empleado_empresa,
              u.nombre as usuario_ti_nombre
       FROM asignaciones a
       LEFT JOIN equipos eq ON a.equipo_id = eq.id
+      LEFT JOIN tipos_equipo te ON eq.tipo_equipo_id = te.id
       LEFT JOIN empleados emp ON a.empleado_id = emp.id
       LEFT JOIN usuarios u ON a.usuario_id = u.id
       WHERE a.equipo_id = $1
