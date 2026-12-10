@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { X, Upload, FileSpreadsheet, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, ShieldCheck } from 'lucide-react';
 import Modal from './ui/Modal';
 
 export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, token }) {
   const [file, setFile] = useState(null);
+  const [modoDuplicados, setModoDuplicados] = useState('omitir');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
@@ -20,7 +21,7 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
 
   const handleUpload = async () => {
     if (!file) {
-      setError('Por favor selecciona un archivo Excel (.xlsx o .xls)');
+      setError('Por favor selecciona un archivo Excel o CSV (.xlsx, .xls, .csv)');
       return;
     }
 
@@ -30,6 +31,7 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
 
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('modoDuplicados', modoDuplicados);
 
     try {
       const response = await fetch('/api/equipos/import', {
@@ -84,21 +86,52 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
           {!result ? (
             <>
               <p className="text-sm text-gray-600">
-                Selecciona tu archivo de Excel para alimentar la base de datos de PostgreSQL. El sistema mapeará automáticamente las 19 columnas de tu plantilla.
+                Selecciona tu archivo Excel o CSV para alimentar la base de datos. El escudo anti-duplicados valida seriales, MAC y hostnames antes de guardar.
               </p>
 
               <div className="border-2 border-dashed border-gray-300 rounded-xl p-8 text-center hover:border-amber-600 transition cursor-pointer relative bg-gray-50">
                 <input
                   type="file"
-                  accept=".xlsx, .xls"
+                  accept=".xlsx, .xls, .csv"
                   onChange={handleFileChange}
                   className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
                 <Upload className="w-12 h-12 text-amber-800 mx-auto mb-2" />
                 <p className="text-sm font-semibold text-gray-700">
-                  {file ? file.name : 'Haz clic o arrastra tu archivo Excel aquí'}
+                  {file ? file.name : 'Haz clic o arrastra tu archivo Excel o CSV aquí'}
                 </p>
-                <p className="text-xs text-gray-500 mt-1">Soporta formatos .xlsx y .xls</p>
+                <p className="text-xs text-gray-500 mt-1">Soporta formatos .xlsx, .xls y .csv</p>
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-xs text-emerald-900 space-y-2">
+                <div className="flex items-center space-x-2 font-semibold">
+                  <ShieldCheck className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                  <span>Escudo anti-duplicados</span>
+                </div>
+                <div className="flex items-center space-x-4 pt-1">
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="modoDuplicados"
+                      value="omitir"
+                      checked={modoDuplicados === 'omitir'}
+                      onChange={() => setModoDuplicados('omitir')}
+                      className="text-emerald-600"
+                    />
+                    <span>Omitir duplicados (recomendado)</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="modoDuplicados"
+                      value="actualizar"
+                      checked={modoDuplicados === 'actualizar'}
+                      onChange={() => setModoDuplicados('actualizar')}
+                      className="text-emerald-600"
+                    />
+                    <span>Actualizar existentes</span>
+                  </label>
+                </div>
               </div>
 
               {error && (
@@ -140,20 +173,37 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
               <CheckCircle2 className="w-16 h-16 text-amber-800 mx-auto" />
               <h3 className="text-lg font-bold text-gray-800">{result.message}</h3>
               
-              <div className="bg-amber-50 rounded-lg p-4 text-sm text-amber-950 grid grid-cols-3 gap-2 font-medium">
+              <div className="bg-amber-50 rounded-lg p-4 text-sm text-amber-950 grid grid-cols-2 sm:grid-cols-4 gap-2 font-medium">
                 <div>
                   <span className="block text-xs text-amber-800">Total Leídos</span>
                   <span className="text-lg font-bold">{result.totalProcesados}</span>
                 </div>
                 <div>
-                  <span className="block text-xs text-amber-800">Nuevos Inserts</span>
+                  <span className="block text-xs text-amber-800">Nuevos</span>
                   <span className="text-lg font-bold">{result.insertados}</span>
+                </div>
+                <div>
+                  <span className="block text-xs text-red-700">Duplicados Omitidos</span>
+                  <span className="text-lg font-bold text-red-700">{result.omitidosDuplicados ?? 0}</span>
                 </div>
                 <div>
                   <span className="block text-xs text-amber-800">Actualizados</span>
                   <span className="text-lg font-bold">{result.actualizados}</span>
                 </div>
               </div>
+
+              {Array.isArray(result.duplicadosDetalle) && result.duplicadosDetalle.length > 0 && (
+                <div className="text-left bg-amber-50 border border-amber-200 rounded-lg p-3 max-h-40 overflow-y-auto text-xs text-amber-900 space-y-1">
+                  <p className="font-semibold text-amber-800">
+                    Registros bloqueados por el escudo ({result.omitidosDuplicados}):
+                  </p>
+                  {result.duplicadosDetalle.map((dup, index) => (
+                    <div key={`${dup.fila}-${index}`} className="border-t border-amber-100 pt-1">
+                      <span className="font-semibold">Fila {dup.fila}:</span> {dup.motivo}
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="pt-4 border-t flex justify-center space-x-3">
                 <button

@@ -1,12 +1,14 @@
 require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
+const http = require('http');
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const pool = require('./config/db');
 const { securityHeaders } = require('./middleware/security.middleware');
 const equiposRoutes = require('./routes/equipos.routes');
+const auditoriasRoutes = require('./routes/auditorias.routes');
 const authRoutes = require('./routes/auth.routes');
 const usuariosRoutes = require('./routes/usuarios.routes');
 const mantenimientosRoutes = require('./routes/mantenimientos.routes');
@@ -19,6 +21,8 @@ const catalogosRoutes = require('./routes/catalogos.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
 const insumosRoutes = require('./routes/insumos.routes');
 const ticketsRoutes = require('./routes/tickets.routes');
+const remoteRoutes = require('./routes/remote.routes');
+const { attachRemoteAgentWebSocket } = require('./services/remote-agent.service');
 const { createDetailTable, DEFAULT_CATEGORY_ATTRIBUTES } = require('./services/category-schema.service');
 
 const app = express();
@@ -55,6 +59,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/equipos', equiposRoutes);
+app.use('/api/auditorias', auditoriasRoutes);
 app.use('/api/mantenimientos', mantenimientosRoutes);
 app.use('/api/empleados', empleadosRoutes);
 app.use('/api/asignaciones', asignacionesRoutes);
@@ -65,6 +70,7 @@ app.use('/api/catalogos', catalogosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/insumos', insumosRoutes);
 app.use('/api/tickets', ticketsRoutes);
+app.use('/api/remote', remoteRoutes);
 
 // Ruta de comprobación de salud del servidor
 app.get('/health', (req, res) => {
@@ -101,6 +107,9 @@ app.use((err, req, res, next) => {
     return res.status(403).json({ error: 'Origen no autorizado' });
   }
   if (err?.message === 'Sólo se permiten archivos .xlsx') {
+    return res.status(400).json({ error: err.message });
+  }
+  if (err?.message === 'Sólo se permiten archivos JSON de auditoría') {
     return res.status(400).json({ error: err.message });
   }
   console.error('Error no controlado:', err);
@@ -301,7 +310,36 @@ async function initDatabase() {
       ALTER TABLE equipos ADD COLUMN IF NOT EXISTS bitlocker_habilitado BOOLEAN DEFAULT FALSE;
       ALTER TABLE equipos ADD COLUMN IF NOT EXISTS bitlocker_identificador VARCHAR(100);
       ALTER TABLE equipos ADD COLUMN IF NOT EXISTS bitlocker_clave TEXT;
+      ALTER TABLE equipos ADD COLUMN IF NOT EXISTS uuid_hardware VARCHAR(64);
+      CREATE UNIQUE INDEX IF NOT EXISTS equipos_uuid_hardware_unique
+        ON equipos (LOWER(uuid_hardware)) WHERE uuid_hardware IS NOT NULL AND TRIM(uuid_hardware) <> '';
       UPDATE equipos SET tipo_equipo_id = 1 WHERE tipo_equipo_id IS NULL;
+    `);
+
+    await pool.query(`
+      SELECT setval(pg_get_serial_sequence('estados_equipo', 'id'), COALESCE(MAX(id), 1), true)
+      FROM estados_equipo;
+      INSERT INTO estados_equipo (nombre, descripcion)
+      VALUES ('Por validar', 'Equipo detectado por auditoría automática pendiente de revisión administrativa')
+      ON CONFLICT (nombre) DO NOTHING;
+      CREATE TABLE IF NOT EXISTS equipos_auditorias (
+        id BIGSERIAL PRIMARY KEY,
+        equipo_id INT REFERENCES equipos(id) ON DELETE SET NULL,
+        source_hash VARCHAR(64) NOT NULL UNIQUE,
+        uuid_hardware VARCHAR(64),
+        numero_serie VARCHAR(100),
+        hostname VARCHAR(100),
+        fecha_recoleccion TIMESTAMPTZ,
+        metodo_coincidencia VARCHAR(20),
+        origen_archivo VARCHAR(255),
+        general_json JSONB NOT NULL,
+        inventario_json JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS equipos_auditorias_equipo_fecha_idx
+        ON equipos_auditorias (equipo_id, fecha_recoleccion DESC);
+      CREATE INDEX IF NOT EXISTS equipos_auditorias_uuid_idx
+        ON equipos_auditorias (LOWER(uuid_hardware));
     `);
 
     // Cada categoría posee una tabla de detalle propia. Los atributos se definen
@@ -831,7 +869,9 @@ async function initDatabase() {
 
 async function start() {
   await initDatabase();
-  app.listen(PORT, '0.0.0.0', () => {
+  const server = http.createServer(app);
+  attachRemoteAgentWebSocket(server);
+  server.listen(PORT, '0.0.0.0', () => {
     console.log(`Servidor Backend ejecutándose en http://localhost:${PORT}`);
   });
 }

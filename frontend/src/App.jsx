@@ -4,6 +4,7 @@ import LoginPage from './components/LoginPage';
 import EquipmentList from './components/EquipmentList';
 import EquipmentFormModal from './components/EquipmentFormModal';
 import ExcelImportModal from './components/ExcelImportModal';
+import AuditImportModal from './components/AuditImportModal';
 import LabelPrintView from './components/LabelPrintView';
 import ScanResultView from './components/ScanResultView';
 import BitacoraView from './components/BitacoraView';
@@ -14,6 +15,7 @@ import CatalogosView from './components/CatalogosView';
 import DashboardView from './components/DashboardView';
 import InsumosView from './components/InsumosView';
 import TicketsManagementView from './components/TicketsManagementView';
+import RemoteBetaView from './components/RemoteBetaView';
 
 // PWAs
 import ClientPortal from './components/pwa/ClientPortal';
@@ -135,6 +137,7 @@ export default function App() {
   const [equipmentToEdit, setEquipmentToEdit] = useState(null);
   const [equipmentRefreshVersion, setEquipmentRefreshVersion] = useState(0);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isAuditImportModalOpen, setIsAuditImportModalOpen] = useState(false);
   const [isQrScannerOpen, setIsQrScannerOpen] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -544,6 +547,7 @@ export default function App() {
               onAddClick={handleOpenAddModal}
               onEditClick={handleOpenEditModal}
               onImportClick={() => setIsImportModalOpen(true)}
+              onAuditImportClick={() => setIsAuditImportModalOpen(true)}
               onPrintLabelsClick={handleOpenPrintView}
               refreshVersion={equipmentRefreshVersion}
             />
@@ -569,6 +573,9 @@ export default function App() {
           {activeTab === 'm365' && (
             <M365View token={token} currentUser={user} />
           )}
+          {activeTab === 'remote-beta' && user?.role === 'admin' && (
+            <RemoteBetaView token={token} />
+          )}
         </ErrorBoundary>
       </main>
 
@@ -587,6 +594,13 @@ export default function App() {
           setIsImportModalOpen(false);
           setEquipmentRefreshVersion(version => version + 1);
         }}
+      />
+
+      <AuditImportModal
+        token={token}
+        isOpen={isAuditImportModalOpen}
+        onClose={() => setIsAuditImportModalOpen(false)}
+        onImportSuccess={() => setEquipmentRefreshVersion(version => version + 1)}
       />
 
     </div>
