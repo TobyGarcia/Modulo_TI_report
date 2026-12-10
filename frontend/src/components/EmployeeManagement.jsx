@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy } from 'lucide-react';
+import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy, Lock } from 'lucide-react';
 import Pagination from './Pagination';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
 
-export default function EmployeeManagement({ token }) {
+export default function EmployeeManagement({ token, currentUser }) {
   const [employees, setEmployees] = useState([]);
   const [companies, setCompanies] = useState([]);
   const [areas, setAreas] = useState([]);
@@ -366,28 +366,40 @@ export default function EmployeeManagement({ token }) {
                             <Laptop className="w-4 h-4 shrink-0" />
                             <span>Ver Equipos</span>
                           </button>}
-                          <button
-                            onClick={() => handleGeneratePin(emp)}
-                            className={`p-1.5 rounded-lg transition text-xs font-semibold flex items-center space-x-1 whitespace-nowrap ${emp.tiene_pin ? 'text-amber-700 hover:bg-amber-100' : 'text-amber-800 hover:bg-amber-100'}`}
-                            title={emp.tiene_pin ? 'Renovar PIN de Mesa de Ayuda' : 'Asignar PIN de Mesa de Ayuda'}
-                          >
-                            <KeyRound className="w-4 h-4 shrink-0" />
-                            <span>{emp.tiene_pin ? 'Renovar PIN' : 'Asignar PIN'}</span>
-                          </button>
-                          <button
-                            onClick={() => handleOpenEditModal(emp)}
-                            className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
-                            title="Editar"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteEmployee(emp.id)}
-                            className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition"
-                            title="Eliminar"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {emp.username === 'postgres' || (currentUser?.empleado_id && Number(emp.id) === Number(currentUser.empleado_id)) ? (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-bold text-amber-800"
+                              title="Cuenta protegida contra edición o eliminación"
+                            >
+                              <Lock className="w-3.5 h-3.5" />
+                              <span>Protegido</span>
+                            </span>
+                          ) : (
+                            <>
+                              <button
+                                onClick={() => handleGeneratePin(emp)}
+                                className={`p-1.5 rounded-lg transition text-xs font-semibold flex items-center space-x-1 whitespace-nowrap ${emp.tiene_pin ? 'text-amber-700 hover:bg-amber-100' : 'text-amber-800 hover:bg-amber-100'}`}
+                                title={emp.tiene_pin ? 'Renovar PIN de Mesa de Ayuda' : 'Asignar PIN de Mesa de Ayuda'}
+                              >
+                                <KeyRound className="w-4 h-4 shrink-0" />
+                                <span>{emp.tiene_pin ? 'Renovar PIN' : 'Asignar PIN'}</span>
+                              </button>
+                              <button
+                                onClick={() => handleOpenEditModal(emp)}
+                                className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
+                                title="Editar"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteEmployee(emp.id)}
+                                className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition"
+                                title="Eliminar"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

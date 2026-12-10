@@ -12,6 +12,22 @@ function accessRole(value) {
   return ACCESS_ROLES.includes(value) ? value : 'cliente';
 }
 
+async function getProtectedEmployeeReason(dbClient, employeeId, currentUser) {
+  const res = await dbClient.query(
+    'SELECT e.id, u.id AS usuario_id, u.username FROM empleados e LEFT JOIN usuarios u ON u.empleado_id = e.id WHERE e.id = $1',
+    [employeeId]
+  );
+  const row = res.rows[0];
+  if (!row) return null;
+  if (row.username === 'postgres') {
+    return 'La cuenta maestra del sistema (postgres) está protegida y no puede editarse ni desactivarse.';
+  }
+  if (currentUser?.empleado_id && Number(row.id) === Number(currentUser.empleado_id)) {
+    return 'No puedes editar ni desactivar tu propia cuenta en la sesión actual.';
+  }
+  return null;
+}
+
 async function syncAccessAccount(client, employee, { username, password, role }) {
   const selectedRole = accessRole(role);
   const existingResult = await client.query('SELECT * FROM usuarios WHERE empleado_id = $1 LIMIT 1', [employee.id]);
@@ -117,6 +133,8 @@ router.post('/:id/generar-pin', authenticateToken, authorizeRoles('admin'), asyn
   try {
     const employeeId = parseInt(req.params.id, 10);
     if (!employeeId) return res.status(400).json({ error: 'Empleado inválido' });
+    const protectedReason = await getProtectedEmployeeReason(pool, employeeId, req.user);
+    if (protectedReason) return res.status(403).json({ error: protectedReason });
 
     const employeeResult = await pool.query(
       "SELECT id, nombre, email, role FROM empleados WHERE id = $1 AND estado = 'activo'",
@@ -285,6 +303,8 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
 router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
     const { id } = req.params;
+    const protectedReason = await getProtectedEmployeeReason(pool, id, req.user);
+    if (protectedReason) return res.status(403).json({ error: protectedReason });
     const { nombre, area, empresa, no_empleado, puesto, email, estado, role, username, password, base_id } = req.body;
 
     const empresaNombre = await getCompanyForEmployee(empresa);
@@ -345,6 +365,8 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
 router.delete('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
     const { id } = req.params;
+    const protectedReason = await getProtectedEmployeeReason(pool, id, req.user);
+    if (protectedReason) return res.status(403).json({ error: protectedReason });
     
     // Desasignar primero cualquier equipo que tenga este empleado
     await pool.query(

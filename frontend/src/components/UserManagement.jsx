@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, UserPlus, Trash2, Shield, X, Save, AlertCircle, Mail, Edit3, KeyRound } from 'lucide-react';
+import { Users, UserPlus, Trash2, Shield, X, Save, AlertCircle, Mail, Edit3, KeyRound, Lock } from 'lucide-react';
 import Pagination from './Pagination';
 
 export default function UserManagement({ token, currentUser }) {
@@ -215,30 +215,36 @@ export default function UserManagement({ token, currentUser }) {
                     </td>
                     <td className="p-4 text-center">
                       <div className="flex items-center justify-center space-x-2">
-                        <button
-                          onClick={() => handleOpenEditModal(u)}
-                          className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
-                          title="Editar usuario"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        {u.role === 'cliente' && (
-                          <button onClick={() => handleGeneratePin(u)} className="p-1.5 text-amber-800 hover:bg-amber-50 rounded-lg transition" title="Generar nuevo PIN">
-                            <KeyRound className="w-4 h-4" />
-                          </button>
-                        )}
-                        {currentUser?.id !== u.id ? (
-                          <button
-                            onClick={() => handleDeleteUser(u.id, u.username)}
-                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"
-                            title="Eliminar usuario"
+                        {u.username === 'postgres' || Number(currentUser?.id) === Number(u.id) ? (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-bold text-amber-800"
+                            title="Cuenta protegida contra edición o eliminación"
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        ) : (
-                          <span className="text-[10px] font-mono text-amber-800 font-bold bg-amber-50 px-2 py-0.5 rounded">
-                            Sesión Activa
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>{Number(currentUser?.id) === Number(u.id) ? 'Sesión Activa' : 'Protegido'}</span>
                           </span>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleOpenEditModal(u)}
+                              className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
+                              title="Editar usuario"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            {u.role === 'cliente' && (
+                              <button onClick={() => handleGeneratePin(u)} className="p-1.5 text-amber-800 hover:bg-amber-50 rounded-lg transition" title="Generar nuevo PIN">
+                                <KeyRound className="w-4 h-4" />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleDeleteUser(u.id, u.username)}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"
+                              title="Eliminar usuario"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>

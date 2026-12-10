@@ -559,7 +559,7 @@ export default function App() {
             <CatalogosView token={token} />
           )}
           {activeTab === 'empleados' && (
-            <EmployeeManagement token={token} />
+            <EmployeeManagement token={token} currentUser={user} />
           )}
           {activeTab === 'agenda' && (
             <BitacoraView key="agenda" token={token} currentUser={user} />

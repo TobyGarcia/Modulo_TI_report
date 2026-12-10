@@ -6,6 +6,19 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth.middle
 
 const router = express.Router();
 
+async function getProtectedUserReason(dbClient, targetUserId, currentUser) {
+  const res = await dbClient.query('SELECT id, username FROM usuarios WHERE id = $1', [targetUserId]);
+  const row = res.rows[0];
+  if (!row) return null;
+  if (row.username === 'postgres') {
+    return 'La cuenta maestra del sistema (postgres) está protegida y no puede editarse ni eliminarse.';
+  }
+  if (currentUser?.id && Number(row.id) === Number(currentUser.id)) {
+    return 'No puedes editar ni eliminar tu propio usuario en la sesión actual.';
+  }
+  return null;
+}
+
 function createClientPin() {
   return String(crypto.randomInt(0, 10000).toString().padStart(4, '0'));
 }
@@ -123,6 +136,8 @@ router.post('/:id/generar-pin', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const protectedReason = await getProtectedUserReason(pool, id, req.user);
+    if (protectedReason) return res.status(403).json({ error: protectedReason });
     const { nombre, username, email, password, role, empleado_id } = req.body;
 
     if (!nombre || !username) {
@@ -171,6 +186,8 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const protectedReason = await getProtectedUserReason(pool, id, req.user);
+    if (protectedReason) return res.status(403).json({ error: protectedReason });
 
     // Impedir que se elimine a sí mismo
     if (parseInt(id, 10) === req.user.id) {
