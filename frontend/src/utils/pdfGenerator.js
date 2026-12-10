@@ -3,6 +3,24 @@ import { LOGO_ITZ_BASE64 } from './logoBase64';
 
 export { generarReportePDF, generarBitacoraPDF, generarProgramaAnualPDF } from './maintenancePdf';
 
+function resolveTipoEquipoLabel(equipo) {
+  if (!equipo) return 'Laptop';
+  return (
+    equipo.tipo_equipo_nombre ||
+    equipo.tipo_nombre ||
+    equipo.tipo_equipo ||
+    equipo.tipo ||
+    (equipo.item && equipo.item !== 'N/A' ? equipo.item : '') ||
+    'Laptop'
+  );
+}
+
+function drawCenteredCellText(doc, text, xCenter, rowY, rowHeight, maxWidth) {
+  const lines = doc.splitTextToSize(String(text || 'Laptop'), maxWidth);
+  const startY = rowY + (rowHeight / 2) - ((lines.length - 1) * 2.2) + 1.5;
+  doc.text(lines, xCenter, startY, { align: 'center' });
+}
+
 /**
  * Genera el PDF de Asignación / Responsiva de Equipo de Cómputo (Formato SGI R1PTI2)
  */
@@ -112,10 +130,10 @@ export function generarFormatoAsignacionPDF(datosAsignacion, equipo, empleado) {
   doc.line(margin + col1W, currentY, margin + col1W, currentY + rowHeight);
   doc.line(margin + col1W + col2W, currentY, margin + col1W + col2W, currentY + rowHeight);
 
-  // Columna EQUIPO (Laptop por defecto)
+  // Columna EQUIPO (según tipo de equipo registrado)
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text('Laptop', margin + col1W / 2, currentY + (rowHeight / 2) + 1.5, { align: 'center' });
+  drawCenteredCellText(doc, resolveTipoEquipoLabel(equipo), margin + col1W / 2, currentY, rowHeight, col1W - 6);
 
   // Columna MARCA/MODELO (Modelo, Marca, Serial con saltos de línea)
   doc.setFont('helvetica', 'normal');
@@ -323,10 +341,10 @@ export function generarFormatoDesasignacionPDF(datosDesasignacion, equipo, emple
   doc.line(margin + col1W, currentY, margin + col1W, currentY + rowHeight);
   doc.line(margin + col1W + col2W, currentY, margin + col1W + col2W, currentY + rowHeight);
 
-  // Columna EQUIPO (Laptop por defecto)
+  // Columna EQUIPO (según tipo de equipo registrado)
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
-  doc.text('Laptop', margin + col1W / 2, currentY + (rowHeight / 2) + 1.5, { align: 'center' });
+  drawCenteredCellText(doc, resolveTipoEquipoLabel(equipo), margin + col1W / 2, currentY, rowHeight, col1W - 6);
 
   // Columna MARCA/MODELO (Modelo, Marca, Serial con saltos de línea)
   doc.setFont('helvetica', 'normal');
