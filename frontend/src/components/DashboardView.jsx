@@ -37,6 +37,7 @@ export default function DashboardView({ token, onNavigateTab }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeSlide, setActiveSlide] = useState(0);
+  const [touchStartX, setTouchStartX] = useState(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchDashboardStats = async () => {
@@ -166,18 +167,18 @@ export default function DashboardView({ token, onNavigateTab }) {
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-[1600px] mx-auto">
       {/* Encabezado Principal */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-neutral-900 via-black to-neutral-900 text-white p-6 rounded-3xl shadow-xl border border-amber-900/30">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-gradient-to-r dark:from-neutral-900 dark:via-black dark:to-neutral-900 text-gray-900 dark:text-white p-6 rounded-3xl shadow-sm dark:shadow-xl border border-gray-200 dark:border-amber-900/30">
         <div>
           <div className="flex items-center gap-2">
             <span className="bg-[#e6b520] text-black font-extrabold text-[10px] uppercase px-2.5 py-0.5 rounded-full tracking-wider">
               Control TI
             </span>
-            <span className="text-xs text-amber-200/80 font-mono">Actualizado en tiempo real</span>
+            <span className="text-xs text-amber-700 dark:text-amber-200/80 font-mono">Actualizado en tiempo real</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
-            Dashboard <span className="text-[#e6b520]">General</span>
+            Dashboard <span className="text-[#c68a1d] dark:text-[#e6b520]">General</span>
           </h1>
-          <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-300 mt-1 max-w-2xl">
             Resumen ejecutivo del parque informático, estado de inventario y KPIs del programa de mantenimiento.
           </p>
         </div>
@@ -185,7 +186,7 @@ export default function DashboardView({ token, onNavigateTab }) {
         <button
           onClick={handleRefresh}
           disabled={isRefreshing}
-          className="self-start sm:self-center flex items-center gap-2 px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-amber-400 font-semibold rounded-xl text-xs transition shadow-md border border-neutral-700 border-[#e6b520]/20 disabled:opacity-50"
+          className="self-start sm:self-center flex items-center gap-2 px-4 py-2.5 bg-gray-100 dark:bg-neutral-800 hover:bg-amber-50 dark:hover:bg-neutral-700 active:scale-95 text-amber-800 dark:text-amber-400 font-semibold rounded-xl text-xs transition shadow-sm border border-gray-200 dark:border-[#e6b520]/20 disabled:opacity-50"
         >
           <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[#e6b520]' : ''}`} />
           <span>{isRefreshing ? 'Actualizando...' : 'Actualizar Métricas'}</span>
@@ -276,11 +277,23 @@ export default function DashboardView({ token, onNavigateTab }) {
         const slides = [
           { id: 'inventario', label: 'Inventario y Equipos', icon: FolderTree },
           ...(ticketResumen ? [{ id: 'tickets', label: 'Mesa de Ayuda', icon: Ticket }] : []),
-          { id: 'mantenimiento', label: 'Mantenimiento e Insumos', icon: Wrench },
+          { id: 'mantenimiento', label: 'Mantenimiento', icon: Wrench },
+          { id: 'insumos', label: 'Consumo de Insumos', icon: Package },
         ];
         const safeSlide = Math.min(activeSlide, slides.length - 1);
         const goPrev = () => setActiveSlide((prev) => (prev <= 0 ? slides.length - 1 : prev - 1));
         const goNext = () => setActiveSlide((prev) => (prev >= slides.length - 1 ? 0 : prev + 1));
+
+        const handleTouchStart = (e) => setTouchStartX(e.touches[0].clientX);
+        const handleTouchEnd = (e) => {
+          if (touchStartX === null) return;
+          const diff = touchStartX - e.changedTouches[0].clientX;
+          if (Math.abs(diff) > 50) {
+            if (diff > 0) goNext();
+            else goPrev();
+          }
+          setTouchStartX(null);
+        };
 
         return (
           <div className="space-y-4">
@@ -309,9 +322,6 @@ export default function DashboardView({ token, onNavigateTab }) {
               </div>
 
               <div className="flex items-center gap-2 ml-auto">
-                <span className="text-[11px] font-mono font-semibold text-gray-500 dark:text-neutral-400 px-1.5">
-                  {safeSlide + 1} / {slides.length}
-                </span>
                 <button
                   type="button"
                   onClick={goPrev}
@@ -332,7 +342,11 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
 
             {/* Pista fluida del carrusel */}
-            <div className="overflow-hidden rounded-3xl">
+            <div
+              className="overflow-hidden rounded-3xl"
+              onTouchStart={handleTouchStart}
+              onTouchEnd={handleTouchEnd}
+            >
               <div
                 className="flex transition-transform duration-500 ease-out items-start"
                 style={{ transform: `translateX(-${safeSlide * 100}%)` }}
@@ -545,18 +559,18 @@ export default function DashboardView({ token, onNavigateTab }) {
                   </div>
                 )}
 
-                {/* SLIDE 3: Mantenimiento, Consumo de Insumos y Próximos Mantenimientos */}
+                {/* SLIDE 3: KPIs de Mantenimiento y Próximos Mantenimientos */}
                 <div className="w-full shrink-0 space-y-6">
                   {/* KPIs de Mantenimiento Desglosados */}
-                  <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white p-6 rounded-3xl shadow-lg border border-neutral-800 space-y-4">
+                  <div className="bg-white dark:bg-gradient-to-br dark:from-neutral-900 dark:to-neutral-950 text-gray-900 dark:text-white p-6 rounded-3xl shadow-sm dark:shadow-lg border border-gray-100 dark:border-neutral-800 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-[#e6b520] text-black rounded-xl font-bold">
               <Wrench className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-white">KPIs de Mantenimiento</h2>
-              <p className="text-xs text-amber-200/80">Desglose de servicios de mantenimiento preventivo y correctivo</p>
+              <h2 className="text-base font-bold text-gray-900 dark:text-white">KPIs de Mantenimiento</h2>
+              <p className="text-xs text-gray-500 dark:text-amber-200/80">Desglose de servicios de mantenimiento preventivo y correctivo</p>
             </div>
           </div>
           <button
@@ -568,46 +582,33 @@ export default function DashboardView({ token, onNavigateTab }) {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Preventivos</span>
-            <p className="text-2xl font-extrabold text-amber-400 mt-1">{kpisMantenimiento?.preventivos || 0}</p>
+          <div className="bg-gray-50 dark:bg-neutral-900/90 border border-gray-200 dark:border-neutral-800 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase">Preventivos</span>
+            <p className="text-2xl font-extrabold text-amber-700 dark:text-amber-400 mt-1">{kpisMantenimiento?.preventivos || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">Servicios programados</p>
           </div>
 
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Correctivos</span>
+          <div className="bg-gray-50 dark:bg-neutral-900/90 border border-gray-200 dark:border-neutral-800 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase">Correctivos</span>
             <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.correctivos || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">Reparaciones de emergencia</p>
           </div>
 
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Realizados</span>
+          <div className="bg-gray-50 dark:bg-neutral-900/90 border border-gray-200 dark:border-neutral-800 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase">Realizados</span>
             <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.realizados || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">Completados con éxito</p>
           </div>
 
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Programados / Pendientes</span>
+          <div className="bg-gray-50 dark:bg-neutral-900/90 border border-gray-200 dark:border-neutral-800 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 uppercase">Programados / Pendientes</span>
             <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.programados || 0}</p>
             <p className="text-[10px] text-gray-500 mt-1">En cola de trabajo</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-        <div>
-          <h2 className="text-base font-bold text-gray-900">Consumo de insumos</h2>
-          <p className="text-xs text-gray-500">Histórico de mantenimientos completados, por área, responsable y centro de stock. Cada insumo se presenta en su propia unidad.</p>
-        </div>
-        {consumoMateriales?.length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs">
-          <thead><tr><th>Área</th><th>Responsable</th><th>Centro</th><th>Insumo</th><th>Cantidad</th></tr></thead>
-          <tbody>{consumoMateriales.map((fila) => <tr key={`${fila.area}-${fila.responsable}-${fila.centro}-${fila.insumo_id}`} className="border-t border-gray-100">
-            <td className="py-2 pr-3">{fila.area}</td><td className="pr-3">{fila.responsable}</td><td className="pr-3">{fila.centro}</td><td className="pr-3">{fila.insumo}</td><td className="whitespace-nowrap">{Number(fila.cantidad).toLocaleString('es-MX')} {fila.unidad_medida}</td>
-          </tr>)}</tbody>
-        </table></div> : <p className="text-xs text-gray-400">No hay consumos registrados.</p>}
-      </div>
-
-      {/* Fila 4: Próximos Mantenimientos */}
+      {/* Próximos Mantenimientos */}
       <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
           <div className="flex items-center gap-2.5">
@@ -703,6 +704,66 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         )}
       </div>
+                </div>
+
+                {/* SLIDE 4: Consumo de Insumos */}
+                <div className="w-full shrink-0">
+                  <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2 bg-amber-50 text-amber-800 rounded-xl">
+                          <Package className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h2 className="text-base font-bold text-gray-900">Consumo de Insumos</h2>
+                          <p className="text-xs text-gray-500">
+                            Histórico de mantenimientos completados, por área, responsable y centro de stock.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => onNavigateTab && onNavigateTab('insumos')}
+                        className="text-xs font-semibold text-[#c68a1d] hover:underline flex items-center gap-1 self-start sm:self-auto"
+                      >
+                        Ir a Insumos <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {consumoMateriales?.length ? (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-gray-200 bg-gray-50 text-gray-500 uppercase text-[10px] font-bold">
+                              <th className="py-3 px-3">Área</th>
+                              <th className="py-3 px-3">Responsable</th>
+                              <th className="py-3 px-3">Centro</th>
+                              <th className="py-3 px-3">Insumo</th>
+                              <th className="py-3 px-3 text-right">Cantidad</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-gray-100">
+                            {consumoMateriales.map((fila) => (
+                              <tr key={`${fila.area}-${fila.responsable}-${fila.centro}-${fila.insumo_id}`} className="hover:bg-gray-50/80 transition">
+                                <td className="py-3 px-3 font-semibold text-gray-900">{fila.area}</td>
+                                <td className="py-3 px-3 text-gray-700">{fila.responsable}</td>
+                                <td className="py-3 px-3 text-gray-600">{fila.centro}</td>
+                                <td className="py-3 px-3 font-medium text-gray-800">{fila.insumo}</td>
+                                <td className="py-3 px-3 text-right font-mono font-bold text-[#c68a1d] whitespace-nowrap">
+                                  {Number(fila.cantidad).toLocaleString('es-MX')} {fila.unidad_medida}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+                        <Package className="w-8 h-8 text-[#c68a1d] mx-auto mb-2" />
+                        <p className="text-xs font-bold text-gray-700">No hay consumos registrados</p>
+                        <p className="text-[11px] text-gray-400">Los consumos aparecerán aquí al completar mantenimientos con receta.</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
