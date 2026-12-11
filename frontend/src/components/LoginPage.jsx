@@ -43,10 +43,10 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, 
       {/* Capa oscura superpuesta para legibilidad y elegancia visual */}
       <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
 
-      <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-amber-500/30">
+      <div className="relative z-10 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-amber-500/30">
         {/* Encabezado del Formulario con Logo ITZ */}
         <div className="bg-black p-6 text-center text-white relative border-b-4 border-[#e6b520]">
-          <div className="bg-white p-2.5 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md border border-[#c68a1d] max-w-[170px] h-16">
+          <div className="bg-white dark:bg-white p-2.5 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md border border-[#c68a1d] max-w-[170px] h-16">
             <img src={logoITZ} alt="Logo ITZ" className="max-h-full max-w-full object-contain" />
           </div>
           <h1 className="text-xl font-extrabold tracking-tight">

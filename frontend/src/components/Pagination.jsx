@@ -72,7 +72,7 @@ export default function Pagination({
             onClick={() => onPageChange(p)}
             className={`px-3 py-1.5 rounded-lg font-medium transition focus-visible:ring-2 focus-visible:ring-amber-600 outline-none ${
               p === currentPage
-                ? 'bg-[#1c1917] text-white shadow-sm'
+                ? 'bg-[#1c1917] dark:bg-[#e6b520] text-white dark:text-black font-bold shadow-sm'
                 : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
             }`}
           >

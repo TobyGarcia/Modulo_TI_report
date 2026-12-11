@@ -129,3 +129,218 @@
     display: block !important;
   }
 }
+
+/* Tema oscuro global para todas las páginas, modales y tablas (solo pantalla) */
+@media screen {
+  .dark body {
+    background-color: #0a0a0a;
+    color: #f5f5f5;
+  }
+
+  /* Superficies base */
+  .dark .bg-white:not([class*="dark:bg-"]),
+  .dark .bg-white\/95:not([class*="dark:bg-"]),
+  .dark .bg-white\/90:not([class*="dark:bg-"]),
+  .dark .bg-white\/80:not([class*="dark:bg-"]) {
+    background-color: #171717;
+  }
+
+  .dark .bg-gray-50:not([class*="dark:bg-"]),
+  .dark .bg-slate-50:not([class*="dark:bg-"]),
+  .dark .bg-stone-50:not([class*="dark:bg-"]),
+  .dark .bg-neutral-50:not([class*="dark:bg-"]),
+  .dark .bg-gray-50\/50:not([class*="dark:bg-"]),
+  .dark .bg-slate-50\/50:not([class*="dark:bg-"]) {
+    background-color: #111111;
+  }
+
+  .dark .bg-gray-100:not([class*="dark:bg-"]),
+  .dark .bg-slate-100:not([class*="dark:bg-"]),
+  .dark .bg-stone-100:not([class*="dark:bg-"]) {
+    background-color: #262626;
+  }
+
+  .dark .bg-gray-200:not([class*="dark:bg-"]),
+  .dark .bg-slate-200:not([class*="dark:bg-"]) {
+    background-color: #303030;
+  }
+
+  /* Superficies suaves de estado/badges */
+  .dark .bg-amber-50:not([class*="dark:bg-"]),
+  .dark .bg-amber-50\/80:not([class*="dark:bg-"]),
+  .dark .bg-amber-50\/50:not([class*="dark:bg-"]),
+  .dark .bg-amber-50\/40:not([class*="dark:bg-"]) {
+    background-color: rgba(180, 83, 9, 0.16);
+  }
+
+  .dark .bg-amber-100:not([class*="dark:bg-"]),
+  .dark .bg-amber-100\/70:not([class*="dark:bg-"]) {
+    background-color: rgba(180, 83, 9, 0.24);
+  }
+
+  .dark .bg-blue-50:not([class*="dark:bg-"]),
+  .dark .bg-blue-50\/50:not([class*="dark:bg-"]) {
+    background-color: rgba(37, 99, 235, 0.16);
+  }
+
+  .dark .bg-blue-100:not([class*="dark:bg-"]),
+  .dark .bg-blue-100\/70:not([class*="dark:bg-"]) {
+    background-color: rgba(37, 99, 235, 0.24);
+  }
+
+  .dark .bg-emerald-50:not([class*="dark:bg-"]),
+  .dark .bg-emerald-50\/50:not([class*="dark:bg-"]),
+  .dark .bg-green-50:not([class*="dark:bg-"]) {
+    background-color: rgba(5, 150, 105, 0.16);
+  }
+
+  .dark .bg-emerald-100:not([class*="dark:bg-"]),
+  .dark .bg-emerald-100\/70:not([class*="dark:bg-"]),
+  .dark .bg-green-100:not([class*="dark:bg-"]) {
+    background-color: rgba(5, 150, 105, 0.24);
+  }
+
+  .dark .bg-indigo-50:not([class*="dark:bg-"]),
+  .dark .bg-indigo-50\/50:not([class*="dark:bg-"]) {
+    background-color: rgba(79, 70, 229, 0.18);
+  }
+
+  .dark .bg-red-50:not([class*="dark:bg-"]),
+  .dark .bg-red-100:not([class*="dark:bg-"]),
+  .dark .bg-red-100\/80:not([class*="dark:bg-"]) {
+    background-color: rgba(220, 38, 38, 0.18);
+  }
+
+  /* Textos */
+  .dark .text-gray-900:not([class*="dark:text-"]),
+  .dark .text-slate-900:not([class*="dark:text-"]),
+  .dark .text-stone-900:not([class*="dark:text-"]),
+  .dark .text-neutral-900:not([class*="dark:text-"]) {
+    color: #f5f5f5;
+  }
+
+  .dark .text-gray-800:not([class*="dark:text-"]),
+  .dark .text-slate-800:not([class*="dark:text-"]),
+  .dark .text-stone-800:not([class*="dark:text-"]) {
+    color: #e5e5e5;
+  }
+
+  .dark .text-gray-700:not([class*="dark:text-"]),
+  .dark .text-slate-700:not([class*="dark:text-"]),
+  .dark .text-stone-700:not([class*="dark:text-"]) {
+    color: #d4d4d4;
+  }
+
+  .dark .text-gray-600:not([class*="dark:text-"]),
+  .dark .text-slate-600:not([class*="dark:text-"]),
+  .dark .text-stone-600:not([class*="dark:text-"]) {
+    color: #a3a3a3;
+  }
+
+  .dark .text-gray-500:not([class*="dark:text-"]),
+  .dark .text-slate-500:not([class*="dark:text-"]) {
+    color: #a3a3a3;
+  }
+
+  .dark .text-gray-400:not([class*="dark:text-"]),
+  .dark .text-slate-400:not([class*="dark:text-"]) {
+    color: #737373;
+  }
+
+  .dark .text-amber-950:not([class*="dark:text-"]),
+  .dark .text-amber-900:not([class*="dark:text-"]),
+  .dark .text-amber-800:not([class*="dark:text-"]) {
+    color: #fcd34d;
+  }
+
+  .dark .text-blue-900:not([class*="dark:text-"]),
+  .dark .text-blue-800:not([class*="dark:text-"]),
+  .dark .text-blue-700:not([class*="dark:text-"]) {
+    color: #93c5fd;
+  }
+
+  .dark .text-emerald-900:not([class*="dark:text-"]),
+  .dark .text-emerald-800:not([class*="dark:text-"]),
+  .dark .text-emerald-700:not([class*="dark:text-"]),
+  .dark .text-green-800:not([class*="dark:text-"]),
+  .dark .text-green-700:not([class*="dark:text-"]) {
+    color: #6ee7b7;
+  }
+
+  .dark .text-indigo-900:not([class*="dark:text-"]),
+  .dark .text-indigo-800:not([class*="dark:text-"]) {
+    color: #a5b4fc;
+  }
+
+  .dark .text-red-900:not([class*="dark:text-"]),
+  .dark .text-red-700:not([class*="dark:text-"]),
+  .dark .text-red-600:not([class*="dark:text-"]) {
+    color: #fca5a5;
+  }
+
+  /* Bordes y divisores */
+  .dark .border:not([class*="dark:border-"]),
+  .dark .border-t:not([class*="dark:border-"]),
+  .dark .border-b:not([class*="dark:border-"]),
+  .dark .border-l:not([class*="dark:border-"]),
+  .dark .border-r:not([class*="dark:border-"]),
+  .dark .border-gray-100:not([class*="dark:border-"]),
+  .dark .border-gray-200:not([class*="dark:border-"]),
+  .dark .border-gray-300:not([class*="dark:border-"]),
+  .dark .border-slate-100:not([class*="dark:border-"]),
+  .dark .border-slate-200:not([class*="dark:border-"]),
+  .dark .border-slate-300:not([class*="dark:border-"]) {
+    border-color: #262626;
+  }
+
+  .dark .border-amber-100:not([class*="dark:border-"]),
+  .dark .border-amber-200:not([class*="dark:border-"]) {
+    border-color: rgba(217, 119, 6, 0.35);
+  }
+
+  .dark .border-blue-200:not([class*="dark:border-"]) {
+    border-color: rgba(37, 99, 235, 0.35);
+  }
+
+  .dark .border-emerald-200:not([class*="dark:border-"]) {
+    border-color: rgba(5, 150, 105, 0.35);
+  }
+
+  .dark .border-red-200:not([class*="dark:border-"]) {
+    border-color: rgba(220, 38, 38, 0.35);
+  }
+
+  .dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+  .dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]),
+  .dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #262626;
+  }
+
+  /* Estados hover */
+  .dark .hover\:bg-gray-50:hover:not([class*="dark:hover:bg-"]),
+  .dark .hover\:bg-slate-50:hover:not([class*="dark:hover:bg-"]),
+  .dark .hover\:bg-gray-100:hover:not([class*="dark:hover:bg-"]),
+  .dark .hover\:bg-slate-100:hover:not([class*="dark:hover:bg-"]) {
+    background-color: #262626;
+  }
+
+  .dark .hover\:bg-amber-50:hover:not([class*="dark:hover:bg-"]),
+  .dark .hover\:bg-amber-50\/40:hover:not([class*="dark:hover:bg-"]),
+  .dark .hover\:bg-amber-100:hover:not([class*="dark:hover:bg-"]) {
+    background-color: rgba(180, 83, 9, 0.2);
+  }
+
+  /* Controles de formulario */
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([class*="dark:bg-"]),
+  .dark select:not([class*="dark:bg-"]),
+  .dark textarea:not([class*="dark:bg-"]) {
+    background-color: #111111;
+    color: #f5f5f5;
+    border-color: #3f3f46;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: #737373;
+  }
+}
