@@ -451,20 +451,20 @@ export default function InsumosView({ token: tokenProp, user }) {
   // RENDERIZADO
   // -------------------------------------------------------------
   return (
-    <div className="p-4 lg:p-6 space-y-6 max-w-[1600px] mx-auto">
+    <div className="insumos-theme p-4 lg:p-6 space-y-6 max-w-[1600px] mx-auto">
       {/* Encabezado Principal */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-neutral-900 via-neutral-900 to-black p-6 rounded-2xl border border-amber-900/40 shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-gradient-to-r dark:from-neutral-900 dark:via-neutral-900 dark:to-black p-6 rounded-2xl border border-gray-200 dark:border-amber-900/40 shadow-sm dark:shadow-xl">
         <div className="flex items-center space-x-4">
           <div className="bg-[#e6b520] p-3 rounded-2xl text-black shadow-lg shadow-amber-500/20">
             <Package className="w-7 h-7 stroke-[2.5]" />
           </div>
           <div>
-            <h1 className="text-2xl font-black tracking-tight text-white flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white flex flex-wrap items-center gap-2">
               Inventario de Insumos
-              <span className="text-[#e6b520] text-sm font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30">Control & Recetas</span>
+              <span className="text-amber-800 dark:text-[#e6b520] text-sm font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">Control & Recetas</span>
               <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#e6b520] text-black shadow-sm">Beta</span>
             </h1>
-            <p className="text-xs text-neutral-400 font-medium mt-0.5">
+            <p className="text-xs text-gray-500 dark:text-neutral-400 font-medium mt-0.5">
               Administración de materiales, recetas de mantenimiento y control de consumos por área.
             </p>
           </div>

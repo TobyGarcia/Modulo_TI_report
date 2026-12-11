@@ -262,6 +262,7 @@
   .dark .text-amber-950:not([class*="dark:text-"]),
   .dark .text-amber-900:not([class*="dark:text-"]),
   .dark .text-amber-800:not([class*="dark:text-"]),
+  .dark .text-amber-700:not([class*="dark:text-"]),
   .dark .text-\[\#96640e\]:not([class*="dark:text-"]),
   .dark .text-\[\#78350f\]:not([class*="dark:text-"]),
   .dark .text-\[\#b45309\]:not([class*="dark:text-"]) {
@@ -349,8 +350,13 @@
 
   .dark .hover\:bg-amber-50:hover:not([class*="dark:hover:bg-"]),
   .dark .hover\:bg-amber-50\/40:hover:not([class*="dark:hover:bg-"]),
+  .dark .hover\:bg-amber-50\/30:hover:not([class*="dark:hover:bg-"]),
   .dark .hover\:bg-amber-100:hover:not([class*="dark:hover:bg-"]) {
     background-color: rgba(180, 83, 9, 0.2);
+  }
+
+  .dark .hover\:text-black:hover:not([class*="dark:hover:text-"]) {
+    color: #ffffff;
   }
 
   /* Controles de formulario */
@@ -365,5 +371,79 @@
   .dark input::placeholder,
   .dark textarea::placeholder {
     color: #737373;
+  }
+
+  /* Adaptación a modo claro para el módulo de Insumos (diseñado originalmente en dark) */
+  html:not(.dark) .insumos-theme .bg-neutral-900,
+  html:not(.dark) .insumos-theme .bg-neutral-900\/80 {
+    background-color: #ffffff;
+  }
+
+  html:not(.dark) .insumos-theme .bg-neutral-950 {
+    background-color: #f9fafb;
+  }
+
+  html:not(.dark) .insumos-theme .bg-neutral-800 {
+    background-color: #f3f4f6;
+  }
+
+  html:not(.dark) .insumos-theme .bg-black\/80,
+  html:not(.dark) .insumos-theme .bg-black\/60,
+  html:not(.dark) .insumos-theme .bg-amber-950\/80 {
+    background-color: #fef3c7;
+  }
+
+  html:not(.dark) .insumos-theme .text-white:not(.bg-red-600):not(.bg-amber-800):not(.bg-black) {
+    color: #111827;
+  }
+
+  html:not(.dark) .insumos-theme .text-neutral-300 {
+    color: #374151;
+  }
+
+  html:not(.dark) .insumos-theme .text-neutral-400 {
+    color: #4b5563;
+  }
+
+  html:not(.dark) .insumos-theme .text-neutral-500 {
+    color: #6b7280;
+  }
+
+  html:not(.dark) .insumos-theme .text-amber-400 {
+    color: #b45309;
+  }
+
+  html:not(.dark) .insumos-theme .text-red-400 {
+    color: #dc2626;
+  }
+
+  html:not(.dark) .insumos-theme .border-neutral-800,
+  html:not(.dark) .insumos-theme .border-neutral-850,
+  html:not(.dark) .insumos-theme .border-neutral-700 {
+    border-color: #e5e7eb;
+  }
+
+  html:not(.dark) .insumos-theme .border-amber-800,
+  html:not(.dark) .insumos-theme .border-amber-800\/60 {
+    border-color: #fcd34d;
+  }
+
+  html:not(.dark) .insumos-theme .divide-neutral-800 > :not([hidden]) ~ :not([hidden]) {
+    border-color: #e5e7eb;
+  }
+
+  html:not(.dark) .insumos-theme .hover\:bg-neutral-800:hover,
+  html:not(.dark) .insumos-theme .hover\:bg-neutral-800\/50:hover,
+  html:not(.dark) .insumos-theme .hover\:bg-neutral-800\/40:hover,
+  html:not(.dark) .insumos-theme .hover\:bg-neutral-700:hover {
+    background-color: #f3f4f6;
+  }
+
+  html:not(.dark) .insumos-theme .hover\:text-white:hover {
+    color: #111827;
+  }
+
+  html:not(.dark) .insumos-theme .hover\:bg-amber-900\/80:hover {
+    background-color: #fde68a;
   }
 }
