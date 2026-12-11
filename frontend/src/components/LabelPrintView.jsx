@@ -110,8 +110,11 @@ export default function LabelPrintView({ selectedEquipments, networkIp, onBack }
 
       {/* Grilla de Etiquetas Modernas con Degradados (Optimizado para Impresión) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 print:grid-cols-4 print:gap-3">
-        {selectedEquipments.map((equipo) => {
-          const qrUrl = `${baseUrl}/scan/${equipo.id}`;
+        {selectedEquipments
+          .filter((eq) => /^[A-Z]{6}[A-Z0-9]{2,12}$/.test(String(eq.hostname || '').trim().toUpperCase()))
+          .map((equipo) => {
+          const hostname = String(equipo.hostname || '').trim().toUpperCase();
+          const qrUrl = `${baseUrl}/scan/${encodeURIComponent(hostname)}`;
           const empresaKey = (equipo.empresa || 'ITZ').trim().toUpperCase();
           const logoSrc = logoMap[empresaKey] || logoMap.ITZ;
           const colors = empresaColors[empresaKey] || empresaColors.ITZ;
@@ -148,8 +151,13 @@ export default function LabelPrintView({ selectedEquipments, networkIp, onBack }
                 />
               </div>
 
+              {/* Hostname visible como identificador principal del QR */}
+              <div className="mt-2 px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-extrabold text-black tracking-wide text-center">
+                {hostname}
+              </div>
+
               {/* Insignia con Número de Serie */}
-              <div className="mt-2.5 bg-gray-100 border border-gray-300 px-2.5 py-0.5 rounded-lg text-[10px] font-mono font-bold text-gray-800 print:text-black tracking-tight text-center shadow-2xs">
+              <div className="mt-1 bg-gray-100 border border-gray-300 px-2.5 py-0.5 rounded-lg text-[9px] font-mono font-bold text-gray-700 print:text-black tracking-tight text-center shadow-2xs">
                 S/N: {equipo.serial || 'N/A'}
               </div>
             </div>

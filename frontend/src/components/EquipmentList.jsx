@@ -257,13 +257,60 @@ export default function EquipmentList({
 
   const effectiveBaseUrl = getEffectiveBaseUrl();
 
-  const getQrUrlForEquipment = (equipoId) => {
-    return `${effectiveBaseUrl}/scan/${equipoId}`;
+  const QR_HOSTNAME_REGEX = /^[A-Z]{6}[A-Z0-9]{2,12}$/;
+
+  const validateQrEligibility = (equipo) => {
+    const tipoId = Number(equipo?.tipo_equipo_id || 0);
+    const tipoNombre = String(equipo?.tipo_equipo_nombre || equipo?.tipo_equipo || '').toLowerCase();
+    const isComputo =
+      tipoId === 1 ||
+      tipoId === 6 ||
+      (!tipoId && !tipoNombre) ||
+      /c[oó]mputo|servidor|nas|laptop|workstation/i.test(tipoNombre);
+    if (!isComputo) {
+      return { valid: false, reason: 'Sólo los equipos de cómputo pueden generar código QR.' };
+    }
+    const hostname = String(equipo?.hostname || '').trim().toUpperCase();
+    if (!QR_HOSTNAME_REGEX.test(hostname)) {
+      return {
+        valid: false,
+        reason: 'El Hostname debe tener 3 letras de empresa + 3 letras de ciudad + iniciales (ej. ITZCAMACHA).'
+      };
+    }
+    return { valid: true, hostname };
+  };
+
+  const getQrUrlForEquipment = (equipo) => {
+    const hostname = String(equipo?.hostname || '').trim().toUpperCase();
+    return `${effectiveBaseUrl}/scan/${encodeURIComponent(hostname)}`;
+  };
+
+  const handleOpenQrModal = (equipo) => {
+    const check = validateQrEligibility(equipo);
+    if (!check.valid) {
+      dialog.alert(check.reason, { title: 'Hostname requerido para QR', variant: 'warning' });
+      return;
+    }
+    setQrModalEquipo({ ...equipo, hostname: check.hostname });
   };
 
   const handlePrintSelected = () => {
     const selectedList = equipments.filter(eq => selectedIds.includes(eq.id));
-    onPrintLabelsClick(selectedList, effectiveBaseUrl);
+    const validList = selectedList.filter(eq => validateQrEligibility(eq).valid);
+    if (validList.length === 0) {
+      dialog.alert(
+        'Ninguno de los equipos seleccionados es de cómputo con Hostname válido (ej. ITZCAMACHA).',
+        { title: 'Sin equipos válidos para QR', variant: 'warning' }
+      );
+      return;
+    }
+    if (validList.length < selectedList.length) {
+      dialog.alert(
+        `Se imprimirán ${validList.length} etiquetas. Se omitieron ${selectedList.length - validList.length} equipos por no ser de cómputo o no tener Hostname válido (ej. ITZCAMACHA).`,
+        { title: 'Filtro de QR aplicado', variant: 'info' }
+      );
+    }
+    onPrintLabelsClick(validList, effectiveBaseUrl);
   };
 
   const openDetail = async (equipment) => {
@@ -626,7 +673,7 @@ export default function EquipmentList({
 
                           {baja.equipo_id && (
                             <button
-                              onClick={() => setQrModalEquipo({ id: baja.equipo_id, hostname: baja.hostname, serial: baja.serial })}
+                              onClick={() => handleOpenQrModal({ id: baja.equipo_id, hostname: baja.hostname, serial: baja.serial, tipo_equipo_id: baja.tipo_equipo_id })}
                               className="p-1.5 text-amber-800 hover:bg-amber-100 rounded-lg transition"
                               title="Ver Código QR"
                             >
@@ -732,6 +779,22 @@ export default function EquipmentList({
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center space-x-1.5">
                           <button
+                            onClick={() => handleOpenQrModal(eq)}
+                            className={`p-1.5 rounded-lg transition ${
+                              validateQrEligibility(eq).valid
+                                ? 'text-amber-800 hover:bg-amber-100'
+                                : 'text-gray-300 hover:bg-gray-100'
+                            }`}
+                            title={
+                              validateQrEligibility(eq).valid
+                                ? `Generar QR (${String(eq.hostname).trim().toUpperCase()})`
+                                : validateQrEligibility(eq).reason
+                            }
+                          >
+                            <QrCode className="w-4 h-4" />
+                          </button>
+
+                          <button
                             onClick={() => openDetail(eq)}
                             className="p-1.5 text-amber-800 hover:bg-amber-100 rounded-lg transition"
                             title="Ver información del equipo"
@@ -828,18 +891,21 @@ export default function EquipmentList({
               ✕
             </button>
             <h3 id="qr-preview-modal-title" className="text-lg font-bold text-gray-800">Código QR del Equipo</h3>
-            <p className="text-xs text-gray-500 font-mono">{qrModalEquipo.hostname} ({qrModalEquipo.serial})</p>
+            <div className="inline-block px-3 py-1 bg-amber-100 text-amber-950 rounded-lg font-mono font-extrabold text-sm tracking-wide">
+              {String(qrModalEquipo.hostname || '').trim().toUpperCase()}
+            </div>
+            <p className="text-xs text-gray-500 font-mono">S/N: {qrModalEquipo.serial || 'N/A'}</p>
 
             <div className="bg-white p-4 border rounded-xl inline-block shadow-inner">
               <QRCodeSVG
-                value={getQrUrlForEquipment(qrModalEquipo.id)}
+                value={getQrUrlForEquipment(qrModalEquipo)}
                 size={180}
                 level="M"
               />
             </div>
 
             <p className="text-xs text-amber-950 font-semibold break-all bg-amber-50 p-2.5 rounded-xl border border-amber-100 font-mono">
-              {getQrUrlForEquipment(qrModalEquipo.id)}
+              {getQrUrlForEquipment(qrModalEquipo)}
             </p>
 
             <button

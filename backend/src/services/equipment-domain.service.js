@@ -238,8 +238,36 @@ async function syncEquipmentDomainTables(dbClient, equipoRow, extraMeta = {}) {
   return classification;
 }
 
+const QR_HOSTNAME_REGEX = /^[A-Z]{6}[A-Z0-9]{2,12}$/;
+
+/**
+ * Valida si un equipo puede generar código QR:
+ * - Debe pertenecer al dominio 'computo' (Equipos de Cómputo / Servidor / NAS).
+ * - Debe tener Hostname obligatorio de 3 letras empresa + 3 letras ciudad + iniciales (ej. ITZCAMACHA).
+ */
+function validateQrHostname(equipo = {}) {
+  const { dominio } = classifyEquipmentDomain(equipo);
+  if (dominio !== 'computo') {
+    return {
+      valid: false,
+      hostname: '',
+      reason: 'Sólo los equipos de cómputo pueden generar código QR.'
+    };
+  }
+  const hostname = String(equipo.hostname || '').trim().toUpperCase();
+  if (!QR_HOSTNAME_REGEX.test(hostname)) {
+    return {
+      valid: false,
+      hostname,
+      reason: 'El Hostname debe cumplir el formato obligatorio: 3 letras empresa + 3 letras ciudad + iniciales (ej. ITZCAMACHA).'
+    };
+  }
+  return { valid: true, hostname, reason: '' };
+}
+
 module.exports = {
   classifyEquipmentDomain,
+  validateQrHostname,
   ensureDomainTables,
   syncEquipmentDomainTables
 };

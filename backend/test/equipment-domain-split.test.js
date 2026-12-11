@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyEquipmentDomain } = require('../src/services/equipment-domain.service');
+const { classifyEquipmentDomain, validateQrHostname } = require('../src/services/equipment-domain.service');
 
 test('clasifica laptops, miniPC, workstations y servers en equipos_computo', () => {
   assert.deepEqual(
@@ -49,5 +49,24 @@ test('clasifica impresoras, monitores, redes, vigilancia, celulares y UPS en equ
   assert.deepEqual(
     classifyEquipmentDomain({ tipo_equipo_id: 9, modelo: 'DH-IPC-B1E20' }),
     { dominio: 'miscelaneos', subtipo: 'Vigilancia' }
+  );
+});
+
+test('validateQrHostname permite sólo equipos de cómputo con formato EMP+CIU+INICIALES', () => {
+  assert.deepEqual(
+    validateQrHostname({ tipo_equipo_id: 1, hostname: ' itzcamacha ' }),
+    { valid: true, hostname: 'ITZCAMACHA', reason: '' }
+  );
+  assert.equal(
+    validateQrHostname({ tipo_equipo_id: 1, hostname: 'DESKTOP-ABC123' }).valid,
+    false
+  );
+  assert.equal(
+    validateQrHostname({ tipo_equipo_id: 1, hostname: '' }).valid,
+    false
+  );
+  assert.equal(
+    validateQrHostname({ tipo_equipo_id: 2, hostname: 'ITZCAMACHA' }).valid,
+    false
   );
 });

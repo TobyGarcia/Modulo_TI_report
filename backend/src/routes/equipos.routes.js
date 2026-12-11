@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const pool = require('../config/db');
 const { parseExcelBuffer, buildInventoryWorkbook, analyzeImportDuplicates } = require('../services/excel.service');
-const { classifyEquipmentDomain, ensureDomainTables, syncEquipmentDomainTables } = require('../services/equipment-domain.service');
+const { classifyEquipmentDomain, validateQrHostname, ensureDomainTables, syncEquipmentDomainTables } = require('../services/equipment-domain.service');
 const { generateQRDataUrl, getLocalIpAddress, getQrBaseUrl } = require('../services/qr.service');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { saveDetail, quoteIdentifier, tableName } = require('../services/category-schema.service');
@@ -359,7 +359,10 @@ router.get('/:identifier', authenticateToken, authorizeRoles('admin', 'superviso
     if (!isNaN(identifier)) {
       result = await pool.query(`${baseQuery} WHERE e.id = $1`, [parseInt(identifier, 10)]);
     } else {
-      result = await pool.query(`${baseQuery} WHERE e.serial = $1 OR e.hostname = $1`, [identifier]);
+      result = await pool.query(
+        `${baseQuery} WHERE UPPER(TRIM(COALESCE(e.hostname, ''))) = UPPER(TRIM($1)) OR UPPER(TRIM(COALESCE(e.serial, ''))) = UPPER(TRIM($1))`,
+        [identifier]
+      );
     }
 
     if (result.rows.length === 0) {
@@ -385,14 +388,19 @@ router.get('/:id/qr', authenticateToken, authorizeRoles('admin', 'supervisor', '
     }
 
     const equipo = result.rows[0];
+    const qrValidation = validateQrHostname(equipo);
+    if (!qrValidation.valid) {
+      return res.status(400).json({ error: qrValidation.reason });
+    }
+
     const baseUrl = getQrBaseUrl(host);
     if (!baseUrl) {
       return res.status(503).json({ error: 'Configura una URL pública válida para generar códigos QR' });
     }
-    const targetUrl = `${baseUrl}/scan/${encodeURIComponent(equipo.id)}`;
+    const targetUrl = `${baseUrl}/scan/${encodeURIComponent(qrValidation.hostname)}`;
 
     const qrDataUrl = await generateQRDataUrl(targetUrl);
-    res.json({ qrDataUrl, targetUrl, equipo });
+    res.json({ qrDataUrl, targetUrl, equipo, hostname: qrValidation.hostname });
   } catch (err) {
     console.error('Error al generar código QR:', err);
     res.status(500).json({ error: 'Error al generar código QR' });
