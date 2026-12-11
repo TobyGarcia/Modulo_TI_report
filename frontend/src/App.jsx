@@ -10,12 +10,10 @@ import ScanResultView from './components/ScanResultView';
 import BitacoraView from './components/BitacoraView';
 import EmployeeManagement from './components/EmployeeManagement';
 import SalidasView from './components/SalidasView';
-import M365View from './components/M365View';
 import CatalogosView from './components/CatalogosView';
 import DashboardView from './components/DashboardView';
 import InsumosView from './components/InsumosView';
 import TicketsManagementView from './components/TicketsManagementView';
-import RemoteBetaView from './components/RemoteBetaView';
 
 // PWAs
 import ClientPortal from './components/pwa/ClientPortal';
@@ -569,12 +567,6 @@ export default function App() {
           )}
           {activeTab === 'salidas' && (
             <SalidasView token={token} currentUser={user} />
-          )}
-          {activeTab === 'm365' && (
-            <M365View token={token} currentUser={user} />
-          )}
-          {activeTab === 'remote-beta' && user?.role === 'admin' && (
-            <RemoteBetaView token={token} />
           )}
         </ErrorBoundary>
       </main>

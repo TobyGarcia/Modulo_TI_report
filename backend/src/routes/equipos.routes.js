@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const pool = require('../config/db');
 const { parseExcelBuffer, buildInventoryWorkbook, analyzeImportDuplicates } = require('../services/excel.service');
+const { classifyEquipmentDomain, ensureDomainTables, syncEquipmentDomainTables } = require('../services/equipment-domain.service');
 const { generateQRDataUrl, getLocalIpAddress, getQrBaseUrl } = require('../services/qr.service');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { saveDetail, quoteIdentifier, tableName } = require('../services/category-schema.service');
@@ -168,10 +169,10 @@ router.get('/public/:id', authenticateToken, authorizeRoles('admin', 'supervisor
 
 // --- Rutas Protegidas (Exclusivas para Personal de TI Autenticado) ---
 
-// Listar equipos con opción de búsqueda y filtro por estado y catálogos (Protegido)
+// Listar equipos con opción de búsqueda y filtro por estado, dominio (computo|miscelaneos) y catálogos (Protegido)
 router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
-    const { q, estado_id, tipo_equipo_id, empresa, ciudad, area, incluir_bajas } = req.query;
+    const { q, estado_id, tipo_equipo_id, empresa, ciudad, area, incluir_bajas, dominio } = req.query;
     let query = `
       SELECT e.*, 
              emp.nombre as empleado_nombre, emp.area as empleado_area, emp.empresa as empleado_empresa,
@@ -184,6 +185,12 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
     `;
     let conditions = [];
     let params = [];
+
+    if (dominio === 'computo') {
+      conditions.push(`COALESCE(e.tipo_equipo_id, 1) IN (1, 6)`);
+    } else if (dominio === 'miscelaneos') {
+      conditions.push(`COALESCE(e.tipo_equipo_id, 1) NOT IN (1, 6)`);
+    }
 
     if (q) {
       params.push(`%${q}%`);
@@ -237,6 +244,30 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
   } catch (err) {
     console.error('Error al consultar equipos:', err);
     res.status(500).json({ error: 'Error al obtener la lista de equipos' });
+  }
+});
+
+// Consultar directamente la tabla aislada de Equipos de Cómputo (Laptops, MiniPC, Workstation, Server)
+router.get('/computo', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    await ensureDomainTables(pool);
+    const result = await pool.query('SELECT * FROM equipos_computo ORDER BY equipo_id DESC');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error al consultar equipos_computo:', err);
+    res.status(500).json({ error: 'Error al consultar la tabla equipos_computo' });
+  }
+});
+
+// Consultar directamente la tabla aislada de Misceláneos
+router.get('/miscelaneos', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    await ensureDomainTables(pool);
+    const result = await pool.query('SELECT * FROM equipos_miscelaneos ORDER BY equipo_id DESC');
+    res.json(result.rows);
+  } catch (err) {
+    console.error('Error al consultar equipos_miscelaneos:', err);
+    res.status(500).json({ error: 'Error al consultar la tabla equipos_miscelaneos' });
   }
 });
 
@@ -429,6 +460,7 @@ router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async
 
     const result = await pool.query(query, values);
     await saveCategoryAttributes(pool, targetTipoEquipoId, result.rows[0].id, categoryValues);
+    await syncEquipmentDomainTables(pool, result.rows[0]);
     res.status(201).json(await attachCategoryAttributes(pool, result.rows[0]));
   } catch (err) {
     console.error('Error al crear equipo:', err);
@@ -460,6 +492,8 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
 
     let insertedCount = 0;
     let updatedCount = 0;
+    let computoCount = 0;
+    let miscelaneosCount = 0;
     const omittedDuplicates = [];
 
     const resolveEmployee = async (personalAsignado, area, empresa) => {
@@ -484,9 +518,19 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
       if (record.estado && estadoByName.has(record.estado.trim().toLowerCase())) {
         stId = estadoByName.get(record.estado.trim().toLowerCase());
       }
-      let targetTipoEquipoId = record.tipo_equipo_id ? parseInt(record.tipo_equipo_id, 10) : 1;
-      if (!record.tipo_equipo_id && record.tipo_equipo && tipoByName.has(record.tipo_equipo.trim().toLowerCase())) {
+      let targetTipoEquipoId = record.tipo_equipo_id ? parseInt(record.tipo_equipo_id, 10) : null;
+      if (!targetTipoEquipoId && record.tipo_equipo && tipoByName.has(record.tipo_equipo.trim().toLowerCase())) {
         targetTipoEquipoId = tipoByName.get(record.tipo_equipo.trim().toLowerCase());
+      }
+      if (!targetTipoEquipoId) {
+        const autoClass = classifyEquipmentDomain(record);
+        if (autoClass.dominio === 'computo') {
+          targetTipoEquipoId = autoClass.subtipo === 'NAS / Almacenamiento' ? 6 : 1;
+        } else if (autoClass.subtipo && tipoByName.has(autoClass.subtipo.toLowerCase())) {
+          targetTipoEquipoId = tipoByName.get(autoClass.subtipo.toLowerCase());
+        } else {
+          targetTipoEquipoId = 5; // Periféricos y Accesorios por defecto para misceláneos sin tipo
+        }
       }
 
       let bitLocker = { enabled: false, identificador: null, clave: null };
@@ -590,6 +634,9 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
       const inserted = await client.query(insertQuery, values);
       await saveCategoryAttributes(client, f.targetTipoEquipoId, inserted.rows[0].id, f);
       await ensureBajaRecordForImport(inserted.rows[0].id, f);
+      const cls = await syncEquipmentDomainTables(client, { ...f, id: inserted.rows[0].id, tipo_equipo_id: f.targetTipoEquipoId, estado_id: f.stId, bitlocker_habilitado: f.bitLocker.enabled, bitlocker_identificador: f.bitLocker.identificador, bitlocker_clave: f.bitLocker.clave }, { tipo_equipo: record.tipo_equipo });
+      if (cls.dominio === 'computo') computoCount++;
+      else miscelaneosCount++;
       insertedCount++;
     }
 
@@ -598,15 +645,35 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
         const f = await resolveRecordFields(dup.record);
         const updateQuery = `
           UPDATE equipos SET
-            item = $1, personal_asignado = $2, empleado_id = $3, estado_id = $4, tipo_equipo_id = $5,
-            empresa = $6, ciudad = $7, area = $8, hostname = $9, marca = $10, modelo = $11,
-            so = $12, cpu = $13, ram_capacidad = $14, disco_capacidad = $15, gpu_tipo = $16,
-            gpu_modelo = $17, estado_fisico = $18, mac_wifi = $19, uso_recomendado = $20,
-            observaciones = $21, bitlocker_habilitado = $22, bitlocker_identificador = $23,
-            bitlocker_clave = $24, updated_at = CURRENT_TIMESTAMP
-          WHERE id = $25;
+            item = COALESCE($1, item),
+            personal_asignado = COALESCE($2, personal_asignado),
+            empleado_id = COALESCE($3, empleado_id),
+            estado_id = COALESCE($4, estado_id),
+            tipo_equipo_id = COALESCE($5, tipo_equipo_id),
+            empresa = COALESCE($6, empresa),
+            ciudad = COALESCE($7, ciudad),
+            area = COALESCE($8, area),
+            hostname = COALESCE($9, hostname),
+            marca = COALESCE($10, marca),
+            modelo = COALESCE($11, modelo),
+            so = COALESCE($12, so),
+            cpu = COALESCE($13, cpu),
+            ram_capacidad = COALESCE($14, ram_capacidad),
+            disco_capacidad = COALESCE($15, disco_capacidad),
+            gpu_tipo = COALESCE($16, gpu_tipo),
+            gpu_modelo = COALESCE($17, gpu_modelo),
+            estado_fisico = COALESCE($18, estado_fisico),
+            mac_wifi = COALESCE($19, mac_wifi),
+            uso_recomendado = COALESCE($20, uso_recomendado),
+            observaciones = COALESCE($21, observaciones),
+            bitlocker_habilitado = CASE WHEN $22::boolean THEN TRUE ELSE bitlocker_habilitado END,
+            bitlocker_identificador = COALESCE($23, bitlocker_identificador),
+            bitlocker_clave = COALESCE($24, bitlocker_clave),
+            updated_at = CURRENT_TIMESTAMP
+          WHERE id = $25
+          RETURNING *;
         `;
-        await client.query(updateQuery, [
+        const updatedRes = await client.query(updateQuery, [
           f.item, f.pAsignado, f.empId, f.stId, f.targetTipoEquipoId,
           f.empresa, f.ciudad, f.area, f.hostname, f.marca, f.modelo,
           f.so, f.cpu, f.ram_capacidad, f.disco_capacidad, f.gpu_tipo,
@@ -614,8 +681,12 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
           f.observaciones, f.bitLocker.enabled, f.bitLocker.identificador,
           f.bitLocker.clave, dup.matchedId
         ]);
-        await saveCategoryAttributes(client, f.targetTipoEquipoId, dup.matchedId, f);
+        const updatedRow = updatedRes.rows[0];
+        await saveCategoryAttributes(client, updatedRow.tipo_equipo_id || f.targetTipoEquipoId, dup.matchedId, updatedRow);
         await ensureBajaRecordForImport(dup.matchedId, f);
+        const cls = await syncEquipmentDomainTables(client, updatedRow, { tipo_equipo: dup.record.tipo_equipo });
+        if (cls.dominio === 'computo') computoCount++;
+        else miscelaneosCount++;
         updatedCount++;
       } else {
         omittedDuplicates.push({
@@ -637,6 +708,10 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
       actualizados: updatedCount,
       omitidosDuplicados: omittedDuplicates.length,
       omitidosInvalidos: skippedInvalid.length,
+      clasificacion: {
+        computo: computoCount,
+        miscelaneos: miscelaneosCount
+      },
       duplicadosDetalle: omittedDuplicates.slice(0, 100)
     });
   } catch (err) {
@@ -708,6 +783,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor'), asy
 
     const updatedEquipo = result.rows[0];
     await saveCategoryAttributes(pool, targetTipoEquipoId, updatedEquipo.id, categoryValues);
+    await syncEquipmentDomainTables(pool, updatedEquipo);
 
     // Registrar en asignaciones si el equipo fue asignado a un empleado
     if (targetEmpleadoId) {

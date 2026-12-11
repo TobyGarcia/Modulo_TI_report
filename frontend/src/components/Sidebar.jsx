@@ -7,15 +7,13 @@ import {
   ClipboardList,
   UserPlus,
   ExternalLink,
-  Mail,
   FolderTree,
   Package,
   Menu,
   X,
   ChevronLeft,
   ChevronRight,
-  Ticket,
-  Terminal
+  Ticket
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -40,10 +38,6 @@ export default function Sidebar({
     { id: 'empleados', label: 'Personal', icon: UserPlus },
     { id: 'agenda', label: 'Agenda', icon: ClipboardList },
     { id: 'bitacora', label: 'Bitácora mensual', icon: ClipboardList },
-    { id: 'm365', label: 'Cuentas M365', icon: Mail },
-    ...(user?.role === 'admin'
-      ? [{ id: 'remote-beta', label: 'Remoto SSH (Beta)', icon: Terminal }]
-      : []),
   ];
 
   const handleSelectTab = (tabId) => {

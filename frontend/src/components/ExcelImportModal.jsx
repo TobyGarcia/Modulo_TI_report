@@ -219,6 +219,19 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                 </div>
               </div>
 
+              {result.clasificacion && (
+                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-700 grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="block text-slate-500">Tabla Cómputo (Laptops/MiniPC/WS/Server)</span>
+                    <span className="text-sm font-bold text-slate-900">{result.clasificacion.computo ?? 0}</span>
+                  </div>
+                  <div>
+                    <span className="block text-slate-500">Tabla Misceláneos</span>
+                    <span className="text-sm font-bold text-slate-900">{result.clasificacion.miscelaneos ?? 0}</span>
+                  </div>
+                </div>
+              )}
+
               {Array.isArray(result.duplicadosDetalle) && result.duplicadosDetalle.length > 0 && (
                 <div className="text-left bg-amber-50 border border-amber-200 rounded-lg p-3 max-h-40 overflow-y-auto text-xs text-amber-900 space-y-1">
                   <p className="font-semibold text-amber-800">
