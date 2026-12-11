@@ -181,29 +181,28 @@ export default function Sidebar({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-            className={`w-full flex items-center space-x-2 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-amber-300 hover:text-[#e6b520] border border-neutral-800 text-xs font-semibold rounded-xl transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
-              isCollapsed && !isMobileOpen ? 'justify-center' : ''
-            }`}
-          >
-            {isDark ? <Sun className="w-4 h-4 shrink-0" /> : <Moon className="w-4 h-4 shrink-0" />}
-            {(!isCollapsed || isMobileOpen) && <span>{isDark ? 'Tema Claro' : 'Tema Oscuro'}</span>}
-          </button>
+          <div className={`flex gap-2 ${isCollapsed && !isMobileOpen ? 'flex-col items-center' : 'items-center'}`}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              className="p-2.5 bg-neutral-900 hover:bg-neutral-800 text-amber-300 hover:text-[#e6b520] border border-neutral-800 rounded-xl transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none shrink-0 flex items-center justify-center"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
 
-          <button
-            onClick={onLogout}
-            title="Cerrar Sesión"
-            className={`w-full flex items-center space-x-2 px-3 py-2.5 bg-neutral-800 hover:bg-red-600 text-gray-200 hover:text-white text-xs font-semibold rounded-xl transition shadow focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
-              isCollapsed && !isMobileOpen ? 'justify-center' : ''
-            }`}
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            {(!isCollapsed || isMobileOpen) && <span>Salir</span>}
-          </button>
+            <button
+              onClick={onLogout}
+              title="Cerrar Sesión"
+              className={`flex-1 flex items-center space-x-2 px-3 py-2.5 bg-neutral-800 hover:bg-red-600 text-gray-200 hover:text-white text-xs font-semibold rounded-xl transition shadow focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
+                isCollapsed && !isMobileOpen ? 'w-full justify-center' : ''
+              }`}
+            >
+              <LogOut className="w-4 h-4 shrink-0" />
+              {(!isCollapsed || isMobileOpen) && <span>Salir</span>}
+            </button>
+          </div>
         </div>
       </aside>
     </>
