@@ -18,8 +18,7 @@ import {
   Ticket,
   Star,
   ChevronLeft,
-  ChevronRight,
-  Package
+  ChevronRight
 } from 'lucide-react';
 import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCharts';
 import {
@@ -278,7 +277,6 @@ export default function DashboardView({ token, onNavigateTab }) {
           { id: 'inventario', label: 'Inventario y Equipos', icon: FolderTree },
           ...(ticketResumen ? [{ id: 'tickets', label: 'Mesa de Ayuda', icon: Ticket }] : []),
           { id: 'mantenimiento', label: 'Mantenimiento', icon: Wrench },
-          { id: 'insumos', label: 'Consumo de Insumos', icon: Package },
         ];
         const safeSlide = Math.min(activeSlide, slides.length - 1);
         const goPrev = () => setActiveSlide((prev) => (prev <= 0 ? slides.length - 1 : prev - 1));
@@ -704,66 +702,6 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         )}
       </div>
-                </div>
-
-                {/* SLIDE 4: Consumo de Insumos */}
-                <div className="w-full shrink-0">
-                  <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 bg-amber-50 text-amber-800 rounded-xl">
-                          <Package className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h2 className="text-base font-bold text-gray-900">Consumo de Insumos</h2>
-                          <p className="text-xs text-gray-500">
-                            Histórico de mantenimientos completados, por área, responsable y centro de stock.
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => onNavigateTab && onNavigateTab('insumos')}
-                        className="text-xs font-semibold text-[#c68a1d] hover:underline flex items-center gap-1 self-start sm:self-auto"
-                      >
-                        Ir a Insumos <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-
-                    {consumoMateriales?.length ? (
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead>
-                            <tr className="border-b border-gray-200 bg-gray-50 text-gray-500 uppercase text-[10px] font-bold">
-                              <th className="py-3 px-3">Área</th>
-                              <th className="py-3 px-3">Responsable</th>
-                              <th className="py-3 px-3">Centro</th>
-                              <th className="py-3 px-3">Insumo</th>
-                              <th className="py-3 px-3 text-right">Cantidad</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-gray-100">
-                            {consumoMateriales.map((fila) => (
-                              <tr key={`${fila.area}-${fila.responsable}-${fila.centro}-${fila.insumo_id}`} className="hover:bg-gray-50/80 transition">
-                                <td className="py-3 px-3 font-semibold text-gray-900">{fila.area}</td>
-                                <td className="py-3 px-3 text-gray-700">{fila.responsable}</td>
-                                <td className="py-3 px-3 text-gray-600">{fila.centro}</td>
-                                <td className="py-3 px-3 font-medium text-gray-800">{fila.insumo}</td>
-                                <td className="py-3 px-3 text-right font-mono font-bold text-[#c68a1d] whitespace-nowrap">
-                                  {Number(fila.cantidad).toLocaleString('es-MX')} {fila.unidad_medida}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    ) : (
-                      <div className="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                        <Package className="w-8 h-8 text-[#c68a1d] mx-auto mb-2" />
-                        <p className="text-xs font-bold text-gray-700">No hay consumos registrados</p>
-                        <p className="text-[11px] text-gray-400">Los consumos aparecerán aquí al completar mantenimientos con receta.</p>
-                      </div>
-                    )}
-                  </div>
                 </div>
               </div>
             </div>
