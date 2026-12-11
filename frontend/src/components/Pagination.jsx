@@ -35,20 +35,20 @@ export default function Pagination({
   const pageNumbers = getPageNumbers();
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-white border-t border-gray-200 text-xs text-gray-600 rounded-b-2xl">
-      <div>
-        Página <span className="font-semibold text-gray-900">{currentPage}</span> de{' '}
-        <span className="font-semibold text-gray-900">{totalPages}</span> · Mostrando{' '}
-        <span className="font-semibold text-gray-900">{startItem}</span> a{' '}
-        <span className="font-semibold text-gray-900">{endItem}</span> de{' '}
-        <span className="font-semibold text-gray-900">{totalItems}</span> resultados ({pageSize} por página)
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-white border-t border-[#E5E5E2] text-xs text-neutral-600 rounded-b-2xl">
+      <div className="tabular-nums">
+        Página <span className="font-bold text-black">{currentPage}</span> de{' '}
+        <span className="font-bold text-black">{totalPages}</span> · Mostrando{' '}
+        <span className="font-bold text-black">{startItem}</span> a{' '}
+        <span className="font-bold text-black">{endItem}</span> de{' '}
+        <span className="font-bold text-black">{totalItems}</span> resultados ({pageSize} por página)
       </div>
 
       <div className="flex items-center space-x-1">
         <button
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black disabled:opacity-40 disabled:cursor-not-allowed transition font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Anterior</span>
@@ -58,11 +58,11 @@ export default function Pagination({
           <>
             <button
               onClick={() => onPageChange(1)}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
             >
               1
             </button>
-            {pageNumbers[0] > 2 && <span className="px-1 text-gray-400">...</span>}
+            {pageNumbers[0] > 2 && <span className="px-1 text-neutral-400">...</span>}
           </>
         )}
 
@@ -70,10 +70,10 @@ export default function Pagination({
           <button
             key={p}
             onClick={() => onPageChange(p)}
-            className={`px-3 py-1.5 rounded-lg font-medium transition focus-visible:ring-2 focus-visible:ring-amber-600 outline-none ${
+            className={`px-3 py-1.5 rounded-lg font-bold tabular-nums transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none ${
               p === currentPage
-                ? 'bg-[#1c1917] text-white shadow-sm'
-                : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50'
+                ? 'bg-black text-[#FEC926] shadow-sm'
+                : 'border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black'
             }`}
           >
             {p}
@@ -83,11 +83,11 @@ export default function Pagination({
         {pageNumbers[pageNumbers.length - 1] < totalPages && (
           <>
             {pageNumbers[pageNumbers.length - 1] < totalPages - 1 && (
-              <span className="px-1 text-gray-400">...</span>
+              <span className="px-1 text-neutral-400">...</span>
             )}
             <button
               onClick={() => onPageChange(totalPages)}
-              className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
             >
               {totalPages}
             </button>
@@ -97,7 +97,7 @@ export default function Pagination({
         <button
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition font-medium focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black disabled:opacity-40 disabled:cursor-not-allowed transition font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
         >
           <span>Siguiente</span>
           <ChevronRight className="w-4 h-4" />

@@ -2,13 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { aggregateTicketTimeseries, formatDurationMinutes } from '../../utils/ticketStats';
 
 const DEFAULT_PALETTE = [
-  '#1c1917',
-  '#e6b520',
-  '#c68a1d',
-  '#96640e',
-  '#78350f',
-  '#b45309',
-  '#451a03',
+  '#000000',
+  '#FEC926',
+  '#10B981',
+  '#8A6500',
+  '#5C5C58',
+  '#E5B217',
+  '#262626',
 ];
 
 /**
@@ -53,11 +53,11 @@ export function DonutChart({
   const displayLabel = activeSegment ? activeSegment.label : centerLabel;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+    <div className="itz-card p-5 flex flex-col justify-between gap-4">
       {(title || subtitle) && (
         <div>
-          {title && <h3 className="text-sm font-black text-slate-900">{title}</h3>}
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          {title && <h3 className="text-sm font-extrabold text-black itz-title-rule">{title}</h3>}
+          {subtitle && <p className="text-xs text-neutral-500 mt-1.5">{subtitle}</p>}
         </div>
       )}
 
@@ -132,8 +132,8 @@ export function DonutChart({
                     onMouseLeave={() => setActiveKey(null)}
                     onFocus={() => setActiveKey(key)}
                     onBlur={() => setActiveKey(null)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition text-left outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
-                      isActive ? 'bg-slate-100' : 'hover:bg-slate-50'
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition text-left outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926] ${
+                      isActive ? 'bg-[#FFF9E6]' : 'hover:bg-neutral-50'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -165,7 +165,7 @@ export function HorizontalBarChart({
   title,
   subtitle,
   data = [],
-  barColor = '#c68a1d',
+  barColor = '#FEC926',
   valueSuffix = '',
   renderSubtext,
   emptyMessage = 'Sin datos suficientes',
@@ -176,11 +176,11 @@ export function HorizontalBarChart({
   const total = visible.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col gap-4">
+    <div className="itz-card p-5 flex flex-col gap-4">
       {(title || subtitle) && (
         <div>
-          {title && <h3 className="text-sm font-black text-slate-900">{title}</h3>}
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          {title && <h3 className="text-sm font-extrabold text-black itz-title-rule">{title}</h3>}
+          {subtitle && <p className="text-xs text-neutral-500 mt-1.5">{subtitle}</p>}
         </div>
       )}
 
@@ -230,10 +230,10 @@ export function HorizontalBarChart({
 }
 
 const TIMESERIES_SERIES = [
-  { key: 'respuesta', field: 'respuestaAvg', label: 'Respuesta', color: '#e6b520' },
-  { key: 'abiertos', field: 'abiertosAvg', label: 'Abiertos', color: '#c68a1d' },
-  { key: 'proceso', field: 'procesoAvg', label: 'Proceso', color: '#78350f' },
-  { key: 'finalizados', field: 'finalizadosAvg', label: 'Finalizados', color: '#1c1917' },
+  { key: 'respuesta', field: 'respuestaAvg', label: 'Respuesta', color: '#FEC926' },
+  { key: 'abiertos', field: 'abiertosAvg', label: 'Abiertos', color: '#D97706' },
+  { key: 'proceso', field: 'procesoAvg', label: 'Proceso', color: '#5C5C58' },
+  { key: 'finalizados', field: 'finalizadosAvg', label: 'Finalizados', color: '#000000' },
 ];
 
 function computeNiceYMax(rawMax) {
@@ -332,15 +332,15 @@ export function TimeSeriesDotChart({
   const colWidth = buckets.length > 1 ? plotW / (buckets.length - 1) : plotW;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col gap-4">
+    <div className="itz-card p-5 flex flex-col gap-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          {title && <h3 className="text-sm font-black text-slate-900">{title}</h3>}
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          {title && <h3 className="text-sm font-extrabold text-black itz-title-rule">{title}</h3>}
+          {subtitle && <p className="text-xs text-neutral-500 mt-1.5">{subtitle}</p>}
         </div>
 
         <div
-          className="inline-flex items-center rounded-xl bg-slate-100 p-1 self-start sm:self-auto"
+          className="inline-flex items-center rounded-xl bg-neutral-100 p-1 self-start sm:self-auto"
           role="group"
           aria-label="Agrupación temporal"
         >
@@ -353,8 +353,8 @@ export function TimeSeriesDotChart({
             aria-pressed={granularity === 'week'}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               granularity === 'week'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-black text-[#FEC926] shadow-sm'
+                : 'text-neutral-600 hover:text-black'
             }`}
           >
             Por Semana
@@ -368,8 +368,8 @@ export function TimeSeriesDotChart({
             aria-pressed={granularity === 'month'}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
               granularity === 'month'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-black text-[#FEC926] shadow-sm'
+                : 'text-neutral-600 hover:text-black'
             }`}
           >
             Por Mes
@@ -567,7 +567,7 @@ export function TimeSeriesDotChart({
           {/* Interactive Tooltip */}
           {hoveredBucket && (
             <div
-              className="mt-2 sm:mt-0 sm:absolute sm:top-2 z-10 bg-slate-900 text-white rounded-xl px-3.5 py-2.5 shadow-lg text-xs pointer-events-none min-w-[210px]"
+              className="mt-2 sm:mt-0 sm:absolute sm:top-2 z-10 bg-black text-white border border-white/15 rounded-xl px-3.5 py-2.5 shadow-xl text-xs pointer-events-none min-w-[210px]"
               style={{
                 left:
                   hoveredIdx !== null && buckets.length > 1
@@ -596,7 +596,7 @@ export function TimeSeriesDotChart({
                     </span>
                   </div>
                 ))}
-                <div className="pt-1 mt-1 border-t border-slate-800 flex items-center justify-between gap-4 text-[11px] text-amber-300">
+                <div className="pt-1 mt-1 border-t border-white/15 flex items-center justify-between gap-4 text-[11px] text-[#FEC926]">
                   <span>Pico máximo</span>
                   <span className="font-mono font-bold">
                     {formatDurationMinutes(hoveredBucket.peakMaxMinutes)}

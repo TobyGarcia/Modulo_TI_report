@@ -1,14 +1,14 @@
 {
   "id": "sistemaqr-pwa",
-  "name": "Sistema QR ITZ",
-  "short_name": "Sistema QR",
-  "description": "Inventario, mesa de ayuda y soporte técnico de ITZ",
+  "name": "ITZ Oil & Gas · Plataforma TI",
+  "short_name": "ITZ TI",
+  "description": "Inventario, mesa de ayuda y soporte técnico de ITZ Oil & Gas",
   "start_url": "/supervisor",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#ffffff",
-  "theme_color": "#1d4ed8",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/icons/icon-tecnico.svg",

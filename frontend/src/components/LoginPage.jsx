@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { Lock, User, KeyRound, AlertCircle, ShieldCheck, QrCode } from 'lucide-react';
-
-import bgLogin from '../assets/backgrounLog/loginBackground.jpg';
-import logoITZ from '../assets/logotiposQR/ITZ.png';
+import { Lock, User, KeyRound, AlertCircle, ShieldCheck, ArrowRight, Wrench } from 'lucide-react';
+import bgLogin from '../assets/backgrounLog/loginBackground.webp';
+import ItzLogo from './ui/ItzLogo';
 
 export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, staffLoginRole, isScanAccess }) {
   const [username, setUsername] = useState('');
@@ -35,112 +34,176 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, 
     }
   };
 
+  const title = staffLoginRole === 'tecnico'
+    ? 'Acceso Técnico TI'
+    : staffLoginRole === 'admin'
+      ? 'Acceso Administrador'
+      : 'Plataforma TI';
+
+  const subtitle = isScanAccess
+    ? 'Escaneo QR protegido · Se requieren credenciales de personal TI'
+    : staffLoginRole === 'tecnico'
+      ? 'Atención y resolución de tickets asignados en campo'
+      : staffLoginRole === 'admin'
+        ? 'Supervisión, inventario, mantenimientos y administración'
+        : 'Control de inventario, mantenimiento SGI y Mesa de Ayuda';
+
   return (
-    <div 
-      className="min-h-screen flex items-center justify-center p-4 bg-cover bg-center relative"
-      style={{ backgroundImage: `url(${bgLogin})` }}
-    >
-      {/* Capa oscura superpuesta para legibilidad y elegancia visual */}
-      <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
+    <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
+      {/* Atmósfera de fondo optimizada (WebP) con velo negro de alto contraste */}
+      <div
+        className="absolute inset-0 bg-cover bg-center opacity-25 scale-105"
+        style={{ backgroundImage: `url(${bgLogin})` }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 bg-gradient-to-br from-black/90 via-black/80 to-neutral-950/90"
+        aria-hidden="true"
+      />
 
-      <div className="relative z-10 bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-amber-500/30">
-        {/* Encabezado del Formulario con Logo ITZ */}
-        <div className="bg-black p-6 text-center text-white relative border-b-4 border-[#e6b520]">
-          <div className="bg-white p-2.5 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-md border border-[#c68a1d] max-w-[170px] h-16">
-            <img src={logoITZ} alt="Logo ITZ" className="max-h-full max-w-full object-contain" />
-          </div>
-          <h1 className="text-xl font-extrabold tracking-tight">
-            {staffLoginRole === 'tecnico' ? 'Acceso Técnico TI' : staffLoginRole === 'admin' ? 'Acceso Administrador' : 'Sistema QR ITZ'}
-          </h1>
-          <p className="text-xs text-[#e6b520] mt-1 font-mono font-medium">
-            {isScanAccess
-              ? 'Escaneo de QR Protegido - Se requiere credenciales de TI'
-              : staffLoginRole === 'tecnico' ? 'Atención y resolución de tickets asignados'
-                : staffLoginRole === 'admin' ? 'Supervisión, asignación y administración del sistema'
-                  : 'Acceso único para Personal TI y Clientes'}
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-8 space-y-5">
-          {isScanAccess && (
-            <div className="flex items-center space-x-2 bg-amber-50 text-amber-900 p-3 rounded-xl text-xs font-semibold border border-amber-200">
-              <Lock className="w-4 h-4 flex-shrink-0 text-[#c68a1d]" />
-              <span>Información sensible de equipo: Solo el personal técnico de TI puede consultar los detalles tras autenticarse.</span>
+      {/* Tarjeta principal editorial split (Desktop) / apilada (Móvil) */}
+      <div className="relative z-10 w-full max-w-4xl bg-white rounded-3xl shadow-itz-elevated overflow-hidden border border-white/15 grid grid-cols-1 md:grid-cols-12 animate-fade-in">
+        {/* Panel izquierdo de identidad corporativa ITZ Oil & Gas */}
+        <aside className="md:col-span-5 bg-black text-white p-7 sm:p-9 flex flex-col justify-between relative border-b-[3px] md:border-b-0 md:border-r-[3px] border-[#FEC926]">
+          <div className="space-y-6">
+            {/* Zona segura generosa alrededor del logo vectorizado oficial */}
+            <div className="py-2">
+              <ItzLogo variant="blanco" className="h-16 sm:h-20 w-auto" />
             </div>
-          )}
 
-          {error && (
-            <div className="flex items-center space-x-2 bg-red-50 text-red-600 p-3 rounded-xl text-xs font-semibold border border-red-200">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-1.5">
-              Usuario
-            </label>
-            <div className="relative">
-              <User className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="ej. usuario"
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#e6b520] focus:border-black focus:bg-white outline-none transition"
-              />
+            <div className="space-y-3 pt-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[#FEC926]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FEC926]" aria-hidden="true" />
+                Gestión TI Corporativa
+              </span>
+              <h2 className="text-xl sm:text-2xl font-bold leading-snug tracking-tight text-white">
+                Seguridad, trazabilidad y soporte operativo
+              </h2>
+              <div className="w-12 h-[3px] bg-[#FEC926] rounded-full" aria-hidden="true" />
+              <p className="text-xs leading-relaxed text-neutral-400 hidden md:block">
+                Administración centralizada de equipos con códigos QR, fichas técnicas, programa anual SGI y mesa de ayuda en tiempo real.
+              </p>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-1.5">
-              Contraseña
-            </label>
-            <div className="relative">
-              <KeyRound className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-[#e6b520] focus:border-black focus:bg-white outline-none transition"
-              />
+          <div className="hidden md:flex items-center justify-between pt-8 mt-8 border-t border-white/10 text-[11px] text-neutral-400">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#FEC926]" aria-hidden="true" />
+              <span>Acceso autenticado</span>
             </div>
+            <span className="font-semibold text-white/70">ITZ Oil &amp; Gas</span>
+          </div>
+        </aside>
+
+        {/* Panel derecho: formulario limpio de autenticación */}
+        <div className="md:col-span-7 bg-white p-7 sm:p-10 flex flex-col justify-center">
+          <div className="mb-7">
+            <h1 className="text-2xl font-extrabold tracking-tight text-black itz-title-rule">
+              {title}
+            </h1>
+            <p className="text-xs sm:text-sm text-neutral-500 mt-3 leading-relaxed">
+              {subtitle}
+            </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full flex items-center justify-center space-x-2 py-3 px-4 bg-[#e6b520] hover:bg-[#d0a11b] text-black font-bold rounded-xl shadow-lg transition duration-200 border border-[#c68a1d]"
-          >
-            {loading ? (
-              <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
-            ) : (
-              <>
-                <Lock className="w-4 h-4 text-black" />
-                <span>Ingresar al Sistema</span>
-              </>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {isScanAccess && (
+              <div className="flex items-start gap-2.5 bg-[#FFF9E6] text-neutral-900 p-3.5 rounded-xl text-xs font-medium border border-[#FCE48D]">
+                <Lock className="w-4 h-4 shrink-0 text-[#8A6500] mt-0.5" aria-hidden="true" />
+                <span>Información protegida del activo: inicia sesión con tu cuenta de TI para consultar la ficha y bitácora.</span>
+              </div>
             )}
-          </button>
 
-          {onClientAccess && !isScanAccess && <div className="pt-1 border-t border-gray-100 text-center">
-            <p className="text-[11px] text-gray-500 mb-2">¿Eres cliente y quieres reportar una falla?</p>
+            {error && (
+              <div role="alert" className="flex items-center gap-2.5 bg-red-50 text-red-700 p-3.5 rounded-xl text-xs font-semibold border border-red-200">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="login-username" className="block text-[11px] font-bold text-black uppercase tracking-wider mb-1.5">
+                Usuario
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+                <input
+                  id="login-username"
+                  type="text"
+                  required
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Ingresa tu usuario"
+                  className="itz-input pl-10"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="login-password" className="block text-[11px] font-bold text-black uppercase tracking-wider mb-1.5">
+                Contraseña
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden="true" />
+                <input
+                  id="login-password"
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="itz-input pl-10"
+                />
+              </div>
+            </div>
+
             <button
-              type="button"
-              onClick={() => {
-                if (onClientAccess) return onClientAccess();
-                const equipmentId = isScanAccess ? window.location.pathname.replace(/^\/scan\//i, '') : '';
-                window.location.href = equipmentId ? `/aplicacion?equipo=${encodeURIComponent(equipmentId)}` : '/aplicacion';
-              }}
-              className="text-xs font-bold text-amber-800 hover:text-amber-950 underline"
+              type="submit"
+              disabled={loading}
+              className="itz-btn-gold w-full py-3 text-sm font-extrabold shadow-sm"
             >
-              Entrar con PIN de cliente
+              {loading ? (
+                <div className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <Lock className="w-4 h-4 text-black" aria-hidden="true" />
+                  <span>Ingresar al Sistema</span>
+                  <ArrowRight className="w-4 h-4 text-black" aria-hidden="true" />
+                </>
+              )}
             </button>
-          </div>}
-          {onBackRole && <button type="button" onClick={onBackRole} className="w-full text-xs font-bold text-gray-600 underline">Volver a elegir acceso</button>}
-        </form>
+
+            {onClientAccess && !isScanAccess && (
+              <div className="pt-5 mt-2 border-t border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span className="text-xs text-neutral-500">¿Necesitas reportar una falla?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onClientAccess) return onClientAccess();
+                    const equipmentId = isScanAccess ? window.location.pathname.replace(/^\/scan\//i, '') : '';
+                    window.location.href = equipmentId ? `/aplicacion?equipo=${encodeURIComponent(equipmentId)}` : '/aplicacion';
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-black text-white hover:bg-neutral-800 text-xs font-bold transition-colors"
+                >
+                  <Wrench className="w-3.5 h-3.5 text-[#FEC926]" aria-hidden="true" />
+                  <span>Mesa de Ayuda (PIN)</span>
+                </button>
+              </div>
+            )}
+
+            {onBackRole && (
+              <button
+                type="button"
+                onClick={onBackRole}
+                className="w-full text-xs font-semibold text-neutral-600 hover:text-black underline underline-offset-4 pt-1"
+              >
+                Volver a elegir acceso
+              </button>
+            )}
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -65,10 +65,10 @@ export default function ProgramaAnualCellModal({
       className="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-stone-200"
     >
       {/* Header */}
-      <div className="bg-[#1c1917] text-white px-5 py-4 flex items-center justify-between border-b-2 border-[#e6b520]">
+      <div className="bg-black text-white px-5 py-4 flex items-center justify-between border-b-2 border-[#FEC926]">
         <div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-md bg-[#e6b520] text-[#1c1917] text-[11px] font-extrabold font-mono">
+            <span className="px-2 py-0.5 rounded-md bg-[#FEC926] text-black text-[11px] font-extrabold font-mono">
               {catCode}
             </span>
             <span className="px-2 py-0.5 rounded-md bg-stone-800 text-amber-300 border border-amber-500/40 text-[10px] font-extrabold uppercase">
@@ -93,7 +93,7 @@ export default function ProgramaAnualCellModal({
       <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto no-scrollbar">
         {/* Selector de Tarea Planificada (P) */}
         <div>
-          <label className="block text-xs font-bold text-[#1c1917] mb-2">
+          <label className="block text-xs font-bold text-black mb-2">
             Tarea Planificada (P) — SGI R1PTI1
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -102,7 +102,7 @@ export default function ProgramaAnualCellModal({
               onClick={() => setPlanTarea('')}
               className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-all ${
                 planTarea === ''
-                  ? 'bg-[#1c1917] text-[#e6b520] border-[#1c1917] shadow-sm'
+                  ? 'bg-black text-[#FEC926] border-black shadow-sm'
                   : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-400'
               }`}
             >
@@ -115,8 +115,8 @@ export default function ProgramaAnualCellModal({
                 onClick={() => setPlanTarea(t.codigo)}
                 className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-all ${
                   planTarea === t.codigo
-                    ? 'bg-[#e6b520] text-[#1c1917] border-[#c68a1d] font-bold shadow-sm'
-                    : 'bg-white text-stone-700 border-stone-200 hover:border-[#c68a1d]'
+                    ? 'bg-[#FEC926] text-black border-[#E5B217] font-bold shadow-sm'
+                    : 'bg-white text-stone-700 border-stone-200 hover:border-[#E5B217]'
                 }`}
               >
                 {t.label}
@@ -128,7 +128,7 @@ export default function ProgramaAnualCellModal({
         {/* Override manual de R */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-xs font-bold text-[#1c1917] mb-1">
+            <label className="block text-xs font-bold text-black mb-1">
               Real manual (R) <span className="font-normal text-stone-500">(opcional)</span>
             </label>
             <input
@@ -137,7 +137,7 @@ export default function ProgramaAnualCellModal({
               value={realManual}
               onChange={(e) => setRealManual(e.target.value)}
               placeholder={completedList.length > 0 ? `Auto: ${completedList.length}` : 'Ej. 1, 2, OK'}
-              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#e6b520] focus:border-[#1c1917] outline-none text-[#1c1917]"
+              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#FEC926] focus:border-black outline-none text-black"
             />
             <p className="text-[10px] text-stone-500 mt-1">
               Si se deja vacío, se calcula automáticamente de mantenimientos completados.
@@ -145,7 +145,7 @@ export default function ProgramaAnualCellModal({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#1c1917] mb-1">
+            <label className="block text-xs font-bold text-black mb-1">
               Notas de celda
             </label>
             <textarea
@@ -153,7 +153,7 @@ export default function ProgramaAnualCellModal({
               value={notas}
               onChange={(e) => setNotas(e.target.value)}
               placeholder="Observaciones de la semana..."
-              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#e6b520] focus:border-[#1c1917] outline-none text-[#1c1917] resize-none"
+              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#FEC926] focus:border-black outline-none text-black resize-none"
             />
           </div>
         </div>
@@ -161,8 +161,8 @@ export default function ProgramaAnualCellModal({
         {/* Citas programadas en esta semana (Plan derivado del Calendario) */}
         <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-[#1c1917] flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-[#96640e]" />
+            <span className="text-xs font-bold text-black flex items-center gap-1.5">
+              <Calendar className="w-4 h-4 text-[#8A6500]" />
               Citas programadas en esta semana ({plannedList.length})
             </span>
           </div>
@@ -178,11 +178,11 @@ export default function ProgramaAnualCellModal({
                   <li key={`plan-${m.id}`} className="text-xs bg-white p-2 rounded-lg border border-amber-200 flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold font-mono text-[#1c1917]">{m.hostname || 'Equipo'}</span>
+                        <span className="font-bold font-mono text-black">{m.hostname || 'Equipo'}</span>
                         <span
                           className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
                             isPending
-                              ? 'bg-amber-100 text-[#96640e]'
+                              ? 'bg-amber-100 text-[#8A6500]'
                               : 'bg-emerald-100 text-emerald-800'
                           }`}
                         >
@@ -204,7 +204,7 @@ export default function ProgramaAnualCellModal({
                       <button
                         type="button"
                         onClick={() => onEditMaintenance(m)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#1c1917] hover:bg-stone-800 text-[#e6b520] text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors"
+                        className="px-2.5 py-1.5 rounded-lg bg-black hover:bg-stone-800 text-[#FEC926] text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors"
                       >
                         <Edit3 className="w-3 h-3" />
                         <span>Editar / Reprogramar</span>
@@ -220,8 +220,8 @@ export default function ProgramaAnualCellModal({
         {/* Mantenimientos completados en esa semana */}
         <div className="bg-stone-50 border border-stone-200 rounded-xl p-3">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-[#1c1917] flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#96640e]" />
+            <span className="text-xs font-bold text-black flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 text-[#8A6500]" />
               Mantenimientos completados esta semana ({completedList.length})
             </span>
           </div>
@@ -234,13 +234,13 @@ export default function ProgramaAnualCellModal({
               {completedList.map((m) => (
                 <li key={m.id} className="text-xs bg-white p-2 rounded-lg border border-stone-200 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="font-bold font-mono text-[#1c1917]">{m.hostname || 'Equipo'}</span>
+                    <span className="font-bold font-mono text-black">{m.hostname || 'Equipo'}</span>
                     <span className="text-stone-500 ml-1.5">· {m.tecnico_nombre || 'TI'}</span>
                     {m.trabajo_realizado && (
                       <p className="text-[11px] text-stone-600 truncate">{m.trabajo_realizado}</p>
                     )}
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-[#96640e] shrink-0">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-[#8A6500] shrink-0">
                     {formatDisplayDate(m.fecha_realizado || m.fecha_programada)}
                   </span>
                 </li>
@@ -254,7 +254,7 @@ export default function ProgramaAnualCellModal({
           <button
             type="button"
             onClick={() => onScheduleInCalendar(categoria, weekInfo.startDate)}
-            className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-[#e6b520] text-[#96640e] hover:text-[#1c1917] border border-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-[#FEC926] text-[#8A6500] hover:text-black border border-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors"
           >
             <CalendarPlus className="w-4 h-4" />
             <span>Agendar en Calendario</span>
@@ -271,7 +271,7 @@ export default function ProgramaAnualCellModal({
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-xl bg-[#1c1917] hover:bg-stone-800 text-[#e6b520] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+              className="px-4 py-2 rounded-xl bg-black hover:bg-stone-800 text-[#FEC926] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? 'Guardando...' : 'Guardar Celda'}</span>

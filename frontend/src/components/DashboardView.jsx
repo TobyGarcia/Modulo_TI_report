@@ -8,17 +8,15 @@ import {
   RefreshCw,
   ArrowRight,
   TrendingUp,
-  Layers,
   Activity,
   Clock,
   AlertTriangle,
   FolderTree,
-  UserCheck,
-  ShieldCheck,
   Ticket,
   Star
 } from 'lucide-react';
 import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCharts';
+import ItzLogo from './ui/ItzLogo';
 import {
   aggregateClosedByCategory,
   aggregateClosedByTechnician,
@@ -87,16 +85,16 @@ export default function DashboardView({ token, onNavigateTab }) {
 
   if (loading) {
     return (
-      <div className="p-6 md:p-8 space-y-6 animate-pulse">
-        <div className="h-8 bg-gray-200 rounded-lg w-1/3"></div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="p-6 md:p-8 space-y-6 animate-pulse max-w-[1600px] mx-auto">
+        <div className="h-32 bg-neutral-200 rounded-3xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-gray-200 rounded-2xl"></div>
+            <div key={i} className="h-32 bg-neutral-200 rounded-2xl" />
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="h-72 bg-gray-200 rounded-2xl"></div>
-          <div className="h-72 bg-gray-200 rounded-2xl"></div>
+          <div className="h-72 bg-neutral-200 rounded-2xl" />
+          <div className="h-72 bg-neutral-200 rounded-2xl" />
         </div>
       </div>
     );
@@ -106,11 +104,11 @@ export default function DashboardView({ token, onNavigateTab }) {
     return (
       <div className="p-6 md:p-8">
         <div className="bg-red-50 border border-red-200 text-red-800 p-6 rounded-2xl text-center space-y-4 max-w-lg mx-auto">
-          <AlertTriangle className="w-10 h-10 text-red-500 mx-auto" />
-          <p className="font-semibold">{error}</p>
+          <AlertTriangle className="w-10 h-10 text-red-600 mx-auto" />
+          <p className="font-semibold text-sm">{error}</p>
           <button
             onClick={handleRefresh}
-            className="px-4 py-2 bg-red-600 text-white rounded-xl text-xs font-bold hover:bg-red-700 transition"
+            className="itz-btn-dark text-xs"
           >
             Reintentar
           </button>
@@ -122,13 +120,14 @@ export default function DashboardView({ token, onNavigateTab }) {
   const { resumen, porCategoria, porEstado, kpisMantenimiento, proximosMantenimientos, consumoMateriales } = data || {};
   const totalEquipos = resumen?.totalEquipos || 0;
 
+  // Colores semánticos claros alineados a la jerarquía ITZ
   const equipoEstadoChartData = (porEstado || []).map((est) => {
     const norm = (est.estado_nombre || '').toLowerCase();
-    let color = '#64748b';
-    if (norm.includes('asignado')) color = '#10b981';
-    else if (norm.includes('resguardo')) color = '#f59e0b';
-    else if (norm.includes('mantenimiento')) color = '#96640e';
-    else if (norm.includes('baja')) color = '#78350f';
+    let color = '#525252';
+    if (norm.includes('asignado')) color = '#059669';
+    else if (norm.includes('resguardo')) color = '#FEC926';
+    else if (norm.includes('mantenimiento')) color = '#171717';
+    else if (norm.includes('baja')) color = '#DC2626';
     return {
       key: est.estado_id,
       label: est.estado_nombre,
@@ -149,183 +148,189 @@ export default function DashboardView({ token, onNavigateTab }) {
     (Number(ticketResumen?.en_proceso) || 0) +
     (Number(ticketResumen?.resueltos) || 0);
 
-  // Asignar colores a los estados de equipo
   const getEstadoBadge = (nombre) => {
     const norm = (nombre || '').toLowerCase();
-    if (norm.includes('asignado')) return { bg: 'bg-amber-700/10 text-amber-800 border-amber-200', dot: 'bg-amber-700' };
-    if (norm.includes('resguardo')) return { bg: 'bg-amber-500/10 text-amber-700 border-amber-200', dot: 'bg-amber-500' };
-    if (norm.includes('mantenimiento')) return { bg: 'bg-amber-700/10 text-amber-800 border-amber-200', dot: 'bg-amber-700' };
-    if (norm.includes('baja')) return { bg: 'bg-amber-700/10 text-stone-800 border-amber-200', dot: 'bg-amber-700' };
-    return { bg: 'bg-gray-500/10 text-gray-700 border-gray-200', dot: 'bg-gray-500' };
+    if (norm.includes('asignado')) return { bg: 'bg-emerald-50/70 text-emerald-950 border-emerald-200', dot: 'bg-emerald-600' };
+    if (norm.includes('resguardo')) return { bg: 'bg-[#FFF9E6] text-neutral-950 border-[#FCE48D]', dot: 'bg-[#FEC926]' };
+    if (norm.includes('mantenimiento')) return { bg: 'bg-neutral-100 text-neutral-950 border-neutral-300', dot: 'bg-black' };
+    if (norm.includes('baja')) return { bg: 'bg-red-50/70 text-red-950 border-red-200', dot: 'bg-red-600' };
+    return { bg: 'bg-neutral-50 text-neutral-800 border-neutral-200', dot: 'bg-neutral-500' };
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 max-w-[1600px] mx-auto">
-      {/* Encabezado Principal */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-neutral-900 via-black to-neutral-900 text-white p-6 rounded-3xl shadow-xl border border-amber-900/30">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="bg-[#e6b520] text-black font-extrabold text-[10px] uppercase px-2.5 py-0.5 rounded-full tracking-wider">
-              Control TI
-            </span>
-            <span className="text-xs text-amber-200/80 font-mono">Actualizado en tiempo real</span>
+    <div className="p-4 sm:p-6 lg:p-8 space-y-7 max-w-[1600px] mx-auto">
+      {/* Encabezado Ejecutivo ITZ Oil & Gas */}
+      <header className="relative overflow-hidden bg-black text-white rounded-3xl border border-black shadow-itz-card">
+        <div className="h-[3px] w-full bg-[#FEC926]" aria-hidden="true" />
+        <div className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="bg-[#FEC926] text-black font-extrabold text-[10px] uppercase px-2.5 py-0.5 rounded-full tracking-wider">
+                Control TI · ITZ
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs text-neutral-400 font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                Actualizado en tiempo real
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              Panel Ejecutivo <span className="text-[#FEC926]">de Operación</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+              Visión consolidada del parque informático, mesa de ayuda, insumos y cumplimiento del programa preventivo SGI.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">
-            Dashboard <span className="text-[#e6b520]">General</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-gray-300 mt-1 max-w-2xl">
-            Resumen ejecutivo del parque informático, estado de inventario y KPIs del programa de mantenimiento.
-          </p>
-        </div>
 
-        <button
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          className="self-start sm:self-center flex items-center gap-2 px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-amber-400 font-semibold rounded-xl text-xs transition shadow-md border border-neutral-700 border-[#e6b520]/20 disabled:opacity-50"
-        >
-          <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-[#e6b520]' : ''}`} />
-          <span>{isRefreshing ? 'Actualizando...' : 'Actualizar Métricas'}</span>
-        </button>
-      </div>
+          <div className="flex items-center gap-4 self-start sm:self-center">
+            <ItzLogo variant="isologo-amarillo" className="hidden xl:block h-14 w-auto opacity-20" />
+            <button
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              className="itz-btn-gold text-xs shrink-0"
+            >
+              <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>{isRefreshing ? 'Actualizando…' : 'Actualizar métricas'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
 
       {/* Tarjetas de Métricas Clave (KPI Cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {/* Total Equipos */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
+        <div className="itz-card p-5 hover:border-black/30 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Equipos Activos</span>
-            <div className="p-3 bg-amber-50 text-[#c68a1d] rounded-xl group-hover:scale-110 transition">
-              <Monitor className="w-5 h-5 stroke-[2.5]" />
+            <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Equipos activos</span>
+            <div className="p-2.5 bg-black text-[#FEC926] rounded-xl">
+              <Monitor className="w-5 h-5" aria-hidden="true" />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-gray-900">{resumen?.totalEquipos || 0}</span>
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <span className="text-3xl font-extrabold text-black tabular-nums">{resumen?.totalEquipos || 0}</span>
             <button
               onClick={() => onNavigateTab && onNavigateTab('inventory')}
-              className="text-xs font-semibold text-[#c68a1d] hover:text-amber-700 flex items-center gap-1 group-hover:translate-x-0.5 transition"
+              className="text-xs font-bold text-black hover:text-[#8A6500] flex items-center gap-1 transition-colors"
             >
               Ver todos <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          <p className="text-[11px] text-gray-400 mt-2 font-medium">Equipos registrados en inventario</p>
+          <p className="text-[11px] text-neutral-500 mt-2">Activos registrados en inventario</p>
         </div>
 
-        {/* Personal con Equipos */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
+        {/* Personal Activo */}
+        <div className="itz-card p-5 hover:border-black/30 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Personal Activo</span>
-            <div className="p-3 bg-amber-50 text-amber-800 rounded-xl group-hover:scale-110 transition">
-              <Users className="w-5 h-5 stroke-[2.5]" />
+            <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Personal activo</span>
+            <div className="p-2.5 bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] rounded-xl">
+              <Users className="w-5 h-5" aria-hidden="true" />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-gray-900">{resumen?.totalEmpleados || 0}</span>
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <span className="text-3xl font-extrabold text-black tabular-nums">{resumen?.totalEmpleados || 0}</span>
             <button
               onClick={() => onNavigateTab && onNavigateTab('empleados')}
-              className="text-xs font-semibold text-amber-800 hover:text-amber-800 flex items-center gap-1 group-hover:translate-x-0.5 transition"
+              className="text-xs font-bold text-black hover:text-[#8A6500] flex items-center gap-1 transition-colors"
             >
               Ver personal <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
-          <p className="text-[11px] text-gray-400 mt-2 font-medium">Colaboradores registrados en el sistema</p>
+          <p className="text-[11px] text-neutral-500 mt-2">Colaboradores con registro vigente</p>
         </div>
 
         {/* Mantenimientos este Mes */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
+        <div className="itz-card p-5 hover:border-black/30 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Mantenimientos del Mes</span>
-            <div className="p-3 bg-amber-50 text-amber-800 rounded-xl group-hover:scale-110 transition">
-              <Wrench className="w-5 h-5 stroke-[2.5]" />
+            <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Mantenimientos mes</span>
+            <div className="p-2.5 bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] rounded-xl">
+              <Wrench className="w-5 h-5" aria-hidden="true" />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-gray-900">{resumen?.mantenimientosMes || 0}</span>
-            <span className="text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md">
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <span className="text-3xl font-extrabold text-black tabular-nums">{resumen?.mantenimientosMes || 0}</span>
+            <span className="text-[11px] font-bold text-black bg-[#FFF9E6] border border-[#FCE48D] px-2.5 py-0.5 rounded-full tabular-nums">
               Total: {resumen?.totalMantenimientos || 0}
             </span>
           </div>
-          <p className="text-[11px] text-gray-400 mt-2 font-medium">Servicios ejecutados en el mes actual</p>
+          <p className="text-[11px] text-neutral-500 mt-2">Servicios ejecutados en el mes actual</p>
         </div>
 
-        {/* Cumplimiento Preventivo */}
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition group">
+        {/* Eficiencia Preventiva */}
+        <div className="itz-card p-5 hover:border-black/30 transition-colors group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Eficiencia Preventiva</span>
-            <div className="p-3 bg-stone-100 text-stone-800 rounded-xl group-hover:scale-110 transition">
-              <TrendingUp className="w-5 h-5 stroke-[2.5]" />
+            <span className="text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Eficiencia preventiva</span>
+            <div className="p-2.5 bg-neutral-100 text-black rounded-xl">
+              <TrendingUp className="w-5 h-5" aria-hidden="true" />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-gray-900">
+          <div className="mt-4 flex items-baseline justify-between gap-2">
+            <span className="text-3xl font-extrabold text-black tabular-nums">
               {kpisMantenimiento?.cumplimientoPreventivo == null ? 'Sin datos' : `${kpisMantenimiento.cumplimientoPreventivo}%`}
             </span>
-            <span className="text-xs font-bold text-stone-800 bg-stone-100 px-2 py-0.5 rounded-md">
-              {kpisMantenimiento?.preventivos || 0} Preventivos
+            <span className="text-[11px] font-bold text-neutral-800 bg-neutral-100 px-2.5 py-0.5 rounded-full tabular-nums">
+              {kpisMantenimiento?.preventivos || 0} Prev.
             </span>
           </div>
-          <p className="text-[11px] text-gray-400 mt-2 font-medium">Preventivos completados / preventivos activos o completados, histórico</p>
+          <p className="text-[11px] text-neutral-500 mt-2">Preventivos completados vs evaluados</p>
         </div>
       </div>
 
       {/* Fila 2: Categorías de Equipo y Estados de Equipos */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Desglose por Categorías de Equipo */}
-        <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 bg-amber-50 text-[#c68a1d] rounded-xl">
-                <FolderTree className="w-5 h-5" />
+        <div className="lg:col-span-7 itz-card p-6 space-y-5">
+          <div className="flex items-center justify-between pb-3 border-b border-neutral-200/80">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-black text-[#FEC926] rounded-xl">
+                <FolderTree className="w-4 h-4" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-gray-900">Categorías de Equipos</h2>
-                <p className="text-xs text-gray-500">Distribución de inventario por clasificación</p>
+                <h2 className="text-base font-bold text-black itz-title-rule">Categorías de Equipos</h2>
+                <p className="text-xs text-neutral-500 mt-1">Distribución de inventario por clasificación</p>
               </div>
             </div>
             <button
               onClick={() => onNavigateTab && onNavigateTab('catalogos')}
-              className="text-xs font-semibold text-[#c68a1d] hover:underline flex items-center gap-1"
+              className="text-xs font-bold text-black hover:text-[#8A6500] flex items-center gap-1"
             >
               Catálogos <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
-          <div className="space-y-3 pt-1">
+          <div className="space-y-3.5">
             {porCategoria && porCategoria.length > 0 ? (
               porCategoria.map((cat) => {
                 const porcentaje = totalEquipos > 0 ? Math.round((cat.cantidad / totalEquipos) * 100) : 0;
                 return (
                   <div key={cat.tipo_id} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs font-medium">
-                      <span className="text-gray-800 font-semibold">{cat.tipo_nombre}</span>
-                      <div className="space-x-2 text-right">
-                        <span className="text-gray-900 font-bold">{cat.cantidad} unidades</span>
-                        <span className="text-gray-400">({porcentaje}%)</span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-neutral-900 font-semibold">{cat.tipo_nombre}</span>
+                      <div className="space-x-2 text-right tabular-nums">
+                        <span className="text-black font-bold">{cat.cantidad} unidades</span>
+                        <span className="text-neutral-400">({porcentaje}%)</span>
                       </div>
                     </div>
-                    <div className="w-full bg-gray-100 h-2.5 rounded-full overflow-hidden">
+                    <div className="w-full bg-neutral-100 h-2 rounded-full overflow-hidden">
                       <div
-                        className="bg-gradient-to-r from-amber-500 to-[#e6b520] h-full rounded-full transition-all duration-500"
-                        style={{ width: `${Math.max(porcentaje, 4)}%` }}
-                      ></div>
+                        className="bg-[#FEC926] h-full rounded-full transition-all duration-500"
+                        style={{ width: `${Math.max(porcentaje, 3)}%` }}
+                      />
                     </div>
                   </div>
                 );
               })
             ) : (
-              <p className="text-xs text-gray-400 py-4 text-center">No hay datos de categorías registrados.</p>
+              <p className="text-xs text-neutral-400 py-4 text-center">No hay datos de categorías registrados.</p>
             )}
           </div>
         </div>
 
-        {/* Distribución por Estados */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100">
-            <div className="p-2 bg-amber-50 text-amber-800 rounded-xl">
-              <Activity className="w-5 h-5" />
+        <div className="lg:col-span-5 itz-card p-6 space-y-5">
+          <div className="flex items-center gap-3 pb-3 border-b border-neutral-200/80">
+            <div className="p-2 bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] rounded-xl">
+              <Activity className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900">Estado de los Equipos</h2>
-              <p className="text-xs text-gray-500">Condición operativa actual del inventario</p>
+              <h2 className="text-base font-bold text-black itz-title-rule">Estado de los Equipos</h2>
+              <p className="text-xs text-neutral-500 mt-1">Condición operativa actual del inventario</p>
             </div>
           </div>
 
@@ -344,89 +349,89 @@ export default function DashboardView({ token, onNavigateTab }) {
                 return (
                   <div
                     key={est.estado_id}
-                    className={`p-4 rounded-xl border flex flex-col justify-between ${badge.bg}`}
+                    className={`p-3.5 rounded-xl border flex flex-col justify-between ${badge.bg}`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider">{est.estado_nombre}</span>
-                      <span className={`w-2.5 h-2.5 rounded-full ${badge.dot}`}></span>
+                      <span className="text-[11px] font-bold uppercase tracking-wider">{est.estado_nombre}</span>
+                      <span className={`w-2.5 h-2.5 rounded-full ${badge.dot}`} />
                     </div>
-                    <div className="mt-3 flex items-baseline justify-between">
+                    <div className="mt-2.5 flex items-baseline justify-between tabular-nums">
                       <span className="text-2xl font-extrabold">{est.cantidad}</span>
                       <span className="text-[11px] font-semibold opacity-75">
-                        {totalEquipos > 0 ? Math.round((est.cantidad / totalEquipos) * 100) : 0}% del total
+                        {totalEquipos > 0 ? Math.round((est.cantidad / totalEquipos) * 100) : 0}%
                       </span>
                     </div>
                   </div>
                 );
               })
             ) : (
-              <p className="text-xs text-gray-400 py-4 text-center col-span-2">No hay estados configurados.</p>
+              <p className="text-xs text-neutral-400 py-4 text-center col-span-2">No hay estados configurados.</p>
             )}
           </div>
         </div>
       </div>
 
-      {/* Fila 2.5: KPIs y Gráficas de Mesa de Ayuda (Tickets & Cerrados) */}
+      {/* Fila 2.5: KPIs y Gráficas de Mesa de Ayuda */}
       {ticketResumen && (
-        <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
+        <section className="itz-card p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-200/80">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl">
-                <Ticket className="w-5 h-5" />
+              <div className="p-2.5 bg-black text-[#FEC926] rounded-xl">
+                <Ticket className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-gray-900">KPIs de Mesa de Ayuda y Tickets Cerrados</h2>
-                <p className="text-xs text-gray-500">
+                <h2 className="text-base font-bold text-black itz-title-rule">KPIs de Mesa de Ayuda y Tickets Cerrados</h2>
+                <p className="text-xs text-neutral-500 mt-1">
                   Seguimiento de cierre de incidencias, distribución de estados y desempeño técnico
                 </p>
               </div>
             </div>
             <button
               onClick={() => onNavigateTab && onNavigateTab('tickets')}
-              className="self-start sm:self-auto text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
+              className="self-start sm:self-auto itz-btn-outline text-xs py-2"
             >
-              <span>Ver Tickets Cerrados</span>
+              <span>Ver tickets cerrados</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
-              <span className="text-[11px] font-bold uppercase text-amber-950">Cerrados</span>
-              <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-amber-950">{totalCerrados}</span>
-                <span className="text-xs font-bold text-amber-800">{cerradosPct}% del total</span>
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+              <span className="text-[11px] font-bold uppercase text-emerald-900">Cerrados</span>
+              <div className="mt-1.5 flex items-baseline justify-between tabular-nums">
+                <span className="text-2xl font-extrabold text-emerald-950">{totalCerrados}</span>
+                <span className="text-xs font-bold text-emerald-700">{cerradosPct}%</span>
               </div>
-              <p className="text-[11px] text-amber-800/80 mt-1">De {totalTickets} tickets totales</p>
+              <p className="text-[11px] text-emerald-800/80 mt-1">De {totalTickets} tickets totales</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
-              <span className="text-[11px] font-bold uppercase text-amber-950">En flujo activo</span>
-              <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-amber-950">{activosTickets}</span>
-                <span className="text-xs font-bold text-amber-800">Resueltos: {ticketResumen.resueltos || 0}</span>
+            <div className="p-4 rounded-2xl bg-[#FFF9E6] border border-[#FCE48D]">
+              <span className="text-[11px] font-bold uppercase text-neutral-900">En flujo activo</span>
+              <div className="mt-1.5 flex items-baseline justify-between tabular-nums">
+                <span className="text-2xl font-extrabold text-black">{activosTickets}</span>
+                <span className="text-xs font-bold text-[#8A6500]">Resueltos: {ticketResumen.resueltos || 0}</span>
               </div>
-              <p className="text-[11px] text-amber-800/80 mt-1">Abiertos, asignados y en proceso</p>
+              <p className="text-[11px] text-neutral-600 mt-1">Abiertos, asignados y en proceso</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-stone-100 border border-amber-200">
-              <span className="text-[11px] font-bold uppercase text-stone-800">Críticos pendientes</span>
-              <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-black text-amber-950">{ticketResumen.criticos_pendientes || 0}</span>
-                <span className="text-xs font-bold text-stone-800">Rechazados: {ticketResumen.rechazados || 0}</span>
+            <div className="p-4 rounded-2xl bg-red-50/70 border border-red-200">
+              <span className="text-[11px] font-bold uppercase text-red-900">Críticos pendientes</span>
+              <div className="mt-1.5 flex items-baseline justify-between tabular-nums">
+                <span className="text-2xl font-extrabold text-red-950">{ticketResumen.criticos_pendientes || 0}</span>
+                <span className="text-xs font-bold text-red-700">Rechazados: {ticketResumen.rechazados || 0}</span>
               </div>
-              <p className="text-[11px] text-stone-800/80 mt-1">Prioridad crítica sin resolver</p>
+              <p className="text-[11px] text-red-800/80 mt-1">Prioridad crítica sin resolver</p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
-              <span className="text-[11px] font-bold uppercase text-amber-800">Satisfacción promedio</span>
-              <div className="mt-1 flex items-center gap-1.5">
-                <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
-                <span className="text-2xl font-black text-amber-950">
+            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200">
+              <span className="text-[11px] font-bold uppercase text-neutral-700">Satisfacción promedio</span>
+              <div className="mt-1.5 flex items-center gap-1.5 tabular-nums">
+                <Star className="w-5 h-5 text-[#FEC926] fill-[#FEC926]" aria-hidden="true" />
+                <span className="text-2xl font-extrabold text-black">
                   {ticketResumen.promedio_satisfaccion ? `${ticketResumen.promedio_satisfaccion} / 5` : 'Sin datos'}
                 </span>
               </div>
-              <p className="text-[11px] text-amber-700/80 mt-1">Calificación al cierre del cliente</p>
+              <p className="text-[11px] text-neutral-500 mt-1">Calificación al cierre del cliente</p>
             </div>
           </div>
 
@@ -444,7 +449,7 @@ export default function DashboardView({ token, onNavigateTab }) {
               title="Cerrados por Categoría"
               subtitle="Fallas resueltas y cerradas"
               data={closedByCategory}
-              barColor="#c68a1d"
+              barColor="#000000"
               emptyMessage="Aún no hay tickets cerrados"
             />
 
@@ -452,7 +457,7 @@ export default function DashboardView({ token, onNavigateTab }) {
               title="Cerrados por Técnico"
               subtitle="Productividad y tiempo promedio"
               data={closedByTech}
-              barColor="#96640e"
+              barColor="#FEC926"
               emptyMessage="Aún no hay tickets cerrados"
               renderSubtext={(item) => (
                 <span>
@@ -471,82 +476,109 @@ export default function DashboardView({ token, onNavigateTab }) {
         </section>
       )}
 
-      {/* Fila 3: KPIs de Mantenimiento Desglosados */}
-      <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white p-6 rounded-3xl shadow-lg border border-neutral-800 space-y-4">
-        <div className="flex items-center justify-between">
+      {/* Fila 3: KPIs de Mantenimiento Desglosados — Banda oscura ITZ */}
+      <div className="bg-black text-white p-6 rounded-3xl shadow-itz-card border border-black space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-[#e6b520] text-black rounded-xl font-bold">
-              <Wrench className="w-5 h-5" />
+            <div className="p-2.5 bg-[#FEC926] text-black rounded-xl">
+              <Wrench className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
               <h2 className="text-base font-bold text-white">KPIs de Mantenimiento</h2>
-              <p className="text-xs text-amber-200/80">Desglose de servicios de mantenimiento preventivo y correctivo</p>
+              <p className="text-xs text-neutral-400">Desglose de servicios preventivos y correctivos</p>
             </div>
           </div>
           <button
             onClick={() => onNavigateTab && onNavigateTab('bitacora')}
-            className="text-xs font-bold text-black bg-[#e6b520] hover:bg-amber-400 px-3 py-1.5 rounded-xl transition shadow"
+            className="itz-btn-gold text-xs py-2 self-start sm:self-auto"
           >
-            Abrir Bitácora & Agenda
+            Abrir Bitácora &amp; Agenda
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2">
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Preventivos</span>
-            <p className="text-2xl font-extrabold text-amber-400 mt-1">{kpisMantenimiento?.preventivos || 0}</p>
-            <p className="text-[10px] text-gray-500 mt-1">Servicios programados</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="bg-white/[0.06] border border-white/10 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Preventivos</span>
+            <p className="text-2xl font-extrabold text-[#FEC926] mt-1.5 tabular-nums">{kpisMantenimiento?.preventivos || 0}</p>
+            <p className="text-[10px] text-neutral-400 mt-1">Servicios programados</p>
           </div>
 
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Correctivos</span>
-            <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.correctivos || 0}</p>
-            <p className="text-[10px] text-gray-500 mt-1">Reparaciones de emergencia</p>
+          <div className="bg-white/[0.06] border border-white/10 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Correctivos</span>
+            <p className="text-2xl font-extrabold text-white mt-1.5 tabular-nums">{kpisMantenimiento?.correctivos || 0}</p>
+            <p className="text-[10px] text-neutral-400 mt-1">Atención de incidencias</p>
           </div>
 
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Realizados</span>
-            <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.realizados || 0}</p>
-            <p className="text-[10px] text-gray-500 mt-1">Completados con éxito</p>
+          <div className="bg-white/[0.06] border border-white/10 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Realizados</span>
+            <p className="text-2xl font-extrabold text-emerald-400 mt-1.5 tabular-nums">{kpisMantenimiento?.realizados || 0}</p>
+            <p className="text-[10px] text-neutral-400 mt-1">Completados con éxito</p>
           </div>
 
-          <div className="bg-neutral-900/90 border border-neutral-800 p-4 rounded-2xl">
-            <span className="text-[11px] font-semibold text-gray-400 uppercase">Programados / Pendientes</span>
-            <p className="text-2xl font-extrabold text-[#c68a1d] mt-1">{kpisMantenimiento?.programados || 0}</p>
-            <p className="text-[10px] text-gray-500 mt-1">En cola de trabajo</p>
+          <div className="bg-white/[0.06] border border-white/10 p-4 rounded-2xl">
+            <span className="text-[11px] font-semibold text-neutral-400 uppercase tracking-wider">Pendientes</span>
+            <p className="text-2xl font-extrabold text-[#FEC926] mt-1.5 tabular-nums">{kpisMantenimiento?.programados || 0}</p>
+            <p className="text-[10px] text-neutral-400 mt-1">En agenda de trabajo</p>
           </div>
         </div>
       </div>
 
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+      {/* Consumo de Insumos */}
+      <div className="itz-card p-6 space-y-4">
         <div>
-          <h2 className="text-base font-bold text-gray-900">Consumo de insumos</h2>
-          <p className="text-xs text-gray-500">Histórico de mantenimientos completados, por área, responsable y centro de stock. Cada insumo se presenta en su propia unidad.</p>
+          <h2 className="text-base font-bold text-black itz-title-rule">Consumo de insumos</h2>
+          <p className="text-xs text-neutral-500 mt-2">
+            Histórico de mantenimientos completados, por área, responsable y centro de stock. Cada insumo se presenta en su propia unidad.
+          </p>
         </div>
-        {consumoMateriales?.length ? <div className="overflow-x-auto"><table className="w-full text-left text-xs">
-          <thead><tr><th>Área</th><th>Responsable</th><th>Centro</th><th>Insumo</th><th>Cantidad</th></tr></thead>
-          <tbody>{consumoMateriales.map((fila) => <tr key={`${fila.area}-${fila.responsable}-${fila.centro}-${fila.insumo_id}`} className="border-t border-gray-100">
-            <td className="py-2 pr-3">{fila.area}</td><td className="pr-3">{fila.responsable}</td><td className="pr-3">{fila.centro}</td><td className="pr-3">{fila.insumo}</td><td className="whitespace-nowrap">{Number(fila.cantidad).toLocaleString('es-MX')} {fila.unidad_medida}</td>
-          </tr>)}</tbody>
-        </table></div> : <p className="text-xs text-gray-400">No hay consumos registrados.</p>}
+        {consumoMateriales?.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-600 uppercase text-[10px] font-bold tracking-wider">
+                  <th className="py-2.5 px-3">Área</th>
+                  <th className="py-2.5 px-3">Responsable</th>
+                  <th className="py-2.5 px-3">Centro</th>
+                  <th className="py-2.5 px-3">Insumo</th>
+                  <th className="py-2.5 px-3 text-right">Cantidad</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100">
+                {consumoMateriales.map((fila) => (
+                  <tr key={`${fila.area}-${fila.responsable}-${fila.centro}-${fila.insumo_id}`} className="hover:bg-neutral-50">
+                    <td className="py-2.5 px-3 font-medium text-neutral-900">{fila.area}</td>
+                    <td className="py-2.5 px-3 text-neutral-700">{fila.responsable}</td>
+                    <td className="py-2.5 px-3"><span className="px-2 py-0.5 rounded-md bg-neutral-100 font-semibold text-neutral-800">{fila.centro}</span></td>
+                    <td className="py-2.5 px-3 font-semibold text-black">{fila.insumo}</td>
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap font-bold tabular-nums">
+                      {Number(fila.cantidad).toLocaleString('es-MX')} {fila.unidad_medida}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs text-neutral-400">No hay consumos registrados.</p>
+        )}
       </div>
 
       {/* Fila 4: Próximos Mantenimientos */}
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-amber-50 text-amber-800 rounded-xl">
-              <Calendar className="w-5 h-5" />
+      <div className="itz-card p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-200/80">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] rounded-xl">
+              <Calendar className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-gray-900">Mantenimientos Próximos</h2>
-              <p className="text-xs text-gray-500">Próximos servicios agendados en el calendario</p>
+              <h2 className="text-base font-bold text-black itz-title-rule">Mantenimientos Próximos</h2>
+              <p className="text-xs text-neutral-500 mt-1">Próximos servicios agendados en el calendario</p>
             </div>
           </div>
 
           <button
             onClick={() => onNavigateTab && onNavigateTab('agenda')}
-            className="text-xs font-semibold text-amber-800 hover:text-amber-800 flex items-center gap-1 self-start sm:self-auto"
+            className="text-xs font-bold text-black hover:text-[#8A6500] flex items-center gap-1 self-start sm:self-auto"
           >
             Ver agenda completa <ArrowRight className="w-3.5 h-3.5" />
           </button>
@@ -556,7 +588,7 @@ export default function DashboardView({ token, onNavigateTab }) {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-gray-200 bg-gray-50 text-gray-500 uppercase text-[10px] font-bold">
+                <tr className="border-b border-neutral-200 bg-neutral-50 text-neutral-600 uppercase text-[10px] font-bold tracking-wider">
                   <th className="py-3 px-3">Fecha / Turno</th>
                   <th className="py-3 px-3">Equipo</th>
                   <th className="py-3 px-3">Asignado a / Área</th>
@@ -565,7 +597,7 @@ export default function DashboardView({ token, onNavigateTab }) {
                   <th className="py-3 px-3 text-right">Estado</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-neutral-100">
                 {proximosMantenimientos.map((item) => {
                   const fecha = item.fecha_programada
                     ? new Date(item.fecha_programada).toLocaleDateString('es-MX', {
@@ -576,40 +608,40 @@ export default function DashboardView({ token, onNavigateTab }) {
                     : 'Sin Fecha';
 
                   return (
-                    <tr key={item.id} className="hover:bg-gray-50/80 transition">
-                      <td className="py-3 px-3 font-semibold text-gray-900">
+                    <tr key={item.id} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-3 px-3 font-semibold text-black tabular-nums">
                         <div className="flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          <Calendar className="w-3.5 h-3.5 text-neutral-400 shrink-0" aria-hidden="true" />
                           <span>{fecha}</span>
                         </div>
-                        <span className="text-[10px] text-gray-400 block font-normal">{item.turno || item.hora_programada}</span>
+                        <span className="text-[10px] text-neutral-500 block font-normal">{item.turno || item.hora_programada}</span>
                       </td>
 
                       <td className="py-3 px-3">
-                        <p className="font-bold text-gray-900">{item.hostname || 'Sin Hostname'}</p>
-                        <p className="text-[10px] text-gray-500 font-mono">{item.serial || 'Sin Serial'}</p>
+                        <p className="font-bold text-black">{item.hostname || 'Sin Hostname'}</p>
+                        <p className="text-[10px] text-neutral-500 font-mono">{item.serial || 'Sin Serial'}</p>
                       </td>
 
                       <td className="py-3 px-3">
-                        <p className="font-medium text-gray-800">{item.equipo_personal_asignado || 'Resguardo'}</p>
-                        <p className="text-[10px] text-gray-400">{item.equipo_area || 'Sin Área'}</p>
+                        <p className="font-medium text-neutral-900">{item.equipo_personal_asignado || 'Resguardo'}</p>
+                        <p className="text-[10px] text-neutral-500">{item.equipo_area || 'Sin Área'}</p>
                       </td>
 
                       <td className="py-3 px-3">
-                        <span className="font-semibold text-gray-700 capitalize">
+                        <span className="font-semibold text-neutral-800 capitalize">
                           {item.tipo_mantenimiento || 'Preventivo'}
                         </span>
                       </td>
 
                       <td className="py-3 px-3">
-                        <span className="text-gray-600 font-medium">
+                        <span className="text-neutral-700 font-medium">
                           {item.tecnico_nombre || 'Por asignar'}
                         </span>
                       </td>
 
                       <td className="py-3 px-3 text-right">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                          <Clock className="w-3 h-3" />
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D]">
+                          <Clock className="w-3 h-3" aria-hidden="true" />
                           {item.estado}
                         </span>
                       </td>
@@ -620,10 +652,10 @@ export default function DashboardView({ token, onNavigateTab }) {
             </table>
           </div>
         ) : (
-          <div className="text-center py-8 bg-gray-50 rounded-xl border border-dashed border-gray-200">
-            <CheckCircle2 className="w-8 h-8 text-[#c68a1d] mx-auto mb-2" />
-            <p className="text-xs font-bold text-gray-700">No hay mantenimientos pendientes agendados</p>
-            <p className="text-[11px] text-gray-400">Todos los mantenimientos programados se encuentran al día.</p>
+          <div className="text-center py-8 bg-neutral-50 rounded-xl border border-dashed border-neutral-300">
+            <CheckCircle2 className="w-8 h-8 text-[#8A6500] mx-auto mb-2" aria-hidden="true" />
+            <p className="text-xs font-bold text-black">No hay mantenimientos pendientes agendados</p>
+            <p className="text-[11px] text-neutral-500 mt-0.5">Todos los mantenimientos programados se encuentran al día.</p>
           </div>
         )}
       </div>

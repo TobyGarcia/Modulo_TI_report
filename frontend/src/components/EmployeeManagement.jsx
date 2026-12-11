@@ -232,7 +232,7 @@ export default function EmployeeManagement({ token, currentUser }) {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center space-x-2">
-            <Users className="w-7 h-7 text-[#c68a1d]" />
+            <Users className="w-7 h-7 text-[#8A6500]" />
             <span>Gestión de Personal & Empleados</span>
           </h1>
           <p className="text-sm text-gray-500 mt-1">
@@ -247,9 +247,9 @@ export default function EmployeeManagement({ token, currentUser }) {
           </button>
           <button
             onClick={handleOpenAddModal}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-[#e6b520] bg-black hover:bg-neutral-800 rounded-xl shadow transition border border-amber-900/40"
+            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-[#FEC926] bg-black hover:bg-neutral-800 rounded-xl shadow transition border border-amber-900/40"
           >
-            <Plus className="w-4 h-4 text-[#e6b520]" />
+            <Plus className="w-4 h-4 text-[#FEC926]" />
             <span>Nuevo Personal de Ingreso</span>
           </button>
         </div>
@@ -264,7 +264,7 @@ export default function EmployeeManagement({ token, currentUser }) {
             value={search}
             onChange={handleSearchChange}
             placeholder="Buscar por Nombre, Área, Empresa o No. Empleado..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-600 outline-none shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-[#FEC926] outline-none shadow-sm"
           />
         </div>
 
@@ -446,18 +446,18 @@ export default function EmployeeManagement({ token, currentUser }) {
                   onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
                   placeholder="Ej. Carlos Martínez Pérez"
                   required
-                  className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
+                  className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
                 />
               </div>
 
               <div>
                 <label className="font-bold text-gray-700 block mb-1">Correo Electrónico (M365 / Corporativo)</label>
-                <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="Ej. cmartinez@itz.com.mx" className="w-full bg-white border rounded-xl p-2.5 font-mono text-xs font-medium outline-none focus:ring-2 focus:ring-amber-600" />
+                <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="Ej. cmartinez@itz.com.mx" className="w-full bg-white border rounded-xl p-2.5 font-mono text-xs font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" />
               </div>
 
               <div>
                 <label className="font-bold text-gray-700 block mb-1">Rol de acceso *</label>
-                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600">
+                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]">
                   <option value="cliente">Cliente — reporta y consulta sus tickets con PIN</option>
                   <option value="tecnico">Técnico — atiende tickets asignados</option>
                   <option value="admin">Administrador — menú y control completo</option>
@@ -468,8 +468,8 @@ export default function EmployeeManagement({ token, currentUser }) {
                 <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">El cliente ingresa a la PWA con un PIN de cuatro dígitos. Guárdalo desde la acción <strong>Asignar PIN</strong> después de crear el registro.</div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
-                  <div><label className="font-bold text-gray-700 block mb-1">Usuario *</label><input required={!editingEmployee} value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600" placeholder="ej. j.tovar" /></div>
-                  <div><label className="font-bold text-gray-700 block mb-1">{editingEmployee ? 'Nueva contraseña' : 'Contraseña *'}</label><input type="password" required={!editingEmployee} value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600" placeholder={editingEmployee ? 'Sin cambio' : 'Mínimo 8 caracteres'} /></div>
+                  <div><label className="font-bold text-gray-700 block mb-1">Usuario *</label><input required={!editingEmployee} value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder="ej. j.tovar" /></div>
+                  <div><label className="font-bold text-gray-700 block mb-1">{editingEmployee ? 'Nueva contraseña' : 'Contraseña *'}</label><input type="password" required={!editingEmployee} value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder={editingEmployee ? 'Sin cambio' : 'Mínimo 8 caracteres'} /></div>
                 </div>
               )}
 
@@ -480,7 +480,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                     required
                     value={formData.area}
                     onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
+                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
                   >
                     <option value="">Selecciona un área...</option>
                     {areas.map(area => <option key={area.id} value={area.nombre}>{area.nombre}</option>)}
@@ -493,7 +493,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                     required
                     value={formData.empresa}
                     onChange={(e) => setFormData({ ...formData, empresa: e.target.value })}
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
+                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
                   >
                     <option value="">Selecciona una empresa...</option>
                     {companies.map(company => <option key={company.id} value={company.nombre}>{company.nombre}</option>)}
@@ -503,7 +503,7 @@ export default function EmployeeManagement({ token, currentUser }) {
 
               <div>
                 <label className="font-bold text-gray-700 block mb-1" htmlFor="employee-base">Base *</label>
-                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600">
+                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]">
                   <option value="">Selecciona una base...</option>
                   {bases.map(base => <option key={base.id} value={base.id}>{base.nombre}</option>)}
                 </select>
@@ -517,7 +517,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                     value={formData.no_empleado}
                     onChange={(e) => setFormData({ ...formData, no_empleado: e.target.value })}
                     placeholder="Ej. EMP-0102"
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
+                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
                   />
                 </div>
 
@@ -528,7 +528,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                     value={formData.puesto}
                     onChange={(e) => setFormData({ ...formData, puesto: e.target.value })}
                     placeholder="Ej. Analista"
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
+                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
                   />
                 </div>
               </div>
@@ -544,7 +544,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-1 py-2.5 bg-[#1c1917] hover:bg-[#1c1917] text-white font-bold rounded-xl shadow"
+                  className="flex-1 py-2.5 bg-black hover:bg-neutral-800 text-white font-bold rounded-xl shadow"
                 >
                   {submitting ? 'Guardando...' : 'Guardar Empleado'}
                 </button>
@@ -606,7 +606,7 @@ export default function EmployeeManagement({ token, currentUser }) {
             <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center"><KeyRound className="w-6 h-6" /></div>
             <div><h3 className="text-lg font-bold text-gray-900">PIN de Mesa de Ayuda</h3><p className="text-xs text-gray-500 mt-1">Entrega este código a <strong>{pinResult.employee}</strong>. Sólo se muestra ahora.</p></div>
             <div className="font-mono text-3xl font-black tracking-[0.3em] bg-slate-100 border border-slate-200 rounded-xl py-3 pl-[0.3em]">{pinResult.pin}</div>
-            <div className="flex gap-2"><button onClick={copyPin} className="flex-1 py-2.5 bg-amber-50 text-amber-800 font-bold rounded-xl text-sm flex justify-center items-center gap-1"><Copy className="w-4 h-4" />Copiar</button><button onClick={() => setPinResult(null)} className="flex-1 py-2.5 bg-[#1c1917] text-white font-bold rounded-xl text-sm">Listo</button></div>
+            <div className="flex gap-2"><button onClick={copyPin} className="flex-1 py-2.5 bg-amber-50 text-amber-800 font-bold rounded-xl text-sm flex justify-center items-center gap-1"><Copy className="w-4 h-4" />Copiar</button><button onClick={() => setPinResult(null)} className="flex-1 py-2.5 bg-black text-white font-bold rounded-xl text-sm">Listo</button></div>
           </div>
         </div>
       )}

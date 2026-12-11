@@ -228,9 +228,9 @@ export default function ScheduleMaintenanceModal({
       overlayClassName="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4 animate-fade-in"
       className="w-full sm:max-w-2xl max-h-[94vh] overflow-hidden bg-white shadow-2xl sm:rounded-2xl border border-amber-200/70 flex flex-col rounded-t-3xl"
     >
-      <div className="bg-[#1c1917] px-4 py-4 text-white flex justify-between items-center shrink-0 border-b border-amber-900/40">
+      <div className="bg-black px-4 py-4 text-white flex justify-between items-center shrink-0 border-b border-amber-900/40">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#e6b520] text-black">
+          <div className="p-2 rounded-xl bg-[#FEC926] text-black">
             <Calendar className="w-4 h-4 stroke-[2.5]" />
           </div>
           <div>
@@ -243,7 +243,7 @@ export default function ScheduleMaintenanceModal({
         <button
           type="button"
           onClick={onClose}
-          className="p-2 -mr-1 rounded-lg text-amber-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
+          className="p-2 -mr-1 rounded-lg text-amber-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
           aria-label="Cerrar"
         >
           <X className="w-5 h-5" />
@@ -265,7 +265,7 @@ export default function ScheduleMaintenanceModal({
               <select
                 value={selectedType}
                 onChange={(event) => handleTypeChange(event.target.value)}
-                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Todos los tipos</option>
                 {equipmentTypes.map((typeName) => (
@@ -284,7 +284,7 @@ export default function ScheduleMaintenanceModal({
               <select
                 value={selectedEmployee}
                 onChange={(event) => handleEmployeeChange(event.target.value)}
-                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Todos / Solo por área</option>
                 {availableEmployees.map((name) => (
@@ -303,7 +303,7 @@ export default function ScheduleMaintenanceModal({
               value={searchFilter}
               onChange={(event) => setSearchFilter(event.target.value)}
               placeholder="Buscar equipo por hostname, serie, marca, modelo o área..."
-              className="w-full rounded-xl border border-amber-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+              className="w-full rounded-xl border border-amber-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
             />
           </div>
 
@@ -317,7 +317,7 @@ export default function ScheduleMaintenanceModal({
               disabled={!filteredEquipment.length}
               value={selectedEq?.id || ''}
               onChange={(event) => handleEquipmentChange(event.target.value)}
-              className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 disabled:cursor-not-allowed disabled:bg-stone-100 focus:ring-2 focus:ring-amber-600 outline-none"
+              className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 disabled:cursor-not-allowed disabled:bg-stone-100 focus:ring-2 focus:ring-[#FEC926] outline-none"
             >
               <option value="">
                 {filteredEquipment.length ? `Selecciona un equipo (${filteredEquipment.length})` : 'Sin equipos con ese filtro'}
@@ -366,7 +366,7 @@ export default function ScheduleMaintenanceModal({
                   setFormData({ ...formData, fecha_programada: event.target.value });
                 }}
                 className={`w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 outline-none ${
-                  isDateFromCalendar ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : 'bg-white focus:ring-2 focus:ring-amber-600'
+                  isDateFromCalendar ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : 'bg-white focus:ring-2 focus:ring-[#FEC926]'
                 }`}
               />
             </div>
@@ -378,7 +378,7 @@ export default function ScheduleMaintenanceModal({
               <select
                 value={formData.hora_programada}
                 onChange={(event) => setFormData({ ...formData, hora_programada: event.target.value })}
-                className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 {TIME_SLOTS.map((time) => (
                   <option key={time} value={time}>
@@ -401,7 +401,7 @@ export default function ScheduleMaintenanceModal({
                 required
                 value={formData.tecnico_nombre}
                 onChange={(event) => setFormData({ ...formData, tecnico_nombre: event.target.value })}
-                className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Selecciona un técnico</option>
                 {technicians.map((technician) => (
@@ -416,7 +416,7 @@ export default function ScheduleMaintenanceModal({
                 value={formData.tecnico_nombre}
                 onChange={(event) => setFormData({ ...formData, tecnico_nombre: event.target.value })}
                 placeholder="Nombre del técnico responsable"
-                className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
               />
             )}
           </div>
@@ -428,7 +428,7 @@ export default function ScheduleMaintenanceModal({
             <select
               value={formData.tarea_r1pti1}
               onChange={(event) => setFormData({ ...formData, tarea_r1pti1: event.target.value })}
-              className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none"
+              className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
             >
               {TAREAS_R1PTI1.map((t) => (
                 <option key={t.codigo} value={t.codigo}>
@@ -448,7 +448,7 @@ export default function ScheduleMaintenanceModal({
               value={formData.observaciones_equipo}
               onChange={(event) => setFormData({ ...formData, observaciones_equipo: event.target.value })}
               placeholder="Ej. Limpieza interna, cambio de pasta térmica, revisión de disco, actualización de sistema..."
-              className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-amber-600 outline-none resize-y"
+              className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none resize-y"
             />
           </div>
 
@@ -461,7 +461,7 @@ export default function ScheduleMaintenanceModal({
                 checked={hasAssignedEmployee && Boolean(formData.enviar_correo)}
                 disabled={!hasAssignedEmployee}
                 onChange={(event) => setFormData({ ...formData, enviar_correo: event.target.checked })}
-                className="mt-0.5 h-4 w-4 rounded border-amber-400 text-[#1c1917] focus:ring-amber-600"
+                className="mt-0.5 h-4 w-4 rounded border-amber-400 text-black focus:ring-[#FEC926]"
               />
               <div>
                 <span className="font-semibold text-stone-900 block">
@@ -481,13 +481,13 @@ export default function ScheduleMaintenanceModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl bg-stone-100 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-200 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+            className="rounded-xl bg-stone-100 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-200 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-[#1c1917] px-4 py-2.5 text-sm font-bold text-[#e6b520] hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+            className="flex items-center justify-center gap-1.5 rounded-xl bg-black px-4 py-2.5 text-sm font-bold text-[#FEC926] hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
           >
             <Check className="w-4 h-4" />
             {existingSchedule ? 'Guardar cambios' : 'Agendar'}

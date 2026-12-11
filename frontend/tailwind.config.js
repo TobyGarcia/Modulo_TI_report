@@ -12,18 +12,36 @@ export default {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        sans: ['"Montserrat"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+      },
       colors: {
+        // Paleta oficial — Manual de Marca ITZAMNÁ / ITZ Oil & Gas (Pág. 16)
         brand: {
           black: '#000000',
-          dark: '#1c1917',
-          ochre: '#c68a1d',
-          'ochre-dark': '#96640e',
-          'ochre-light': '#fef3c7',
-          yellow: '#f3c023',
-          'yellow-medium': '#e6b520',
-          'yellow-light': '#fef9c3',
-          surface: '#1e1e1e',
+          obsidian: '#0A0A0A',
+          dark: '#141414',
+          surface: '#1C1C1C',
+          gold: '#FEC926',
+          'gold-hover': '#E5B217',
+          'gold-deep': '#8A6500',
+          'gold-soft': '#FFF9E6',
+          'gold-border': '#FCE48D',
+          white: '#FFFFFF',
+          canvas: '#F6F6F4',
+          // Alias de compatibilidad hacia los nuevos tonos oficiales
+          yellow: '#FEC926',
+          'yellow-medium': '#FEC926',
+          'yellow-light': '#FFF9E6',
+          ochre: '#8A6500',
+          'ochre-dark': '#6B4E00',
+          'ochre-light': '#FFF9E6',
         }
+      },
+      boxShadow: {
+        'itz-sm': '0 1px 2px 0 rgba(0, 0, 0, 0.04)',
+        'itz-card': '0 2px 10px -2px rgba(0, 0, 0, 0.05), 0 1px 3px 0 rgba(0, 0, 0, 0.03)',
+        'itz-elevated': '0 16px 40px -12px rgba(0, 0, 0, 0.16)',
       },
       keyframes: {
         'fade-in': {
@@ -31,7 +49,7 @@ export default {
           '100%': { opacity: '1' },
         },
         'scale-up': {
-          '0%': { opacity: '0', transform: 'scale(0.95)' },
+          '0%': { opacity: '0', transform: 'scale(0.96)' },
           '100%': { opacity: '1', transform: 'scale(1)' },
         },
       },

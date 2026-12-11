@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Bell, BellRing, CheckCircle, LogOut, Play, QrCode, RefreshCw, UserRound, Wrench } from 'lucide-react';
-import logoITZ from '../../assets/logotiposQR/ITZ.png';
+import ItzLogo from '../ui/ItzLogo';
 import ScanResultView from '../ScanResultView';
 import Modal from '../ui/Modal';
 import TicketChat from './TicketChat';
@@ -60,15 +60,15 @@ const stamp = (date) => date ? new Date(date).toLocaleString('es-MX', { dateStyl
 
 function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, token }) {
   return (
-    <article className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-      <div className="flex justify-between">
-        <b className="font-mono text-sm text-amber-700">{ticket.folio}</b>
-        <span className="text-[10px] font-bold rounded-full px-2 py-1 bg-slate-100">{ticketBoardLabel(ticket.estado)}</span>
+    <article className="itz-card p-4 space-y-3">
+      <div className="flex justify-between items-center gap-2">
+        <b className="font-mono text-xs text-black bg-[#FFF9E6] border border-[#FCE48D] px-2.5 py-0.5 rounded-md">{ticket.folio}</b>
+        <span className="text-[10px] font-bold uppercase tracking-wider rounded-full px-2.5 py-1 bg-neutral-100 text-neutral-700">{ticketBoardLabel(ticket.estado)}</span>
       </div>
-      <h3 className="font-bold text-sm">{ticket.categoria_falla}</h3>
-      <p className="text-xs text-slate-600">{ticket.descripcion_problema}</p>
-      <div className="grid grid-cols-2 text-[11px] gap-1 text-slate-500">
-        <span>Solicita: <b>{ticket.solicitante_nombre}</b></span>
+      <h3 className="font-extrabold text-sm text-black">{ticket.categoria_falla}</h3>
+      <p className="text-xs text-neutral-600 leading-relaxed">{ticket.descripcion_problema}</p>
+      <div className="grid grid-cols-2 text-[11px] gap-1.5 text-neutral-500 bg-[#F6F6F4] rounded-xl p-2.5">
+        <span>Solicita: <b className="text-black">{ticket.solicitante_nombre}</b></span>
         <span>Creado: {stamp(ticket.created_at)}</span>
         {!isPool && (
           <>
@@ -81,38 +81,38 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
       {isPool ? (
         <button
           onClick={() => onTake(ticket)}
-          className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-black flex justify-center gap-1 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+          className="itz-btn-gold w-full !py-2.5 !text-xs shadow-sm"
         >
           <UserRound className="w-4 h-4" />Abrir y tomar ticket
         </button>
       ) : (
-        <div>
+        <div className="space-y-2">
           {['abierto', 'asignado'].includes(ticket.estado) && (
             <button
               onClick={() => onStart(ticket)}
-              className="w-full py-2.5 rounded-xl bg-[#1c1917] text-white text-xs font-bold flex justify-center gap-1 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+              className="itz-btn-dark w-full !py-2.5 !text-xs"
             >
-              <Play className="w-4 h-4" />Iniciar ticket
+              <Play className="w-4 h-4 text-[#FEC926]" />Iniciar ticket
             </button>
           )}
           {onOpenEquipment && ticket.estado === 'en_proceso' && ticket.equipo_id && !ticket.mantenimiento_id && (
-            <button type="button" onClick={() => onOpenEquipment(ticket)} className="w-full mb-2 py-2.5 rounded-xl bg-[#1c1917] text-amber-400 text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-500 outline-none">
+            <button type="button" onClick={() => onOpenEquipment(ticket)} className="itz-btn-dark w-full !py-2.5 !text-xs !text-[#FEC926]">
               Abrir equipo y registrar reporte
             </button>
           )}
           {ticket.mantenimiento_id && (
-            <p className="text-xs text-amber-800 my-2">Reporte de mantenimiento vinculado</p>
+            <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">Reporte de mantenimiento vinculado</p>
           )}
           {ticket.estado === 'en_proceso' && (
             <button
               onClick={() => onFinish(ticket)}
-              className="w-full py-2.5 rounded-xl bg-amber-800 text-white text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
             >
               Finalizar
             </button>
           )}
           {ticket.estado === 'resuelto' && (
-            <span className="text-xs font-bold text-amber-800 flex gap-1">
+            <span className="text-xs font-bold text-[#8A6500] bg-[#FFF9E6] border border-[#FCE48D] rounded-lg px-2.5 py-2 flex items-center gap-1.5">
               <CheckCircle className="w-4 h-4" />Esperando confirmación del cliente
             </span>
           )}
@@ -302,47 +302,48 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   }, [onLogout]);
 
   if (equipmentTicket) return <ScanResultView equipmentId={equipmentTicket.equipo_id} ticketId={equipmentTicket.id} ticketFolio={equipmentTicket.folio} token={token} currentUser={currentUser} onLogout={handleLogout} onBack={() => { setEquipmentTicket(null); load(); }} />;
-  if (!token) return <div className="min-h-screen grid place-items-center bg-slate-900 text-white"><Wrench className="w-12 h-12 text-amber-400" /></div>;
+  if (!token) return <div className="min-h-screen grid place-items-center bg-black text-white"><Wrench className="w-12 h-12 text-[#FEC926]" /></div>;
 
   const showActivateBtn = !audioUnlocked || (!isNativeAndroid && notifPermission === 'default');
   const alertFolios = alertNotifs.map((n) => n.folio).filter(Boolean);
 
-  return <div className="min-h-screen bg-slate-50 pb-28 text-slate-900">
-    <header className="bg-[#1c1917] text-white shadow-sm">
-      <div className="max-w-2xl mx-auto px-4 py-4 flex items-start justify-between gap-3">
-        <div className="flex gap-3 items-start min-w-0 flex-1">
-          <img src={logoITZ} alt="ITZ" className="w-10 h-10 bg-white rounded-xl p-1 object-contain shrink-0" />
+  return <div className="min-h-screen bg-[#F6F6F4] pb-28 text-black">
+    <header className="sticky top-0 z-30 bg-black text-white border-b-[3px] border-[#FEC926] shadow-md">
+      <div className="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+        <div className="flex gap-3 items-center min-w-0 flex-1">
+          <ItzLogo variant="blanco" className="h-8 shrink-0" alt="ITZ Oil & Gas" />
+          <div className="h-6 w-px bg-white/15 shrink-0 hidden sm:block" />
           <div className="min-w-0 flex-1">
-            <h1 className="font-bold text-base leading-snug break-words">Mesa de Ayuda · Técnico</h1>
-            <p className="text-xs text-amber-400 break-words">{currentUser?.nombre || 'Personal de TI'}</p>
+            <h1 className="font-extrabold text-sm sm:text-base leading-snug tracking-tight break-words">Mesa de Ayuda · Técnico</h1>
+            <p className="text-xs font-semibold text-[#FEC926] break-words">{currentUser?.nombre || 'Personal de TI'}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => { load(); checkNotifications(); }} aria-label="Actualizar" className="p-3 bg-white/10 hover:bg-white/20 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 outline-none"><RefreshCw className="w-4 h-4" /></button>
-          <button type="button" onClick={handleLogout} aria-label="Cerrar sesión" className="p-3 bg-red-900 hover:bg-red-800 rounded-xl focus-visible:ring-2 focus-visible:ring-white outline-none"><LogOut className="w-4 h-4" /></button>
+          <button type="button" onClick={() => { load(); checkNotifications(); }} aria-label="Actualizar" className="p-2.5 bg-white/10 hover:bg-white/20 rounded-xl transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"><RefreshCw className="w-4 h-4" /></button>
+          <button type="button" onClick={handleLogout} aria-label="Cerrar sesión" className="p-2.5 bg-red-600/90 hover:bg-red-600 rounded-xl transition focus-visible:ring-2 focus-visible:ring-white outline-none"><LogOut className="w-4 h-4" /></button>
         </div>
       </div>
     </header>
-    <div className="bg-amber-50 border-b border-amber-100">
+    <div className="bg-[#FFF9E6] border-b border-[#FCE48D]">
       <div className="max-w-2xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-amber-950"><Bell className="w-4 h-4" />{unreadNotifs.length > 0 ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'}` : 'Sin alertas nuevas'}</span>
+        <span className="inline-flex items-center gap-1.5 font-bold text-[#8A6500]"><Bell className="w-4 h-4" />{unreadNotifs.length > 0 ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'}` : 'Sin alertas nuevas'}</span>
         <div className="flex flex-wrap items-center gap-2">
-          {showActivateBtn && <button type="button" onClick={enableAlertsAndSound} className="rounded-lg bg-black px-2.5 py-1.5 font-bold text-white focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Activar alertas y sonido</button>}
-          <span className="font-mono text-amber-950">{APP_RELEASE_TAG}</span>
+          {showActivateBtn && <button type="button" onClick={enableAlertsAndSound} className="rounded-lg bg-black hover:bg-neutral-800 px-2.5 py-1.5 font-bold text-[#FEC926] transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none">Activar alertas y sonido</button>}
+          <span className="font-mono font-semibold text-neutral-600">{APP_RELEASE_TAG}</span>
         </div>
       </div>
     </div>
     <div className="max-w-2xl mx-auto px-4 pt-4">
-      <div role="group" aria-label="Bandejas de tickets" className="flex gap-1 p-1 rounded-2xl border border-slate-200 bg-white text-xs font-bold">
-        <button type="button" aria-pressed={tab === 'pool'} onClick={() => setTab('pool')} className={`flex-1 rounded-xl py-3 transition ${tab === 'pool' ? 'bg-[#1c1917] text-amber-400' : 'text-slate-500 hover:bg-slate-50'}`}>Pool ({pool.length})</button>
-        <button type="button" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')} className={`flex-1 rounded-xl py-3 transition ${tab === 'mine' ? 'bg-[#1c1917] text-amber-400' : 'text-slate-500 hover:bg-slate-50'}`}>Mis tickets ({mine.length})</button>
+      <div role="group" aria-label="Bandejas de tickets" className="flex gap-1.5 p-1.5 rounded-2xl border border-[#E5E5E2] bg-white text-xs font-bold shadow-xs">
+        <button type="button" aria-pressed={tab === 'pool'} onClick={() => setTab('pool')} className={`flex-1 rounded-xl py-3 transition ${tab === 'pool' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'}`}>Pool ({pool.length})</button>
+        <button type="button" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')} className={`flex-1 rounded-xl py-3 transition ${tab === 'mine' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'}`}>Mis tickets ({mine.length})</button>
       </div>
     </div>
-    <main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-amber-500 text-slate-900 shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-black text-amber-950">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ticket asignado' : 'Nuevo ticket recibido'}</p><p className="text-[11px] text-amber-800 truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-black transition">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ver mis tickets' : 'Ver en Pool'}</button></div>)}{error && <p role="alert" className="bg-red-50 text-red-700 rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-slate-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} token={token} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={isNativeApp ? undefined : setEquipmentTicket} onFinish={(t) => { if (isNativeApp) setFinishReminder(t); else { setFinish(t); setConfirming(false); } }} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500">No hay tickets en esta bandeja.</p>}</main>
+    <main className="max-w-2xl mx-auto p-4 space-y-3">{alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-[#FEC926] bg-[#FFF9E6] p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-black text-[#FEC926] shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-extrabold text-black">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ticket asignado' : 'Nuevo ticket recibido'}</p><p className="text-[11px] text-[#8A6500] font-semibold truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3.5 py-2 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-black text-xs font-extrabold transition">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ver mis tickets' : 'Ver en Pool'}</button></div>)}{error && <p role="alert" className="bg-red-50 border border-red-200 text-red-700 font-medium rounded-xl p-3 text-xs">{error}</p>}{loading ? <p className="text-sm text-neutral-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} token={token} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={isNativeApp ? undefined : setEquipmentTicket} onFinish={(t) => { if (isNativeApp) setFinishReminder(t); else { setFinish(t); setConfirming(false); } }} />)}{!loading && !(tab === 'pool' ? pool : mine).length && <p className="itz-card p-8 text-center text-sm text-neutral-500">No hay tickets en esta bandeja.</p>}</main>
     {onOpenQrScanner && (
-      <nav aria-label="Escáner QR" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="Escáner QR" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E5E2] bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         <div className="relative max-w-2xl mx-auto flex items-center justify-center h-16 text-xs font-bold">
-          <button type="button" onClick={onOpenQrScanner} aria-label="Escanear código QR" className="absolute left-1/2 -translate-x-1/2 -top-6 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white bg-amber-500 text-slate-950 shadow-lg focus-visible:ring-2 focus-visible:ring-amber-700 outline-none"><QrCode className="w-5 h-5" /><span className="text-[10px]">QR</span></button>
+          <button type="button" onClick={onOpenQrScanner} aria-label="Escanear código QR" className="absolute left-1/2 -translate-x-1/2 -top-6 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white bg-[#FEC926] hover:bg-[#E5B217] text-black shadow-xl transition focus-visible:ring-2 focus-visible:ring-black outline-none"><QrCode className="w-5 h-5" /><span className="text-[10px] font-extrabold">QR</span></button>
         </div>
       </nav>
     )}
@@ -351,17 +352,19 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         isOpen={Boolean(finishReminder)}
         onClose={() => setFinishReminder(null)}
         titleId="tech-report-reminder-title"
-        overlayClassName="fixed inset-0 z-50 bg-black/65 p-4 flex items-center justify-center animate-fade-in"
-        className="bg-white max-w-sm w-full rounded-3xl border border-amber-300 p-6 text-center space-y-4 shadow-2xl"
+        overlayClassName="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm p-4 flex items-center justify-center animate-fade-in"
+        className="bg-white max-w-sm w-full rounded-3xl border border-[#E5E5E2] border-t-[4px] border-t-[#FEC926] p-6 text-center space-y-4 shadow-2xl"
       >
-        <AlertTriangle className="w-12 h-12 mx-auto text-amber-500" />
-        <h2 id="tech-report-reminder-title" className="font-black text-slate-900">Antes de finalizar</h2>
-        <p className="text-sm font-semibold text-slate-700">Recuerde levantar su reporte al finalizar escaneando el QR del equipo.</p>
-        <p className="text-xs text-slate-500">El reporte documenta el trabajo realizado y queda vinculado al equipo correcto.</p>
+        <div className="w-14 h-14 rounded-2xl bg-[#FFF9E6] border border-[#FCE48D] flex items-center justify-center mx-auto">
+          <AlertTriangle className="w-7 h-7 text-[#8A6500]" />
+        </div>
+        <h2 id="tech-report-reminder-title" className="font-extrabold text-black">Antes de finalizar</h2>
+        <p className="text-sm font-semibold text-neutral-700">Recuerde levantar su reporte al finalizar escaneando el QR del equipo.</p>
+        <p className="text-xs text-neutral-500">El reporte documenta el trabajo realizado y queda vinculado al equipo correcto.</p>
         <div className="grid gap-2">
-          <button type="button" onClick={() => { setFinishReminder(null); onOpenQrScanner?.(); }} className="w-full py-2.5 rounded-xl bg-[#1c1917] text-amber-400 text-sm font-black focus-visible:ring-2 focus-visible:ring-amber-500 outline-none">Escanear QR ahora</button>
-          <button type="button" onClick={() => { setFinish(finishReminder); setFinishReminder(null); setConfirming(false); }} className="w-full py-2.5 rounded-xl bg-amber-800 text-white text-sm font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Ya levanté el reporte</button>
-          <button type="button" onClick={() => setFinishReminder(null)} className="w-full py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-bold focus-visible:ring-2 focus-visible:ring-slate-400 outline-none">Volver al ticket</button>
+          <button type="button" onClick={() => { setFinishReminder(null); onOpenQrScanner?.(); }} className="itz-btn-gold w-full">Escanear QR ahora</button>
+          <button type="button" onClick={() => { setFinish(finishReminder); setFinishReminder(null); setConfirming(false); }} className="itz-btn-dark w-full">Ya levanté el reporte</button>
+          <button type="button" onClick={() => setFinishReminder(null)} className="itz-btn-outline w-full">Volver al ticket</button>
         </div>
       </Modal>
     )}
@@ -370,18 +373,18 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         isOpen={Boolean(finish)}
         onClose={closeFinish}
         titleId="tech-finish-title"
-        overlayClassName="fixed inset-0 z-50 bg-black/50 p-4 flex items-center justify-center animate-fade-in"
-        className="bg-white max-w-md w-full rounded-3xl p-5 space-y-3 shadow-2xl"
+        overlayClassName="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm p-4 flex items-center justify-center animate-fade-in"
+        className="bg-white max-w-md w-full rounded-3xl border border-[#E5E5E2] border-t-[4px] border-t-[#FEC926] p-6 space-y-3 shadow-2xl"
       >
-        <h2 id="tech-finish-title" className="font-black">Diagnóstico y solución</h2>
-        <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-700 space-y-1"><p><b>Cliente:</b> {finish.solicitante_nombre || 'No indicado'}</p><p><b>Falla:</b> {finish.categoria_falla || 'No indicada'}</p><p className="whitespace-pre-wrap"><b>Descripción:</b> {finish.descripcion_problema || 'No indicada'}</p></div>
-        <p className="text-xs text-slate-500">Fecha de finalización: {new Date().toLocaleDateString('es-MX')}</p>
-        <textarea rows="3" value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} placeholder="Diagnóstico *" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
-        <textarea rows="3" value={solucion} onChange={(e) => setSolucion(e.target.value)} placeholder="Solución *" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
-        <textarea rows="2" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Observaciones" className="w-full border rounded-xl p-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
-        <div className="flex gap-2">
-          <button type="button" onClick={closeFinish} className="flex-1 py-2 rounded-xl bg-slate-100 text-sm font-bold focus-visible:ring-2 focus-visible:ring-slate-400 outline-none">Cancelar</button>
-          <button type="button" disabled={!diagnostico.trim() || !solucion.trim()} onClick={() => setConfirming(true)} className="flex-1 py-2 rounded-xl bg-amber-800 disabled:opacity-50 text-white text-sm font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Finalizar ticket</button>
+        <h2 id="tech-finish-title" className="font-extrabold text-black">Diagnóstico y solución</h2>
+        <div className="rounded-xl bg-[#F6F6F4] border border-[#E5E5E2] p-3 text-xs text-neutral-700 space-y-1"><p><b>Cliente:</b> {finish.solicitante_nombre || 'No indicado'}</p><p><b>Falla:</b> {finish.categoria_falla || 'No indicada'}</p><p className="whitespace-pre-wrap"><b>Descripción:</b> {finish.descripcion_problema || 'No indicada'}</p></div>
+        <p className="text-xs text-neutral-500">Fecha de finalización: {new Date().toLocaleDateString('es-MX')}</p>
+        <textarea rows="3" value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} placeholder="Diagnóstico *" className="itz-input !py-2.5" />
+        <textarea rows="3" value={solucion} onChange={(e) => setSolucion(e.target.value)} placeholder="Solución *" className="itz-input !py-2.5" />
+        <textarea rows="2" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Observaciones" className="itz-input !py-2.5" />
+        <div className="flex gap-2.5">
+          <button type="button" onClick={closeFinish} className="itz-btn-outline flex-1">Cancelar</button>
+          <button type="button" disabled={!diagnostico.trim() || !solucion.trim()} onClick={() => setConfirming(true)} className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold transition">Finalizar ticket</button>
         </div>
       </Modal>
     )}
@@ -390,15 +393,17 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
         isOpen={confirming}
         onClose={() => setConfirming(false)}
         titleId="tech-confirm-title"
-        overlayClassName="fixed inset-0 z-[60] bg-black/65 p-4 flex items-center justify-center animate-fade-in"
-        className="bg-white max-w-sm w-full rounded-3xl p-6 text-center space-y-4 shadow-2xl"
+        overlayClassName="fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm p-4 flex items-center justify-center animate-fade-in"
+        className="bg-white max-w-sm w-full rounded-3xl border border-[#E5E5E2] border-t-[4px] border-t-emerald-500 p-6 text-center space-y-4 shadow-2xl"
       >
-        <CheckCircle className="w-12 h-12 mx-auto text-amber-800" />
-        <h2 id="tech-confirm-title" className="font-black">¿Finalizar ticket?</h2>
-        <p className="text-sm text-slate-600">El diagnóstico y la solución se enviarán al cliente para que confirme el cierre.</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setConfirming(false)} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-sm focus-visible:ring-2 focus-visible:ring-slate-400 outline-none">Revisar</button>
-          <button type="button" onClick={complete} className="flex-1 py-2.5 rounded-xl bg-amber-800 text-white font-bold text-sm focus-visible:ring-2 focus-visible:ring-amber-600 outline-none">Sí, finalizar</button>
+        <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto">
+          <CheckCircle className="w-8 h-8 text-emerald-600" />
+        </div>
+        <h2 id="tech-confirm-title" className="font-extrabold text-black">¿Finalizar ticket?</h2>
+        <p className="text-sm text-neutral-600">El diagnóstico y la solución se enviarán al cliente para que confirme el cierre.</p>
+        <div className="flex gap-2.5">
+          <button type="button" onClick={() => setConfirming(false)} className="itz-btn-outline flex-1">Revisar</button>
+          <button type="button" onClick={complete} className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">Sí, finalizar</button>
         </div>
       </Modal>
     )}

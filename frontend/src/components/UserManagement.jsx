@@ -141,7 +141,7 @@ export default function UserManagement({ token, currentUser }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border">
         <div className="flex items-center space-x-3">
           <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-            <Users className="w-6 h-6 text-[#c68a1d]" />
+            <Users className="w-6 h-6 text-[#8A6500]" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Gestión de Usuarios y Clientes</h1>
@@ -153,9 +153,9 @@ export default function UserManagement({ token, currentUser }) {
 
         <button
           onClick={handleOpenAddModal}
-          className="flex items-center space-x-2 px-4 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-sm shadow transition border border-amber-900/40"
+          className="flex items-center space-x-2 px-4 py-2.5 bg-black hover:bg-neutral-800 text-[#FEC926] font-bold rounded-xl text-sm shadow transition border border-amber-900/40"
         >
-          <UserPlus className="w-4 h-4 text-[#e6b520]" />
+          <UserPlus className="w-4 h-4 text-[#FEC926]" />
           <span>Nuevo Usuario</span>
         </button>
       </div>
@@ -171,7 +171,7 @@ export default function UserManagement({ token, currentUser }) {
       <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-gray-500">
-            <div className="w-8 h-8 border-4 border-[#e6b520] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+            <div className="w-8 h-8 border-4 border-[#FEC926] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             Cargando usuarios...
           </div>
         ) : (
@@ -267,12 +267,12 @@ export default function UserManagement({ token, currentUser }) {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="flex justify-between items-center bg-[#1c1917] px-6 py-4 text-white">
+            <div className="flex justify-between items-center bg-black px-6 py-4 text-white">
               <h2 className="text-lg font-bold flex items-center space-x-2">
                 <UserPlus className="w-5 h-5" />
                 <span>{editingUser ? 'Editar Usuario TI' : 'Crear Nuevo Usuario TI'}</span>
               </h2>
-              <button onClick={() => setIsModalOpen(false)} className="hover:bg-[#1c1917] p-1 rounded-lg">
+              <button onClick={() => setIsModalOpen(false)} className="hover:bg-black p-1 rounded-lg">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -285,7 +285,7 @@ export default function UserManagement({ token, currentUser }) {
                   required
                   value={formData.nombre}
                   onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#FEC926] outline-none"
                   placeholder="ej. Carlos Pérez"
                 />
               </div>}
@@ -297,7 +297,7 @@ export default function UserManagement({ token, currentUser }) {
                   required
                   value={formData.username}
                   onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-[#FEC926] outline-none"
                   placeholder="ej. cperez"
                 />
               </div>}
@@ -308,7 +308,7 @@ export default function UserManagement({ token, currentUser }) {
                   type="email"
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-[#FEC926] outline-none"
                   placeholder="ej. cperez@itz.com.mx"
                 />
               </div>}
@@ -322,7 +322,7 @@ export default function UserManagement({ token, currentUser }) {
                   required={!editingUser}
                   value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#FEC926] outline-none"
                   placeholder="••••••••"
                 />
               </div>}
@@ -332,7 +332,7 @@ export default function UserManagement({ token, currentUser }) {
                 <select
                   value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-[#FEC926] outline-none"
                 >
                   <option value="admin">Administrador (Acceso Completo)</option>
                   <option value="supervisor">Supervisor</option>
@@ -344,7 +344,7 @@ export default function UserManagement({ token, currentUser }) {
               {formData.role === 'cliente' && (
                 <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
                   <label className="block text-xs font-semibold text-amber-950">Empleado asociado *</label>
-                  <select required disabled={Boolean(editingUser)} value={formData.empleado_id} onChange={(e) => setFormData({ ...formData, empleado_id: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-600 outline-none disabled:bg-slate-100">
+                  <select required disabled={Boolean(editingUser)} value={formData.empleado_id} onChange={(e) => setFormData({ ...formData, empleado_id: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-[#FEC926] outline-none disabled:bg-slate-100">
                     <option value="">Selecciona un empleado...</option>
                     {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.nombre} · {employee.area || 'General'}</option>)}
                   </select>
@@ -362,7 +362,7 @@ export default function UserManagement({ token, currentUser }) {
                 </button>
                 <button
                   type="submit"
-                  className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-lg shadow"
+                  className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-black hover:bg-neutral-800 rounded-lg shadow"
                 >
                   <Save className="w-4 h-4" />
                   <span>{editingUser ? 'Guardar Cambios' : 'Crear Usuario'}</span>

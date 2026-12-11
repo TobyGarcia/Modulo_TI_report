@@ -24,7 +24,7 @@ import SupervisorPortal from './components/pwa/SupervisorPortal';
 import QrScannerModal from './components/pwa/QrScannerModal';
 
 // Assets
-import logoITZ from './assets/logotiposQR/ITZ.png';
+import ItzLogo from './components/ui/ItzLogo';
 import { Wrench, ShieldCheck, Laptop, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useDialog } from './components/ui/DialogProvider';
@@ -377,49 +377,51 @@ export default function App() {
 
     // Landing inteligente al escanear QR sin credenciales previas
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-5 text-center border border-amber-500/40 animate-fade-in">
-          <div className="w-14 h-14 bg-white rounded-2xl p-2 flex items-center justify-center mx-auto shadow-md border border-amber-300">
-            <img src={logoITZ} alt="ITZ Logo" className="max-h-full max-w-full object-contain" />
+      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center p-4">
+        <div className="bg-white rounded-3xl overflow-hidden max-w-sm w-full shadow-itz-elevated border border-white/15 animate-fade-in">
+          <div className="bg-black px-6 py-5 border-b-[3px] border-[#FEC926] flex justify-center">
+            <ItzLogo variant="blanco" className="h-10 w-auto" />
           </div>
 
-          <div>
-            <h2 className="text-lg font-black text-slate-900">Equipo Identificado</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Etiqueta QR escaneada exitosamente (ID #{scanId})
-            </p>
-          </div>
+          <div className="p-6 space-y-5 text-center">
+            <div>
+              <h2 className="text-lg font-extrabold text-black">Equipo Identificado</h2>
+              <p className="text-xs text-neutral-500 mt-1">
+                Etiqueta QR escaneada exitosamente (ID #{scanId})
+              </p>
+            </div>
 
-          <div className="space-y-2.5 pt-2">
-            {/* Opción 1: Empleado reporta falla */}
-            <button
-              onClick={() => setShowClientPortal(true)}
-              className="w-full py-3.5 px-4 bg-gradient-to-r from-neutral-900 to-neutral-900 hover:from-neutral-900 hover:to-black text-white rounded-2xl font-black text-xs shadow-lg flex items-center justify-between transition group"
-            >
-              <div className="flex items-center gap-2">
-                <Laptop className="w-4 h-4 text-amber-200" />
-                <div className="text-left">
-                  <div className="leading-tight">Reportar Falla o Falla Técnica</div>
-                  <div className="text-[10px] text-amber-200 font-normal">Levantar ticket en Mesa de Ayuda</div>
+            <div className="space-y-2.5 pt-1">
+              {/* Opción 1: Empleado reporta falla */}
+              <button
+                onClick={() => setShowClientPortal(true)}
+                className="w-full py-3.5 px-4 bg-[#FEC926] hover:bg-[#E5B217] text-black rounded-2xl font-extrabold text-xs shadow-sm flex items-center justify-between transition-colors group"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Laptop className="w-4 h-4 text-black" />
+                  <div className="text-left">
+                    <div className="leading-tight">Reportar falla técnica</div>
+                    <div className="text-[10px] text-neutral-800 font-medium">Levantar ticket en Mesa de Ayuda</div>
+                  </div>
                 </div>
-              </div>
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition" />
-            </button>
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              </button>
 
-            {/* Opción 2: Personal técnico */}
-            <button
-              onClick={() => setShowScanLogin(true)}
-              className="w-full py-3 px-4 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 rounded-2xl font-bold text-xs flex items-center justify-between transition"
-            >
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-amber-600" />
-                <div className="text-left">
-                  <div className="leading-tight">Acceso Técnico / TI</div>
-                  <div className="text-[10px] text-amber-700 font-normal">Consultar bitácora y mantenimiento</div>
+              {/* Opción 2: Personal técnico */}
+              <button
+                onClick={() => setShowScanLogin(true)}
+                className="w-full py-3.5 px-4 bg-black hover:bg-neutral-800 text-white rounded-2xl font-bold text-xs flex items-center justify-between transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Lock className="w-4 h-4 text-[#FEC926]" />
+                  <div className="text-left">
+                    <div className="leading-tight">Acceso Técnico / TI</div>
+                    <div className="text-[10px] text-neutral-400 font-normal">Consultar bitácora y mantenimiento</div>
+                  </div>
                 </div>
-              </div>
-              <span className="text-xs font-black text-amber-700">Ingresar</span>
-            </button>
+                <span className="text-xs font-extrabold text-[#FEC926]">Ingresar</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -429,14 +431,33 @@ export default function App() {
   // ================= ACCESO ÚNICO Y PANEL ADMINISTRATIVO =================
   if (!token) {
     if (isNativeApp && !selectedNativeRole) return (
-      <div className="min-h-screen bg-stone-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4">
-          <img src={logoITZ} alt="ITZ" className="mx-auto h-16 object-contain" />
-          <h1 className="text-center text-xl font-black">Selecciona tu acceso</h1>
-          <p className="text-center text-sm text-slate-600">Elige el tipo de cuenta para iniciar sesión.</p>
-          {[['admin', 'Administrador'], ['tecnico', 'Técnico'], ['cliente', 'Empleado']].map(([role, label]) => (
-            <button key={role} type="button" onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }} className="w-full rounded-xl bg-stone-900 px-4 py-3 text-sm font-bold text-amber-400 hover:bg-stone-800">{label}</button>
-          ))}
+      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-white overflow-hidden shadow-itz-elevated border border-white/15">
+          <div className="bg-black px-6 py-6 border-b-[3px] border-[#FEC926] flex justify-center">
+            <ItzLogo variant="blanco" className="h-11 w-auto" />
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="text-center">
+              <h1 className="text-xl font-extrabold text-black">Selecciona tu acceso</h1>
+              <p className="text-xs text-neutral-500 mt-1">Elige el tipo de cuenta para iniciar sesión.</p>
+            </div>
+            <div className="space-y-2.5">
+              {[['admin', 'Administrador'], ['tecnico', 'Técnico TI'], ['cliente', 'Empleado · Mesa de Ayuda']].map(([role, label]) => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }}
+                  className={`w-full rounded-xl px-4 py-3.5 text-sm font-bold transition-colors ${
+                    role === 'cliente'
+                      ? 'bg-[#FEC926] text-black hover:bg-[#E5B217]'
+                      : 'bg-black text-white hover:bg-neutral-800 border border-black'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -498,7 +519,7 @@ export default function App() {
   // Vista de Impresión de Etiquetas
   if (currentView === 'print') {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col lg:flex-row">
+      <div className="min-h-screen bg-[#F6F6F4] flex flex-col lg:flex-row">
         <Sidebar
           activeTab={activeTab}
           setActiveTab={(tab) => {
@@ -522,7 +543,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#F6F6F4] text-[#0A0A0A] flex flex-col lg:flex-row">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}

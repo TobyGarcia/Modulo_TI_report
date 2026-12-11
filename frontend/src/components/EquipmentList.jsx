@@ -314,42 +314,46 @@ export default function EquipmentList({
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
       {/* Encabezado e Inicios de Acción */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center space-x-2">
-            <Monitor className="w-7 h-7 text-[#c68a1d]" />
-            <span>Inventario de Equipos & Etiquetas QR</span>
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Gestión centralizada de equipos de cómputo, bajas de activos TI (R3PTI1) y etiquetas QR.
-          </p>
+      <div className="itz-card flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-5 sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <div className="w-12 h-12 rounded-xl bg-black text-[#FEC926] flex items-center justify-center shrink-0 shadow-sm">
+            <Monitor className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight itz-title-rule">
+              Inventario de Equipos & Etiquetas QR
+            </h1>
+            <p className="text-xs sm:text-sm text-neutral-500 mt-1.5">
+              Gestión centralizada de equipos de cómputo, bajas de activos TI (R3PTI1) y etiquetas QR.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {(currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
             <button
               onClick={handleExport}
               disabled={exporting}
-              className="flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
+              className="itz-btn-outline !py-2 !px-3.5 !text-xs"
               title="Genera un archivo con una hoja por categoría"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 text-[#8A6500]" />
               <span>{exporting ? 'Generando Excel...' : 'Exportar Excel'}</span>
             </button>
           )}
 
           <button
             onClick={onImportClick}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-xl transition shadow-sm"
+            className="itz-btn-outline !py-2 !px-3.5 !text-xs"
           >
-            <FileSpreadsheet className="w-4 h-4" />
+            <FileSpreadsheet className="w-4 h-4 text-[#8A6500]" />
             <span>Importar Excel</span>
           </button>
 
           {(currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
             <button
               onClick={onAuditImportClick}
-              className="flex items-center space-x-2 px-4 py-2 text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition shadow-sm"
+              className="itz-btn-outline !py-2 !px-3.5 !text-xs"
               title="Cruza auditorías de equipos Windows y conserva el historial"
             >
               <FileJson className="w-4 h-4" />
@@ -359,26 +363,26 @@ export default function EquipmentList({
 
           <button
             onClick={onAddClick}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-[#e6b520] bg-black hover:bg-neutral-800 rounded-xl shadow transition border border-amber-900/40"
+            className="itz-btn-gold !py-2 !px-4 !text-xs shadow-sm"
           >
-            <Plus className="w-4 h-4 text-[#e6b520]" />
+            <Plus className="w-4 h-4" />
             <span>Nuevo Equipo</span>
           </button>
         </div>
       </div>
 
       {/* Barra de Pestañas de Estado (Activos vs Historial de Bajas) */}
-      <div className="flex justify-between items-center bg-white p-2 rounded-2xl shadow-sm border text-xs font-bold">
-        <div className="flex space-x-2">
+      <div className="itz-card flex justify-between items-center p-1.5 text-xs font-bold">
+        <div className="flex flex-wrap gap-1.5">
           <button
             onClick={() => handleFilterChange('activos')}
             className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 ${
               statusFilter === 'activos'
-                ? 'bg-[#e6b520] text-black font-bold shadow-sm'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-black text-[#FEC926] font-bold shadow-sm'
+                : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
             }`}
           >
-            <Monitor className="w-4 h-4 text-black" />
+            <Monitor className="w-4 h-4" />
             <span>Equipos Activos</span>
           </button>
 
@@ -387,43 +391,43 @@ export default function EquipmentList({
             className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 ${
               statusFilter === 'bajas'
                 ? 'bg-red-600 text-white shadow-sm'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                : 'text-neutral-600 hover:bg-red-50 hover:text-red-700'
             }`}
           >
-            <ShieldAlert className="w-4 h-4 text-amber-300" />
+            <ShieldAlert className="w-4 h-4" />
             <span>Equipos Dados de Baja (Historial R3PTI1)</span>
           </button>
         </div>
       </div>
 
       {/* Barra de Filtros, Búsqueda y Selección Masiva */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border space-y-3">
+      <div className="itz-card p-4 space-y-3">
         <div className="flex flex-col md:flex-row justify-between items-center gap-4">
           <div className="relative w-full md:w-96">
-            <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 transform -translate-y-1/2 text-neutral-400" />
             <input
               ref={searchRef}
               type="text"
               value={search}
               onChange={handleSearchChange}
               placeholder={statusFilter === 'bajas' ? "Buscar en bajas por Hostname, Serial, Motivo..." : "Buscar por Hostname, Serial, Persona, Marca, Área..."}
-              className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-[#e6b520] focus:border-black outline-none shadow-sm"
+              className="itz-input !pl-10 !py-2 !text-xs"
             />
           </div>
 
-          <div className="flex items-center space-x-3 w-full md:w-auto justify-end">
+          <div className="flex items-center space-x-2.5 w-full md:w-auto justify-end">
             <button
               onClick={() => fetchEquipments(search, statusFilter)}
-              className="p-2 bg-white border rounded-xl hover:bg-[#e6b520] text-gray-700 hover:text-black transition"
+              className="p-2 bg-white border border-neutral-300 rounded-xl hover:border-black hover:bg-[#FFF9E6] text-neutral-700 hover:text-black transition"
               title="Recargar"
             >
-              <RefreshCw className="w-4 h-4 text-[#c68a1d]" />
+              <RefreshCw className="w-4 h-4 text-[#8A6500]" />
             </button>
 
             {statusFilter === 'activos' && (filterTipoEquipo || filterEmpresa || filterCiudad || filterArea || search) && (
               <button
                 onClick={clearActiveFilters}
-                className="px-3 py-2 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition border border-red-200"
+                className="px-3 py-2 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition border border-red-200"
               >
                 Limpiar Filtros
               </button>
@@ -432,9 +436,9 @@ export default function EquipmentList({
             {statusFilter === 'activos' && selectedIds.length > 0 && (
               <button
                 onClick={handlePrintSelected}
-                className="flex items-center space-x-2 px-4 py-2 text-xs font-bold text-black bg-[#e6b520] hover:bg-[#d0a11b] rounded-xl shadow transition border border-[#c68a1d]"
+                className="itz-btn-gold !py-2 !px-4 !text-xs shadow-sm"
               >
-                <Printer className="w-4 h-4 text-black" />
+                <Printer className="w-4 h-4" />
                 <span>Imprimir {selectedIds.length} Etiquetas</span>
               </button>
             )}
@@ -449,7 +453,7 @@ export default function EquipmentList({
               <select
                 value={filterTipoEquipo}
                 onChange={(e) => setFilterTipoEquipo(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#e6b520] outline-none"
+                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Todas las categorías</option>
                 {catalogosOptions.tipos_equipo.map(t => (
@@ -463,7 +467,7 @@ export default function EquipmentList({
               <select
                 value={filterEmpresa}
                 onChange={(e) => setFilterEmpresa(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#e6b520] outline-none"
+                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Todas las empresas</option>
                 {catalogosOptions.empresas.map(emp => (
@@ -477,7 +481,7 @@ export default function EquipmentList({
               <select
                 value={filterCiudad}
                 onChange={(e) => setFilterCiudad(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#e6b520] outline-none"
+                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Todas las bases</option>
                 {catalogosOptions.bases.map(b => (
@@ -491,7 +495,7 @@ export default function EquipmentList({
               <select
                 value={filterArea}
                 onChange={(e) => setFilterArea(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#e6b520] outline-none"
+                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">Todas las áreas</option>
                 {catalogosOptions.areas.map(a => (
@@ -659,7 +663,7 @@ export default function EquipmentList({
                       type="checkbox"
                       checked={selectedIds.length === equipments.length && equipments.length > 0}
                       onChange={handleSelectAll}
-                      className="rounded text-amber-800 focus:ring-amber-600"
+                      className="rounded text-amber-800 focus:ring-[#FEC926]"
                     />
                   </th>
                   <th className="p-4">Hostname / Serial</th>
@@ -685,7 +689,7 @@ export default function EquipmentList({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleSelectOne(eq.id)}
-                          className="rounded text-amber-800 focus:ring-amber-600"
+                          className="rounded text-amber-800 focus:ring-[#FEC926]"
                         />
                       </td>
                       <td className="p-4 font-medium">
@@ -848,7 +852,7 @@ export default function EquipmentList({
                 onPrintLabelsClick([qrModalEquipo], effectiveBaseUrl);
                 setQrModalEquipo(null);
               }}
-              className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 bg-[#1c1917] hover:bg-[#1c1917] text-white font-semibold rounded-xl text-sm shadow transition"
+              className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 bg-black hover:bg-neutral-800 text-white font-semibold rounded-xl text-sm shadow transition"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir Etiqueta de este Equipo</span>

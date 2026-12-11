@@ -1,114 +1,59 @@
 import React from 'react';
-import { Monitor, Users, LogOut, UserCheck, ClipboardList, UserPlus, ExternalLink, Mail, FolderTree } from 'lucide-react';
+import { Monitor, Users, LogOut, UserCheck, ClipboardList, UserPlus, Mail, FolderTree } from 'lucide-react';
+import ItzLogo from './ui/ItzLogo';
 
 export default function TopBar({ activeTab, setActiveTab, user, onLogout }) {
+  const navItems = [
+    { id: 'inventory', label: 'Inventario', icon: Monitor },
+    { id: 'catalogos', label: 'Catálogos', icon: FolderTree },
+    { id: 'empleados', label: 'Personal', icon: UserPlus },
+    { id: 'bitacora', label: 'Bitácora & Agenda', icon: ClipboardList },
+    { id: 'm365', label: 'Cuentas M365', icon: Mail },
+    { id: 'users', label: 'Usuarios TI', icon: Users },
+  ];
+
   return (
-    <header className="bg-black text-white shadow-lg border-b border-amber-900/40 no-print">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center h-16">
-        {/* Marca / Logotipo */}
-        <div className="flex items-center space-x-3">
-          <div className="bg-[#e6b520] p-2 rounded-xl text-black shadow-md border border-[#c68a1d]">
-            <Monitor className="w-6 h-6 stroke-[2.5]" />
-          </div>
-          <div>
-            <h1 className="font-extrabold text-lg tracking-tight text-white flex items-center gap-1.5">
-              Inventario <span className="text-[#e6b520]">QR</span>
-            </h1>
-            <p className="text-[10px] text-amber-200/80 font-mono font-medium">Control de Equipos & Mantenimiento</p>
-          </div>
+    <header className="bg-black text-white shadow-sm border-b-2 border-[#FEC926] no-print">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 flex justify-between items-center h-16 gap-4">
+        <div className="flex items-center gap-3 shrink-0">
+          <ItzLogo variant="blanco" className="h-9 w-auto" />
         </div>
 
-        {/* Pestañas de Navegación */}
-        <nav className="flex items-center space-x-2">
-          <button
-            onClick={() => setActiveTab('inventory')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'inventory'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <Monitor className="w-4 h-4 text-[#c68a1d]" />
-            <span>Inventario</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('catalogos')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'catalogos'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <FolderTree className="w-4 h-4 text-[#c68a1d]" />
-            <span>Catálogos</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('empleados')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'empleados'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <UserPlus className="w-4 h-4 text-[#c68a1d]" />
-            <span>Personal</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('bitacora')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'bitacora'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <ClipboardList className="w-4 h-4 text-[#c68a1d]" />
-            <span>Bitácora & Agenda</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('m365')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'm365'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <Mail className="w-4 h-4 text-[#c68a1d]" />
-            <span>Cuentas M365</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('users')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              activeTab === 'users'
-                ? 'bg-[#e6b520] text-black font-bold shadow-md'
-                : 'text-gray-300 hover:bg-neutral-800 hover:text-[#e6b520]'
-            }`}
-          >
-            <Users className="w-4 h-4 text-[#c68a1d]" />
-            <span>Usuarios TI</span>
-          </button>
+        <nav className="flex items-center gap-1.5 overflow-x-auto">
+          {navItems.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-[#FEC926] text-black font-bold'
+                    : 'text-neutral-300 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <Icon className={`w-4 h-4 ${active ? 'text-black' : 'text-[#FEC926]'}`} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </nav>
 
-        {/* Datos de Usuario & Logout */}
-        <div className="flex items-center space-x-4">
-          <div className="hidden sm:flex items-center space-x-2 bg-neutral-900 px-3 py-1.5 rounded-xl border border-amber-900/40">
-            <UserCheck className="w-4 h-4 text-[#e6b520]" />
+        <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden sm:flex items-center gap-2 bg-white/[0.06] px-3 py-1.5 rounded-xl border border-white/10">
+            <UserCheck className="w-4 h-4 text-[#FEC926]" aria-hidden="true" />
             <div className="text-xs">
               <p className="font-bold text-white leading-tight">{user?.nombre || user?.username || 'Usuario'}</p>
-              <p className="text-[10px] text-[#e6b520] font-mono uppercase">{user?.role || 'Admin'}</p>
+              <p className="text-[10px] text-[#FEC926] font-semibold uppercase">{user?.role || 'Admin'}</p>
             </div>
           </div>
 
           <button
             onClick={onLogout}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-neutral-800 hover:bg-red-600 text-gray-200 hover:text-white text-xs font-semibold rounded-xl transition shadow"
-            title="Cerrar Sesión"
+            className="flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-red-600 text-neutral-200 hover:text-white text-xs font-semibold rounded-xl transition-colors"
+            title="Cerrar sesión"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Salir</span>
           </button>
         </div>

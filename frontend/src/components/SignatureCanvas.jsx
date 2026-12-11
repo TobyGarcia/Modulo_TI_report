@@ -35,7 +35,7 @@ export default function SignatureCanvas({
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c1917'; // Slate-900
+      ctx.strokeStyle = '#000000'; // Slate-900
 
       if (currentSignature) {
         const img = new Image();
@@ -240,7 +240,7 @@ export default function SignatureCanvas({
                   <button
                     type="button"
                     onClick={handleSaveSignature}
-                    className="flex items-center space-x-1 px-4 py-2 text-xs font-bold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-xl shadow transition"
+                    className="flex items-center space-x-1 px-4 py-2 text-xs font-bold text-white bg-black hover:bg-neutral-800 rounded-xl shadow transition"
                   >
                     <Check className="w-4 h-4" />
                     <span>Guardar Firma</span>

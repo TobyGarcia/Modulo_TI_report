@@ -2,7 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --itz-black: #000000;
+  --itz-obsidian: #0a0a0a;
+  --itz-gold: #fec926;
+  --itz-gold-hover: #e5b217;
+  --itz-gold-deep: #8a6500;
+  --itz-gold-soft: #fff9e6;
+  --itz-white: #ffffff;
+  --itz-canvas: #f6f6f4;
+  --itz-border: #e5e5e2;
+  --itz-muted: #5c5c58;
+}
+
 @layer base {
+  html {
+    font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--itz-canvas);
+    color: var(--itz-obsidian);
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
@@ -11,8 +30,55 @@
   [role="tab"]:focus-visible,
   [role="button"]:focus-visible,
   [tabindex]:focus-visible {
-    outline: 2px solid #c68a1d;
+    outline: 2px solid var(--itz-gold);
     outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Línea dorada insignia debajo de títulos (Manual de Marca ITZAMNÁ págs. 7-18) */
+  .itz-title-rule {
+    position: relative;
+    display: inline-block;
+    padding-bottom: 0.35rem;
+  }
+  .itz-title-rule::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 3rem;
+    height: 3px;
+    border-radius: 9999px;
+    background-color: var(--itz-gold);
+  }
+
+  /* Tarjeta editorial limpia ITZ */
+  .itz-card {
+    background-color: var(--itz-white);
+    border: 1px solid var(--itz-border);
+    border-radius: 1rem;
+    box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.04);
+  }
+
+  /* Botón primario negro con acento oro */
+  .itz-btn-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-black text-white font-semibold px-4 py-2.5 text-sm transition-colors hover:bg-neutral-800 active:bg-neutral-900 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  /* Botón de acción destacada en amarillo oficial #FEC926 */
+  .itz-btn-gold {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-[#FEC926] text-black font-bold px-4 py-2.5 text-sm transition-colors hover:bg-[#E5B217] active:bg-[#D4A210] disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  /* Botón secundario neutro */
+  .itz-btn-outline {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-white text-black border border-neutral-300 font-semibold px-4 py-2.5 text-sm transition-colors hover:border-black hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  /* Input estandarizado ITZ */
+  .itz-input {
+    @apply w-full rounded-xl border border-neutral-300 bg-white px-3.5 py-2.5 text-sm text-black placeholder:text-neutral-400 transition-colors focus:border-black focus:ring-2 focus:ring-[#FEC926]/50 outline-none;
   }
 }
 
@@ -67,7 +133,7 @@
   }
 
   .employee-table tr {
-    border: 1px solid #e5e7eb;
+    border: 1px solid #e5e5e2;
     border-radius: 0.875rem;
     padding: 0.75rem;
     background: #ffffff;
@@ -79,7 +145,7 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.4rem 0;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid #f2f2ef;
     text-align: right;
   }
 
@@ -95,7 +161,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #6b7280;
+    color: #5c5c58;
     text-align: left;
     flex-shrink: 0;
   }

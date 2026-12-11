@@ -177,7 +177,7 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                   type="button"
                   onClick={handleUpload}
                   disabled={loading || !file}
-                  className={`flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-amber-800 hover:bg-amber-900 rounded-lg shadow transition ${
+                  className={`flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-black hover:bg-neutral-800 rounded-lg shadow transition ${
                     loading || !file ? 'opacity-50 cursor-not-allowed' : ''
                   }`}
                 >
@@ -241,7 +241,7 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                 </button>
                 <button
                   onClick={onClose}
-                  className="px-5 py-2 text-sm font-semibold text-white bg-amber-800 hover:bg-amber-800 rounded-lg shadow transition"
+                  className="px-5 py-2 text-sm font-semibold text-white bg-black hover:bg-neutral-800 rounded-lg shadow transition"
                 >
                   Finalizar
                 </button>

@@ -20,9 +20,9 @@ import Modal from './ui/Modal';
 import TicketChat from './pwa/TicketChat';
 
 const COLUMNS = [
-  { key: 'nuevo', title: 'Nuevos', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-900', accent: 'text-amber-800 bg-amber-50' },
-  { key: 'asignado', title: 'Asignados', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-950', accent: 'text-amber-950 bg-amber-50' },
-  { key: 'en_proceso', title: 'En progreso', classes: 'bg-amber-50 border-amber-200', header: 'bg-amber-100 text-amber-950', accent: 'text-amber-950 bg-amber-50' },
+  { key: 'nuevo', title: 'Nuevos', classes: 'bg-[#FFF9E6]/60 border-[#FCE48D]', header: 'bg-[#FEC926] text-black', badge: 'bg-black text-[#FEC926]', accent: 'text-[#8A6500] bg-[#FFF9E6] border border-[#FCE48D]' },
+  { key: 'asignado', title: 'Asignados', classes: 'bg-neutral-50 border-[#E5E5E2]', header: 'bg-neutral-900 text-white', badge: 'bg-white/15 text-white', accent: 'text-black bg-neutral-100 border border-neutral-200' },
+  { key: 'en_proceso', title: 'En progreso', classes: 'bg-emerald-50/40 border-emerald-200/80', header: 'bg-black text-[#FEC926]', badge: 'bg-[#FEC926] text-black', accent: 'text-emerald-800 bg-emerald-50 border border-emerald-200' },
 ];
 const minutes = (from, to = new Date()) => businessMinutes(from, to) ?? 0;
 const duration = (value) => (value >= 60 ? `${Math.floor(value / 60)} h ${value % 60} min` : `${value} min`);
@@ -30,19 +30,23 @@ const duration = (value) => (value >= 60 ? `${Math.floor(value / 60)} h ${value 
 function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, onSelect }) {
   const isTerminal = ['resuelto', 'cerrado'].includes(ticket.estado);
   return (
-    <article className="bg-white rounded-xl border border-slate-200 p-3 shadow-sm space-y-2">
-      <div className="flex justify-between gap-2">
-        <b className="font-mono text-xs text-amber-800">{ticket.folio}</b>
-        <span className="text-[10px] uppercase font-bold text-slate-500">{ticket.prioridad}</span>
+    <article className="bg-white rounded-xl border border-[#E5E5E2] hover:border-black/30 p-3.5 shadow-sm transition-all space-y-2">
+      <div className="flex justify-between gap-2 items-center">
+        <b className="font-mono text-xs text-black bg-[#FFF9E6] border border-[#FCE48D] px-2 py-0.5 rounded-md">{ticket.folio}</b>
+        <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
+          ticket.prioridad === 'critica' || ticket.prioridad === 'alta'
+            ? 'bg-red-50 text-red-700 border border-red-200'
+            : 'bg-neutral-100 text-neutral-600'
+        }`}>{ticket.prioridad}</span>
       </div>
-      <p className="font-bold text-xs text-slate-800">{ticket.categoria_falla}</p>
-      <p className="text-[11px] text-slate-500">
+      <p className="font-bold text-xs text-black">{ticket.categoria_falla}</p>
+      <p className="text-[11px] text-neutral-500">
         {ticket.solicitante_nombre} · {ticket.area_solicitante || 'General'}
       </p>
-      {ticket.area_afectada && <p className="text-[11px] font-semibold text-amber-800">Área con falla: {ticket.area_afectada}</p>}
-      {ticket.tecnico_nombre && <p className="text-[11px] text-slate-700"><b>Técnico:</b> {ticket.tecnico_nombre}</p>}
+      {ticket.area_afectada && <p className="text-[11px] font-semibold text-[#8A6500]">Área con falla: {ticket.area_afectada}</p>}
+      {ticket.tecnico_nombre && <p className="text-[11px] text-neutral-700"><b>Técnico:</b> {ticket.tecnico_nombre}</p>}
       {elapsed && (
-        <div className={`flex justify-between text-[11px] font-bold rounded-lg px-2 py-1.5 ${accent}`}>
+        <div className={`flex justify-between text-[11px] font-bold rounded-lg px-2.5 py-1.5 tabular-nums ${accent}`}>
           <span className="flex gap-1 items-center">
             <Clock className="w-3 h-3" />
             Tiempo laboral
@@ -53,7 +57,7 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
       <button
         type="button"
         onClick={() => onSelect(ticket)}
-        className="w-full text-[11px] font-bold text-slate-600 hover:text-amber-800 flex justify-center gap-1 rounded-lg py-1 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+        className="w-full text-[11px] font-bold text-neutral-700 hover:text-black hover:bg-[#F6F6F4] flex justify-center items-center gap-1.5 rounded-lg py-1.5 border border-transparent hover:border-[#E5E5E2] transition-colors focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
       >
         <Eye className="w-3.5 h-3.5" />
         {isTerminal ? 'Ver detalle y KPI' : 'Ver detalle'}
@@ -244,18 +248,23 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
 
   return (
     <div className="p-6 max-w-[1500px] mx-auto space-y-5">
-      <header className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap justify-between gap-4 items-center">
-        <div>
-          <h1 className="text-xl font-black text-slate-900 flex gap-2 items-center">
-            <Ticket className="text-amber-800" /> Mesa de Ayuda
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">Supervisión del flujo y resultados de atención.</p>
+      <header className="itz-card p-5 flex flex-wrap justify-between gap-4 items-center">
+        <div className="flex items-start gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-black text-[#FEC926] flex items-center justify-center shrink-0">
+            <Ticket className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold text-black tracking-tight itz-title-rule">
+              Mesa de Ayuda
+            </h1>
+            <p className="text-xs text-neutral-500 mt-1.5">Supervisión del flujo y resultados de atención TI.</p>
+          </div>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={load}
-            className="inline-flex gap-2 items-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold"
+            className="itz-btn-outline !py-2 !px-3.5 !text-xs"
           >
             <RefreshCw className="w-4 h-4" />
             Actualizar
@@ -264,7 +273,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex gap-2 items-center px-3 py-2 rounded-xl bg-slate-100 hover:bg-red-50 text-red-700 text-xs font-bold"
+              className="inline-flex gap-2 items-center px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition-colors"
             >
               <LogOut className="w-4 h-4" />
               Salir
@@ -273,12 +282,12 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
         </div>
       </header>
 
-      <div className="bg-white border border-slate-200 rounded-2xl p-2 flex gap-2">
+      <div className="itz-card p-1.5 flex gap-2">
         <button
           type="button"
           onClick={() => setTab('activos')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold ${
-            tab === 'activos' ? 'bg-[#1c1917] text-white' : 'text-slate-600 hover:bg-slate-100'
+          className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+            tab === 'activos' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
           }`}
         >
           Tickets activos
@@ -286,8 +295,8 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
         <button
           type="button"
           onClick={() => setTab('cerrados')}
-          className={`flex-1 py-2 rounded-xl text-xs font-bold ${
-            tab === 'cerrados' ? 'bg-amber-800 text-white' : 'text-slate-600 hover:bg-slate-100'
+          className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+            tab === 'cerrados' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
           }`}
         >
           Cerrados y estadísticas ({closed.length})
@@ -302,9 +311,9 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
             const items = tickets.filter((ticket) => ticketBoardState(ticket.estado) === column.key);
             return (
               <section key={column.key} className={`rounded-2xl border overflow-hidden ${column.classes}`}>
-                <div className={`px-4 py-3 flex justify-between ${column.header}`}>
-                  <h2 className="font-black text-sm">{column.title}</h2>
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white/70">{items.length}</span>
+                <div className={`px-4 py-3 flex justify-between items-center ${column.header}`}>
+                  <h2 className="font-extrabold text-sm tracking-tight">{column.title}</h2>
+                  <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full tabular-nums ${column.badge}`}>{items.length}</span>
                 </div>
                 <div className="p-3 space-y-3 min-h-40">
                   {items.length ? (
@@ -362,7 +371,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               title="Tickets cerrados por técnico"
               subtitle="Volumen de cierres, tiempo laboral promedio y satisfacción"
               data={closedByTech}
-              barColor="#96640e"
+              barColor="#000000"
               emptyMessage="Aún no hay tickets cerrados asignados a técnicos."
               renderSubtext={(item) => (
                 <span>
@@ -376,7 +385,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               title="Tickets cerrados por categoría de falla"
               subtitle="Incidencias resueltas y confirmadas por tipo"
               data={closedByCategory}
-              barColor="#c68a1d"
+              barColor="#FEC926"
               emptyMessage="Aún no hay categorías registradas en tickets cerrados."
             />
 
@@ -395,22 +404,22 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
           />
 
           {/* Paginated Closed Tickets (10 per page) + Hover/Focus Individual Stats */}
-          <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-            <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <section className="itz-card overflow-hidden">
+            <div className="p-4 border-b border-[#E5E5E2] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 className="font-black text-sm text-slate-800 flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-amber-800" />
+                <h2 className="font-extrabold text-sm text-black flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   Tickets Cerrados
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-neutral-500 mt-0.5">
                   Pasa el cursor o enfoca una fila para ver sus estadísticas individuales; haz clic para fijar el detalle.
                 </p>
               </div>
               <div className="flex items-center gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold tabular-nums">
                   {closed.length} {closed.length === 1 ? 'cerrado' : 'cerrados'}
                 </span>
-                <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                <span className="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700 font-semibold tabular-nums">
                   Página {closedPagination.currentPage} de {closedPagination.totalPages} ({CLOSED_TICKETS_PAGE_SIZE} por página)
                 </span>
               </div>
@@ -455,7 +464,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
                                 handlePinClosedTicket(ticket);
                               }
                             }}
-                            className={`cursor-pointer transition outline-none focus-visible:bg-amber-50/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 ${
+                            className={`cursor-pointer transition outline-none focus-visible:bg-amber-50/80 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FEC926] ${
                               isHighlighted ? 'bg-amber-50/60' : 'hover:bg-slate-50/90'
                             }`}
                           >
@@ -543,7 +552,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
               type="button"
               onClick={() => setSelected(null)}
               aria-label="Cerrar"
-              className="text-slate-400 hover:text-slate-700 p-1 rounded-lg focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+              className="text-slate-400 hover:text-slate-700 p-1 rounded-lg focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
             >
               ✕
             </button>
@@ -584,7 +593,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
                     <br />
                     {duration(ticketKpi(selected).execution)}
                   </p>
-                  <p className="bg-[#1c1917] text-white rounded-lg p-2">
+                  <p className="bg-black text-[#FEC926] rounded-lg p-2">
                     <b>Total</b>
                     <br />
                     {duration(ticketKpi(selected).total)}
@@ -604,7 +613,7 @@ export default function TicketsManagementView({ token, onLogout, currentUser }) 
           <button
             type="button"
             onClick={() => setSelected(null)}
-            className="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+            className="w-full py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
           >
             Cerrar
           </button>
@@ -627,11 +636,11 @@ function Metric({ label, value, highlight, totalReference }) {
       )
     : 0;
   return (
-    <div className={`p-4 rounded-2xl border ${highlight ? 'bg-amber-50 border-amber-200' : 'bg-white border-slate-200'}`}>
-      <span className="block text-[10px] uppercase font-bold text-slate-500">{label}</span>
-      <span className="block text-lg font-black mt-1 text-slate-800">{value}</span>
-      <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden" aria-label={`${label}: ${value}`}>
-        <div className={`h-full rounded-full ${highlight ? 'bg-amber-500' : 'bg-[#1c1917]'}`} style={{ width: `${width}%` }} />
+    <div className={`p-4 rounded-2xl border ${highlight ? 'bg-[#FFF9E6] border-[#FCE48D]' : 'bg-white border-[#E5E5E2]'}`}>
+      <span className="block text-[10px] uppercase tracking-wider font-bold text-neutral-500">{label}</span>
+      <span className="block text-lg font-extrabold mt-1 text-black tabular-nums">{value}</span>
+      <div className="mt-3 h-2 rounded-full bg-neutral-100 overflow-hidden" aria-label={`${label}: ${value}`}>
+        <div className={`h-full rounded-full ${highlight ? 'bg-[#FEC926]' : 'bg-black'}`} style={{ width: `${width}%` }} />
       </div>
     </div>
   );

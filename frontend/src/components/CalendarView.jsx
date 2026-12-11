@@ -242,7 +242,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
                   onClick={() => setStatusFilter(tab.id)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                     active
-                      ? 'bg-[#1c1917] text-[#e6b520] shadow-sm'
+                      ? 'bg-black text-[#FEC926] shadow-sm'
                       : 'bg-white text-stone-700 border border-stone-200 hover:bg-amber-100/70'
                   }`}
                 >
@@ -253,7 +253,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
           </div>
 
           <div className="flex items-center gap-2 text-[11px] font-semibold">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1c1917] text-[#e6b520]">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black text-[#FEC926]">
               <CheckCircle className="w-3 h-3" />
               {monthStats.hechos} hechos
             </span>
@@ -269,7 +269,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
             value={equipoFilter}
             onChange={(e) => setEquipoFilter(e.target.value)}
             aria-label="Filtrar por equipo"
-            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-amber-600 outline-none"
+            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-[#FEC926] outline-none"
           >
             <option value="">Todos los equipos</option>
             {equipoOptions.map(([id, label]) => (
@@ -281,7 +281,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
             value={baseFilter}
             onChange={(e) => setBaseFilter(e.target.value)}
             aria-label="Filtrar por base"
-            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-amber-600 outline-none"
+            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-[#FEC926] outline-none"
           >
             <option value="">Todas las bases</option>
             {baseOptions.map((base) => (
@@ -293,7 +293,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
             value={empresaFilter}
             onChange={(e) => setEmpresaFilter(e.target.value)}
             aria-label="Filtrar por empresa"
-            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-amber-600 outline-none"
+            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-[#FEC926] outline-none"
           >
             <option value="">Todas las empresas</option>
             {empresaOptions.map((empresa) => (
@@ -349,7 +349,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
                   <div className="flex justify-between items-center text-xs">
                     <span
                       className={`font-bold w-6 h-6 flex items-center justify-center rounded-full ${
-                        isCurrentDay ? 'bg-[#1c1917] text-white shadow-sm' : 'text-gray-800'
+                        isCurrentDay ? 'bg-black text-white shadow-sm' : 'text-gray-800'
                       }`}
                     >
                       {dayNum}
@@ -379,7 +379,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
                             isCancelado
                               ? 'bg-red-50/80 border-red-200 text-red-700 line-through opacity-75 hover:bg-red-100'
                               : isHecho
-                                ? 'bg-[#1c1917] border-[#1c1917] text-[#e6b520] hover:bg-neutral-800'
+                                ? 'bg-black border-black text-[#FEC926] hover:bg-neutral-800'
                                 : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
                           }`}
                         >
@@ -393,7 +393,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
                             ) : isProgramado ? (
                               <Clock className="w-2.5 h-2.5 shrink-0" />
                             ) : (
-                              <CheckCircle className="w-2.5 h-2.5 text-[#e6b520] shrink-0" />
+                              <CheckCircle className="w-2.5 h-2.5 text-[#FEC926] shrink-0" />
                             )}
                             <span className="capitalize truncate">
                               {isCancelado ? 'Cancelado' : isHecho ? `Hecho · ${m.tipo_mantenimiento}` : m.tipo_mantenimiento}

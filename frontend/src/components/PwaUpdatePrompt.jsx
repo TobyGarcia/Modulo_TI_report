@@ -150,22 +150,22 @@ export default function PwaUpdatePrompt() {
   if (!updateAvailable) return null;
 
   return (
-    <div className="fixed z-[100] inset-x-3 bottom-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[390px] rounded-2xl border border-amber-200 bg-white p-4 shadow-2xl animate-fade-in" role="status">
-      <button type="button" onClick={() => setUpdateAvailable(false)} className="absolute right-2 top-2 rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700" aria-label="Cerrar aviso"><X className="w-4 h-4" /></button>
+    <div className="fixed z-[100] inset-x-3 bottom-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[390px] rounded-2xl border border-[#E5E5E2] border-t-[3px] border-t-[#FEC926] bg-white p-4 shadow-2xl animate-fade-in" role="status">
+      <button type="button" onClick={() => setUpdateAvailable(false)} className="absolute right-2 top-2 rounded-lg p-1 text-neutral-400 hover:bg-neutral-100 hover:text-black" aria-label="Cerrar aviso"><X className="w-4 h-4" /></button>
       <div className="flex gap-3 pr-5">
-        <div className="shrink-0 rounded-xl bg-amber-100 p-2.5 text-amber-800"><Download className="w-5 h-5" /></div>
+        <div className="shrink-0 rounded-xl bg-black p-2.5 text-[#FEC926]"><Download className="w-5 h-5" /></div>
         <div>
-          <h2 className="text-sm font-bold text-gray-900">
+          <h2 className="text-sm font-bold text-black">
             {isNative && nativeRelease?.tag
               ? `Nueva actualización ${nativeRelease.tag} disponible`
               : 'Nueva actualización disponible'}
           </h2>
-          <p className="mt-1 text-xs leading-relaxed text-gray-600">
+          <p className="mt-1 text-xs leading-relaxed text-neutral-600">
             {isNative
               ? `Versión actual: ${CURRENT_RELEASE_TAG}. Descarga el nuevo APK para actualizar.`
-              : 'Hay una versión nueva de Sistema QR lista para descargar.'}
+              : 'Hay una versión nueva de ITZ Plataforma TI lista para descargar.'}
           </p>
-          <button type="button" onClick={applyUpdate} disabled={isUpdating} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#1c1917] px-3 py-2 text-xs font-bold text-white hover:bg-[#1c1917] disabled:opacity-70">
+          <button type="button" onClick={applyUpdate} disabled={isUpdating} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#FEC926] px-3.5 py-2 text-xs font-bold text-black hover:bg-[#E5B217] transition-colors disabled:opacity-70">
             {isNative ? <Download className="w-3.5 h-3.5" /> : <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />}
             {isNative ? 'Descargar APK' : isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
           </button>

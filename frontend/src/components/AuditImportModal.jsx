@@ -49,16 +49,16 @@ export default function AuditImportModal({ isOpen, onClose, onImportSuccess, tok
 
   return (
     <Modal isOpen={isOpen} onClose={close} titleId="audit-import-title" overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" className="bg-white rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden">
-      <div className="flex justify-between items-center bg-indigo-800 px-6 py-4 text-white">
+      <div className="flex justify-between items-center bg-black px-6 py-4 text-white border-b-[3px] border-[#FEC926]">
         <div className="flex items-center gap-2"><FileJson className="w-6 h-6" /><h2 id="audit-import-title" className="text-lg font-bold">Importar auditorías ITZ</h2></div>
-        <button type="button" onClick={close} aria-label="Cerrar" className="p-1 rounded hover:bg-indigo-700"><X className="w-5 h-5" /></button>
+        <button type="button" onClick={close} aria-label="Cerrar" className="p-1 rounded hover:bg-neutral-800"><X className="w-5 h-5" /></button>
       </div>
       <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
         {!result && <>
           <p className="text-sm text-gray-600">Carga archivos Inventario.json. La vista previa cruza serie, UUID y hostname. Las coincidencias sólo completan campos técnicos vacíos; los nuevos quedan con estado “Por validar”.</p>
-          <label className="block border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:border-indigo-500">
+          <label className="block border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:border-[#FEC926]">
             <input type="file" accept=".json,application/json" multiple className="hidden" onChange={event => { setFiles(Array.from(event.target.files || [])); setPreview(null); setResult(null); setError(''); }} />
-            <Upload className="w-9 h-9 mx-auto text-indigo-600 mb-2" />
+            <Upload className="w-9 h-9 mx-auto text-[#8A6500] mb-2" />
             <span className="text-sm font-semibold">{files.length ? `${files.length} archivo(s) seleccionados` : 'Seleccionar uno o varios archivos JSON'}</span>
             {files.length > 0 && <span className="block mt-2 text-xs text-gray-500">{files.map(file => file.name).join(', ')}</span>}
           </label>
@@ -80,10 +80,10 @@ export default function AuditImportModal({ isOpen, onClose, onImportSuccess, tok
           {error && <div role="alert" className="flex gap-2 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700"><AlertCircle className="w-5 h-5 shrink-0" />{error}</div>}
           <div className="flex justify-end gap-3 border-t pt-4">
             <button type="button" onClick={close} className="px-4 py-2 rounded-lg bg-gray-100 text-sm">Cancelar</button>
-            {!preview ? <button type="button" onClick={() => send('preview')} disabled={loading || !files.length} className="px-4 py-2 rounded-lg bg-indigo-700 text-white text-sm disabled:opacity-50">{loading ? 'Analizando…' : 'Ver vista previa'}</button> : <button type="button" onClick={() => send('commit')} disabled={loading || !confirmed} className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm disabled:opacity-50">{loading ? 'Importando…' : 'Confirmar importación'}</button>}
+            {!preview ? <button type="button" onClick={() => send('preview')} disabled={loading || !files.length} className="px-4 py-2 rounded-lg bg-[#FEC926] text-black font-bold text-sm disabled:opacity-50">{loading ? 'Analizando…' : 'Ver vista previa'}</button> : <button type="button" onClick={() => send('commit')} disabled={loading || !confirmed} className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm disabled:opacity-50">{loading ? 'Importando…' : 'Confirmar importación'}</button>}
           </div>
         </>}
-        {result && <div className="space-y-4"><div className="text-center"><CheckCircle2 className="w-14 h-14 mx-auto text-emerald-600" /><h3 className="text-lg font-bold">Auditorías procesadas</h3><p className="text-sm text-gray-600">Nuevos: {result.resultados.filter(row => row.resultado === 'nuevo').length} · Enriquecidos: {result.resultados.filter(row => row.resultado === 'enriquecido').length} · Duplicados: {result.resultados.filter(row => row.resultado === 'duplicado').length} · Ambiguos omitidos: {result.resultados.filter(row => row.resultado === 'ambiguo').length}</p></div><div className="border rounded-lg divide-y max-h-64 overflow-y-auto">{result.resultados.map(row => <div key={row.archivo} className="p-3 text-sm flex justify-between"><span>{row.equipo}</span><span>{row.resultado}</span></div>)}</div><div className="flex justify-end gap-2"><button type="button" onClick={reset} className="px-4 py-2 rounded-lg bg-gray-100 text-sm">Cargar otro lote</button><button type="button" onClick={close} className="px-4 py-2 rounded-lg bg-indigo-700 text-white text-sm">Listo</button></div></div>}
+        {result && <div className="space-y-4"><div className="text-center"><CheckCircle2 className="w-14 h-14 mx-auto text-emerald-600" /><h3 className="text-lg font-bold">Auditorías procesadas</h3><p className="text-sm text-gray-600">Nuevos: {result.resultados.filter(row => row.resultado === 'nuevo').length} · Enriquecidos: {result.resultados.filter(row => row.resultado === 'enriquecido').length} · Duplicados: {result.resultados.filter(row => row.resultado === 'duplicado').length} · Ambiguos omitidos: {result.resultados.filter(row => row.resultado === 'ambiguo').length}</p></div><div className="border rounded-lg divide-y max-h-64 overflow-y-auto">{result.resultados.map(row => <div key={row.archivo} className="p-3 text-sm flex justify-between"><span>{row.equipo}</span><span>{row.resultado}</span></div>)}</div><div className="flex justify-end gap-2"><button type="button" onClick={reset} className="px-4 py-2 rounded-lg bg-gray-100 text-sm">Cargar otro lote</button><button type="button" onClick={close} className="px-4 py-2 rounded-lg bg-[#FEC926] text-black font-bold text-sm">Listo</button></div></div>}
       </div>
     </Modal>
   );

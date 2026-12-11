@@ -277,7 +277,7 @@ export default function M365View({ token, currentUser }) {
         <div>
           <div className="flex items-center space-x-3">
             <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-              <Mail className="w-6 h-6 text-[#c68a1d]" />
+              <Mail className="w-6 h-6 text-[#8A6500]" />
             </div>
             <div>
               <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Solicitud de Cuentas Microsoft 365</h2>
@@ -288,7 +288,7 @@ export default function M365View({ token, currentUser }) {
 
         <button
           onClick={handleOpenAddModal}
-          className="flex items-center justify-center space-x-2 px-5 py-2.5 bg-[#e6b520] hover:bg-[#d0a11b] text-black font-bold text-sm rounded-xl transition shadow-md hover:shadow-lg border border-[#c68a1d]"
+          className="flex items-center justify-center space-x-2 px-5 py-2.5 bg-[#FEC926] hover:bg-[#E5B217] text-black font-bold text-sm rounded-xl transition shadow-md hover:shadow-lg border border-[#E5B217]"
         >
           <Plus className="w-4 h-4 text-black stroke-[3]" />
           <span>Nueva Solicitud M365</span>
@@ -304,7 +304,7 @@ export default function M365View({ token, currentUser }) {
             value={search}
             onChange={handleSearchChange}
             placeholder="Buscar por solicitante, empleado, licencia, correo, folio..."
-            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-600 focus:bg-white transition"
+            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:ring-2 focus:ring-[#FEC926] focus:bg-white transition"
           />
         </div>
 
@@ -396,7 +396,7 @@ export default function M365View({ token, currentUser }) {
                           {/* Botón Descargar PDF Digital */}
                           <button
                             onClick={() => handleDownloadPDF(item, false)}
-                            className="flex items-center space-x-1 px-2.5 py-1 bg-[#1c1917] hover:bg-[#1c1917] text-white rounded-lg transition font-semibold text-[11px] shadow-sm"
+                            className="flex items-center space-x-1 px-2.5 py-1 bg-black hover:bg-neutral-800 text-white rounded-lg transition font-semibold text-[11px] shadow-sm"
                             title="Descargar PDF Formato Horizontal R1TI4"
                           >
                             <Download className="w-3.5 h-3.5" />
@@ -444,7 +444,7 @@ export default function M365View({ token, currentUser }) {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
-            <div className="bg-[#1c1917] text-white px-6 py-4 rounded-t-2xl flex justify-between items-center sticky top-0 z-10">
+            <div className="bg-black text-white px-6 py-4 rounded-t-2xl flex justify-between items-center sticky top-0 z-10">
               <div className="flex items-center space-x-2">
                 <Mail className="w-5 h-5" />
                 <h3 className="font-extrabold text-base">
@@ -479,7 +479,7 @@ export default function M365View({ token, currentUser }) {
                     <label className="block text-[11px] font-semibold text-amber-950 mb-1">Seleccionar Jefe de Área:</label>
                     <select
                       onChange={(e) => handleSelectSolicitante(e.target.value)}
-                      className="w-full bg-white border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-600"
+                      className="w-full bg-white border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-[#FEC926]"
                     >
                       <option value="">-- Seleccionar Empleado Registrado --</option>
                       {empleadosList.map(e => (
@@ -568,7 +568,7 @@ export default function M365View({ token, currentUser }) {
                     <label className="block text-[11px] font-semibold text-gray-700 mb-1">Cargar Datos desde Empleado Registrado:</label>
                     <select
                       onChange={(e) => handleSelectEmpleadoAsignado(e.target.value)}
-                      className="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-600"
+                      className="w-full bg-white border border-gray-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-[#FEC926]"
                     >
                       <option value="">-- Seleccionar Empleado Registrado --</option>
                       {empleadosList.map(e => (
@@ -583,7 +583,7 @@ export default function M365View({ token, currentUser }) {
                       <select
                         value={formData.tipo_licencia}
                         onChange={(e) => setFormData({ ...formData, tipo_licencia: e.target.value })}
-                        className="w-full p-2 bg-white border border-gray-300 rounded-xl font-bold text-amber-950 focus:ring-2 focus:ring-amber-600"
+                        className="w-full p-2 bg-white border border-gray-300 rounded-xl font-bold text-amber-950 focus:ring-2 focus:ring-[#FEC926]"
                       >
                         {LICENCIAS_M365.map(lic => (
                           <option key={lic} value={lic}>{lic}</option>
@@ -699,7 +699,7 @@ export default function M365View({ token, currentUser }) {
                       type="checkbox"
                       checked={useDigitalSignatures}
                       onChange={(e) => setUseDigitalSignatures(e.target.checked)}
-                      className="rounded text-amber-800 focus:ring-amber-600"
+                      className="rounded text-amber-800 focus:ring-[#FEC926]"
                     />
                     <span className="font-bold text-amber-950 text-xs">Capturar Firmas Digitales Ahora</span>
                   </label>
@@ -753,7 +753,7 @@ export default function M365View({ token, currentUser }) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex items-center space-x-2 px-6 py-2 bg-[#1c1917] hover:bg-[#1c1917] text-white font-bold rounded-xl transition shadow-md disabled:opacity-50"
+                  className="flex items-center space-x-2 px-6 py-2 bg-black hover:bg-neutral-800 text-white font-bold rounded-xl transition shadow-md disabled:opacity-50"
                 >
                   {submitting ? (
                     <>

@@ -7,25 +7,25 @@ const DialogContext = createContext(null);
 const VARIANT_STYLES = {
   info: {
     icon: Info,
-    iconWrap: 'bg-amber-100 text-amber-800',
-    confirmBtn: 'bg-[#1c1917] hover:bg-[#1c1917] text-white',
+    iconWrap: 'bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D]',
+    confirmBtn: 'bg-black hover:bg-neutral-800 text-white',
     defaultTitle: 'Aviso',
   },
   success: {
     icon: CheckCircle2,
-    iconWrap: 'bg-amber-100 text-amber-800',
-    confirmBtn: 'bg-amber-800 hover:bg-amber-800 text-white',
+    iconWrap: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
+    confirmBtn: 'bg-emerald-600 hover:bg-emerald-700 text-white',
     defaultTitle: 'Operación exitosa',
   },
   warning: {
     icon: AlertTriangle,
-    iconWrap: 'bg-amber-100 text-amber-700',
-    confirmBtn: 'bg-amber-600 hover:bg-amber-700 text-white',
+    iconWrap: 'bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D]',
+    confirmBtn: 'bg-[#FEC926] hover:bg-[#E5B217] text-black',
     defaultTitle: 'Atención',
   },
   danger: {
     icon: AlertTriangle,
-    iconWrap: 'bg-red-100 text-red-700',
+    iconWrap: 'bg-red-50 text-red-700 border border-red-200',
     confirmBtn: 'bg-red-600 hover:bg-red-700 text-white',
     defaultTitle: 'Confirmar acción',
   },
@@ -54,14 +54,14 @@ export function AlertConfirmModal({
       isOpen={isOpen}
       onClose={mode === 'confirm' ? onCancel : onConfirm}
       ariaLabel={heading}
-      overlayClassName="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in"
-      className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 animate-scale-up"
+      overlayClassName="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 animate-fade-in"
+      className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#E5E5E2] border-t-[3px] border-t-[#FEC926] p-6 animate-scale-up"
     >
       <button
         type="button"
         onClick={mode === 'confirm' ? onCancel : onConfirm}
         aria-label="Cerrar"
-        className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+        className="absolute top-4 right-4 p-1.5 rounded-lg text-neutral-400 hover:text-black hover:bg-neutral-100 transition-colors"
       >
         <X className="w-4 h-4" />
       </button>
@@ -71,8 +71,8 @@ export function AlertConfirmModal({
           <Icon className="w-5 h-5" />
         </div>
         <div className="space-y-1.5 min-w-0">
-          <h2 className="text-base font-bold text-slate-900">{heading}</h2>
-          <p className="text-sm text-slate-600 whitespace-pre-line break-words">{message}</p>
+          <h2 className="text-base font-bold text-black">{heading}</h2>
+          <p className="text-sm text-neutral-600 whitespace-pre-line break-words leading-relaxed">{message}</p>
         </div>
       </div>
 
@@ -81,7 +81,7 @@ export function AlertConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition-colors"
+            className="px-4 py-2 rounded-xl bg-white border border-neutral-300 hover:border-black hover:bg-neutral-50 text-black text-sm font-semibold transition-colors"
           >
             {cancelText}
           </button>

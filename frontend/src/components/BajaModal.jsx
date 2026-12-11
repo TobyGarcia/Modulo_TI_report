@@ -277,7 +277,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
                   value={solicitanteNombre}
                   onChange={(e) => setSolicitanteNombre(e.target.value)}
                   placeholder="Nombre de quien solicita"
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
                 />
               </div>
               <div>
@@ -287,7 +287,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
                   value={solicitanteCargo}
                   onChange={(e) => setSolicitanteCargo(e.target.value)}
                   placeholder="Cargo"
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
                 />
               </div>
             </div>
