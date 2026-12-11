@@ -600,14 +600,28 @@ export default function EquipmentList({
                           </button>
 
                           {baja.equipo_id && (currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
-                            <button
-                              onClick={() => handleRestore(baja)}
-                              className="px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition shadow-sm flex items-center space-x-1"
-                              title="Restaurar equipo al inventario activo (Resguardo)"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Restaurar</span>
-                            </button>
+                            <>
+                              <button
+                                onClick={() => onEditClick({
+                                  ...baja,
+                                  id: baja.equipo_id,
+                                  ciudad: baja.equipo_ciudad ?? baja.ciudad,
+                                  observaciones: baja.equipo_observaciones ?? baja.observaciones
+                                })}
+                                className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
+                                title="Editar Equipo"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleRestore(baja)}
+                                className="px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition shadow-sm flex items-center space-x-1"
+                                title="Restaurar equipo al inventario activo (Resguardo)"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Restaurar</span>
+                              </button>
+                            </>
                           )}
 
                           {baja.equipo_id && (

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, ShieldCheck } from 'lucide-react';
+import { X, Upload, FileSpreadsheet, CheckCircle2, AlertCircle, ShieldCheck, Loader2 } from 'lucide-react';
 import Modal from './ui/Modal';
 
 export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, token }) {
@@ -108,31 +108,54 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                   <ShieldCheck className="w-4 h-4 text-emerald-700 flex-shrink-0" />
                   <span>Escudo anti-duplicados</span>
                 </div>
-                <div className="flex items-center space-x-4 pt-1">
+                <div className="flex flex-wrap items-center gap-4 pt-1">
                   <label className="flex items-center space-x-1.5 cursor-pointer">
                     <input
                       type="radio"
                       name="modoDuplicados"
                       value="omitir"
+                      disabled={loading}
                       checked={modoDuplicados === 'omitir'}
                       onChange={() => setModoDuplicados('omitir')}
                       className="text-emerald-600"
                     />
-                    <span>Omitir duplicados (recomendado)</span>
+                    <span>Omitir duplicados (solo nuevos)</span>
                   </label>
                   <label className="flex items-center space-x-1.5 cursor-pointer">
                     <input
                       type="radio"
                       name="modoDuplicados"
                       value="actualizar"
+                      disabled={loading}
                       checked={modoDuplicados === 'actualizar'}
                       onChange={() => setModoDuplicados('actualizar')}
                       className="text-emerald-600"
                     />
-                    <span>Actualizar existentes</span>
+                    <span>Actualizar existentes (sin duplicar)</span>
                   </label>
                 </div>
               </div>
+
+              {loading && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-2.5 animate-fade-in">
+                  <div className="flex items-center space-x-3 text-amber-900">
+                    <Loader2 className="w-5 h-5 animate-spin text-amber-700 flex-shrink-0" />
+                    <div className="text-xs">
+                      <p className="font-bold">
+                        {modoDuplicados === 'actualizar'
+                          ? 'Actualizando inventario sin duplicar registros...'
+                          : 'Validando archivo y bloqueando duplicados...'}
+                      </p>
+                      <p className="text-amber-700">
+                        Esto puede tomar unos segundos según la cantidad de equipos.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="w-full h-1.5 bg-amber-200 rounded-full overflow-hidden">
+                    <div className="h-full w-2/3 bg-amber-700 rounded-full animate-pulse" />
+                  </div>
+                </div>
+              )}
 
               {error && (
                 <div className="flex items-center space-x-2 text-red-600 bg-red-50 p-3 rounded-lg text-sm border border-red-200">
@@ -145,7 +168,8 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-4 py-2 text-sm text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
+                  disabled={loading}
+                  className="px-4 py-2 text-sm text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -153,12 +177,15 @@ export default function ExcelImportModal({ isOpen, onClose, onImportSuccess, tok
                   type="button"
                   onClick={handleUpload}
                   disabled={loading || !file}
-                  className={`flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-amber-800 hover:bg-amber-800 rounded-lg shadow transition ${
+                  className={`flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-amber-800 hover:bg-amber-900 rounded-lg shadow transition ${
                     loading || !file ? 'opacity-50 cursor-not-allowed' : ''
                   }`}
                 >
                   {loading ? (
-                    <span>Procesando...</span>
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Procesando...</span>
+                    </>
                   ) : (
                     <>
                       <Upload className="w-4 h-4" />

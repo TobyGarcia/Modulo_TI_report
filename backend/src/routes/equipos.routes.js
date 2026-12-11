@@ -523,6 +523,53 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
       };
     };
 
+    const ensureBajaRecordForImport = async (equipoId, f) => {
+      if (Number(f.stId) !== 4) return;
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS bajas_equipos (
+          id SERIAL PRIMARY KEY,
+          codigo_formato VARCHAR(50) DEFAULT 'R3PTI1',
+          equipo_id INT REFERENCES equipos(id) ON DELETE CASCADE,
+          motivo VARCHAR(200) NOT NULL,
+          observaciones TEXT,
+          imagenes_evidencia JSONB DEFAULT '[]',
+          solicitante_nombre VARCHAR(150),
+          solicitante_cargo VARCHAR(100),
+          firma_solicita TEXT,
+          autoriza_nombre VARCHAR(150),
+          autoriza_cargo VARCHAR(100),
+          firma_autoriza TEXT,
+          ciudad VARCHAR(150) DEFAULT 'San Francisco de Campeche, Campeche',
+          fecha_baja TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          restaurado_at TIMESTAMP,
+          restaurado_por VARCHAR(150),
+          motivo_restauracion TEXT,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS restaurado_at TIMESTAMP;
+        ALTER TABLE bajas_equipos ALTER COLUMN firma_autoriza DROP NOT NULL;
+      `);
+      const existingBaja = await client.query(
+        'SELECT id FROM bajas_equipos WHERE equipo_id = $1 AND restaurado_at IS NULL LIMIT 1',
+        [equipoId]
+      );
+      if (existingBaja.rows.length > 0) return;
+      const motivo = String(f.estado_fisico || 'Baja registrada desde importación').slice(0, 200);
+      await client.query(`
+        INSERT INTO bajas_equipos (
+          codigo_formato, equipo_id, motivo, observaciones,
+          solicitante_nombre, solicitante_cargo, autoriza_nombre, autoriza_cargo, firma_autoriza, ciudad
+        ) VALUES ('R3PTI1', $1, $2, $3, $4, 'Soporte Técnico TI', 'Sistema / Importación', 'Jefe de TI', '', $5)
+      `, [
+        equipoId,
+        motivo,
+        f.observaciones || 'Importado en estado Baja',
+        req.user?.nombre || req.user?.username || 'Importación Excel/CSV',
+        f.ciudad || 'YL'
+      ]);
+    };
+
     for (const { record } of accepted) {
       const f = await resolveRecordFields(record);
       const insertQuery = `
@@ -542,6 +589,7 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
       ];
       const inserted = await client.query(insertQuery, values);
       await saveCategoryAttributes(client, f.targetTipoEquipoId, inserted.rows[0].id, f);
+      await ensureBajaRecordForImport(inserted.rows[0].id, f);
       insertedCount++;
     }
 
@@ -567,6 +615,7 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
           f.bitLocker.clave, dup.matchedId
         ]);
         await saveCategoryAttributes(client, f.targetTipoEquipoId, dup.matchedId, f);
+        await ensureBajaRecordForImport(dup.matchedId, f);
         updatedCount++;
       } else {
         omittedDuplicates.push({

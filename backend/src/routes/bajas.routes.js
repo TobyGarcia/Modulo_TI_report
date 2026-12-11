@@ -31,6 +31,7 @@ async function ensureTablesExist(dbClient) {
       ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS restaurado_at TIMESTAMP;
       ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS restaurado_por VARCHAR(150);
       ALTER TABLE bajas_equipos ADD COLUMN IF NOT EXISTS motivo_restauracion TEXT;
+      ALTER TABLE bajas_equipos ALTER COLUMN firma_autoriza DROP NOT NULL;
     `);
   } catch (e) {
     console.error('Error al verificar tabla bajas_equipos:', e);
@@ -231,7 +232,12 @@ router.get('/', authenticateToken, async (req, res) => {
     await ensureTablesExist(pool);
     let query = `
       SELECT b.*,
-             eq.hostname, eq.serial, eq.marca, eq.modelo, eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.area, eq.empresa
+             eq.item, eq.personal_asignado, eq.empleado_id, eq.estado_id, eq.tipo_equipo_id,
+             eq.ciudad AS equipo_ciudad, eq.hostname, eq.serial, eq.marca, eq.modelo,
+             eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.gpu_tipo, eq.gpu_modelo,
+             eq.estado_fisico, eq.mac_wifi, eq.uso_recomendado, eq.observaciones AS equipo_observaciones,
+             eq.bitlocker_habilitado, eq.bitlocker_identificador, eq.bitlocker_clave,
+             eq.area, eq.empresa
       FROM bajas_equipos b
       LEFT JOIN equipos eq ON b.equipo_id = eq.id
       WHERE b.restaurado_at IS NULL
