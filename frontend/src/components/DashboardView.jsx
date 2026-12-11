@@ -16,7 +16,10 @@ import {
   UserCheck,
   ShieldCheck,
   Ticket,
-  Star
+  Star,
+  ChevronLeft,
+  ChevronRight,
+  Package
 } from 'lucide-react';
 import { DonutChart, HorizontalBarChart, TimeSeriesDotChart } from './ui/AdminCharts';
 import {
@@ -33,6 +36,7 @@ export default function DashboardView({ token, onNavigateTab }) {
   const [closedTickets, setClosedTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [activeSlide, setActiveSlide] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchDashboardStats = async () => {
@@ -267,8 +271,75 @@ export default function DashboardView({ token, onNavigateTab }) {
         </div>
       </div>
 
-      {/* Fila 2: Categorías de Equipo y Estados de Equipos */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Carrusel de Estadísticas */}
+      {(() => {
+        const slides = [
+          { id: 'inventario', label: 'Inventario y Equipos', icon: FolderTree },
+          ...(ticketResumen ? [{ id: 'tickets', label: 'Mesa de Ayuda', icon: Ticket }] : []),
+          { id: 'mantenimiento', label: 'Mantenimiento e Insumos', icon: Wrench },
+        ];
+        const safeSlide = Math.min(activeSlide, slides.length - 1);
+        const goPrev = () => setActiveSlide((prev) => (prev <= 0 ? slides.length - 1 : prev - 1));
+        const goNext = () => setActiveSlide((prev) => (prev >= slides.length - 1 ? 0 : prev + 1));
+
+        return (
+          <div className="space-y-4">
+            {/* Barra de navegación del carrusel */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-neutral-900 px-4 py-3 rounded-2xl border border-gray-100 dark:border-neutral-800 shadow-sm">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {slides.map((slide, idx) => {
+                  const Icon = slide.icon;
+                  const isActive = safeSlide === idx;
+                  return (
+                    <button
+                      key={slide.id}
+                      type="button"
+                      onClick={() => setActiveSlide(idx)}
+                      className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all ${
+                        isActive
+                          ? 'bg-[#e6b520] text-black shadow-sm'
+                          : 'text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-800'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{slide.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 ml-auto">
+                <span className="text-[11px] font-mono font-semibold text-gray-500 dark:text-neutral-400 px-1.5">
+                  {safeSlide + 1} / {slides.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  aria-label="Estadística anterior"
+                  className="p-2 rounded-xl border border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-800 hover:bg-amber-50 dark:hover:bg-neutral-700 text-gray-700 dark:text-neutral-200 transition active:scale-95"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="Siguiente estadística"
+                  className="p-2 rounded-xl border border-gray-200 dark:border-neutral-700 bg-gray-50 dark:bg-neutral-800 hover:bg-amber-50 dark:hover:bg-neutral-700 text-gray-700 dark:text-neutral-200 transition active:scale-95"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Pista fluida del carrusel */}
+            <div className="overflow-hidden rounded-3xl">
+              <div
+                className="flex transition-transform duration-500 ease-out items-start"
+                style={{ transform: `translateX(-${safeSlide * 100}%)` }}
+              >
+                {/* SLIDE 1: Categorías de Equipo y Estados de Equipos */}
+                <div className="w-full shrink-0">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Desglose por Categorías de Equipo */}
         <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
           <div className="flex items-center justify-between pb-3 border-b border-gray-100">
@@ -365,10 +436,12 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         </div>
       </div>
+                </div>
 
-      {/* Fila 2.5: KPIs y Gráficas de Mesa de Ayuda (Tickets & Cerrados) */}
-      {ticketResumen && (
-        <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
+                {/* SLIDE 2: KPIs y Gráficas de Mesa de Ayuda (Tickets & Cerrados) */}
+                {ticketResumen && (
+                  <div className="w-full shrink-0">
+                    <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl">
@@ -468,11 +541,14 @@ export default function DashboardView({ token, onNavigateTab }) {
             subtitle="Promedios y picos por semana o mes en Respuesta, Abiertos, Proceso y Finalizados"
             tickets={allTickets}
           />
-        </section>
-      )}
+                    </section>
+                  </div>
+                )}
 
-      {/* Fila 3: KPIs de Mantenimiento Desglosados */}
-      <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white p-6 rounded-3xl shadow-lg border border-neutral-800 space-y-4">
+                {/* SLIDE 3: Mantenimiento, Consumo de Insumos y Próximos Mantenimientos */}
+                <div className="w-full shrink-0 space-y-6">
+                  {/* KPIs de Mantenimiento Desglosados */}
+                  <div className="bg-gradient-to-br from-neutral-900 to-neutral-950 text-white p-6 rounded-3xl shadow-lg border border-neutral-800 space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-[#e6b520] text-black rounded-xl font-bold">
@@ -627,6 +703,29 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         )}
       </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Indicadores inferiores (puntos) */}
+            <div className="flex items-center justify-center gap-2 pt-1">
+              {slides.map((slide, idx) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  onClick={() => setActiveSlide(idx)}
+                  aria-label={`Ir a ${slide.label}`}
+                  className={`h-2 rounded-full transition-all ${
+                    safeSlide === idx
+                      ? 'w-8 bg-[#e6b520]'
+                      : 'w-2 bg-gray-300 dark:bg-neutral-700 hover:bg-gray-400 dark:hover:bg-neutral-600'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
