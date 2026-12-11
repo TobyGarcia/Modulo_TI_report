@@ -9,6 +9,15 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta id="theme-color-meta" name="theme-color" content="#1d4ed8" />
     <title id="page-title">Sistema de Inventario & Etiquetas QR</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('sistema_qr_theme');
+          var isDark = saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
 
     <link id="pwa-manifest" rel="manifest" href="/manifest.webmanifest" />
     <script>
@@ -28,7 +37,7 @@
       }
     </script>
   </head>
-  <body class="bg-gray-50 text-gray-900 font-sans antialiased">
+  <body class="bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 font-sans antialiased transition-colors duration-200">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

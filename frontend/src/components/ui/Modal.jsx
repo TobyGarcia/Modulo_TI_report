@@ -24,12 +24,12 @@ export default function Modal({
   titleId,
   ariaLabel,
   children,
-  className = 'w-full max-w-lg bg-white rounded-2xl shadow-2xl overflow-hidden',
+  className = 'w-full max-w-lg bg-white dark:bg-neutral-900 dark:text-neutral-100 dark:border dark:border-neutral-800 rounded-2xl shadow-2xl overflow-hidden',
   overlayClassName = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-fade-in',
   closeOnBackdrop = true,
   closeOnEscape = true,
   showCloseButton = false,
-  closeButtonClassName = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors',
+  closeButtonClassName = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-neutral-200 dark:hover:bg-neutral-800 transition-colors',
 }) {
   const generatedTitleId = useId();
   const modalId = useId();

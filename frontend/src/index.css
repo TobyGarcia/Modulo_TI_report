@@ -3,6 +3,22 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: light;
+    --surface-card: #ffffff;
+    --border-subtle: #e5e7eb;
+    --border-row: #f3f4f6;
+    --text-muted: #6b7280;
+  }
+
+  .dark {
+    color-scheme: dark;
+    --surface-card: #171717;
+    --border-subtle: #262626;
+    --border-row: #262626;
+    --text-muted: #a3a3a3;
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:focus-visible,
@@ -67,10 +83,10 @@
   }
 
   .employee-table tr {
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--border-subtle);
     border-radius: 0.875rem;
     padding: 0.75rem;
-    background: #ffffff;
+    background: var(--surface-card);
   }
 
   .employee-table td {
@@ -79,7 +95,7 @@
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.4rem 0;
-    border-bottom: 1px solid #f3f4f6;
+    border-bottom: 1px solid var(--border-row);
     text-align: right;
   }
 
@@ -95,7 +111,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #6b7280;
+    color: var(--text-muted);
     text-align: left;
     flex-shrink: 0;
   }

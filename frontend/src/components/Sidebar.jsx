@@ -13,8 +13,11 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  Ticket
+  Ticket,
+  Sun,
+  Moon
 } from 'lucide-react';
+import { useTheme } from '../hooks/useTheme.jsx';
 
 export default function Sidebar({
   activeTab,
@@ -26,6 +29,7 @@ export default function Sidebar({
 }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
   const isCollapsed = controlledCollapsed !== undefined ? controlledCollapsed : internalCollapsed;
   const toggleCollapsed = onToggleCollapse || (() => setInternalCollapsed((prev) => !prev));
 
@@ -61,6 +65,15 @@ export default function Sidebar({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-lg bg-neutral-800 text-amber-400 hover:text-white transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
+            title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+          >
+            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
           <button
             onClick={() => setIsMobileOpen(!isMobileOpen)}
             className="p-2 rounded-lg bg-neutral-800 text-amber-400 hover:text-white transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none"
@@ -167,6 +180,19 @@ export default function Sidebar({
               <UserCheck className="w-5 h-5 text-[#e6b520]" />
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            className={`w-full flex items-center space-x-2 px-3 py-2 bg-neutral-900 hover:bg-neutral-800 text-amber-300 hover:text-[#e6b520] border border-neutral-800 text-xs font-semibold rounded-xl transition focus-visible:ring-2 focus-visible:ring-[#e6b520] outline-none ${
+              isCollapsed && !isMobileOpen ? 'justify-center' : ''
+            }`}
+          >
+            {isDark ? <Sun className="w-4 h-4 shrink-0" /> : <Moon className="w-4 h-4 shrink-0" />}
+            {(!isCollapsed || isMobileOpen) && <span>{isDark ? 'Tema Claro' : 'Tema Oscuro'}</span>}
+          </button>
 
           <button
             onClick={onLogout}

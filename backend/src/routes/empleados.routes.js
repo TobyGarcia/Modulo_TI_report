@@ -91,6 +91,14 @@ function parseCsv(text) {
 }
 
 const normalizeHeader = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+const normalizePersonKey = (value) =>
+  String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 
 // Listar empleados (Protegido)
 // El personal técnico necesita consultar el directorio para asignar o reasignar
@@ -172,10 +180,14 @@ router.post('/:id/generar-pin', authenticateToken, authorizeRoles('admin'), asyn
 });
 
 // Importar personal que ya cuenta con correo corporativo. El alta normal no admite correo.
+// Soporta mode='preview' (analiza sin guardar) y mode='commit' (aplica cambios).
+// Si la persona ya existe, evita duplicados y actualiza únicamente su correo.
 router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Adjunta un archivo CSV' });
+  const mode = req.body?.mode === 'preview' ? 'preview' : 'commit';
   const rows = parseCsv(req.file.buffer.toString('utf8').replace(/^\uFEFF/, ''));
   if (rows.length < 2) return res.status(400).json({ error: 'El CSV debe incluir encabezados y al menos un empleado' });
+
   const headers = rows[0].map(normalizeHeader);
   const column = (...names) => headers.findIndex(header => names.includes(header));
   const nombreIndex = column('nombre', 'nombre completo');
@@ -186,31 +198,245 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
   const empresaIndex = column('empresa');
   const noEmpleadoIndex = column('no empleado', 'no. empleado', 'numero empleado');
   const puestoIndex = column('puesto');
+
   const client = await pool.connect();
-  let created = 0, updated = 0;
+  let created = 0;
+  let updated = 0;
+  let unchanged = 0;
+  let skipped = 0;
+  const registros = [];
+
   try {
-    await client.query('BEGIN');
+    if (mode === 'commit') await client.query('BEGIN');
+
+    const existingResult = await client.query(
+      'SELECT id, nombre, email, no_empleado, estado FROM empleados ORDER BY id ASC'
+    );
+    const byNoEmpleado = new Map();
+    const byName = new Map();
+    const byEmail = new Map();
+
+    for (const emp of existingResult.rows) {
+      const noEmpKey = emp.no_empleado ? emp.no_empleado.trim().toLowerCase() : '';
+      if (noEmpKey && !byNoEmpleado.has(noEmpKey)) byNoEmpleado.set(noEmpKey, emp);
+
+      const nameKey = normalizePersonKey(emp.nombre);
+      if (nameKey) {
+        if (!byName.has(nameKey)) byName.set(nameKey, []);
+        byName.get(nameKey).push(emp);
+      }
+
+      const mailKey = emp.email ? emp.email.trim().toLowerCase() : '';
+      if (mailKey && !byEmail.has(mailKey)) byEmail.set(mailKey, emp);
+    }
+
+    const seenInCsv = new Set();
+
     for (let line = 1; line < rows.length; line += 1) {
-      const get = (index) => index >= 0 ? (rows[line][index] || '').trim() : '';
+      const get = (index) => (index >= 0 ? (rows[line][index] || '').trim() : '');
       const nombre = get(nombreIndex);
       const email = get(emailIndex);
+      const noEmpleado = get(noEmpleadoIndex);
+
       if (!nombre && !email) continue;
-      if (!nombre || !email) throw new Error(`Fila ${line + 1}: Nombre y Correo son obligatorios`);
-      const empresa = await getCompanyForEmployee(get(empresaIndex));
-      const values = [nombre, get(areaIndex) || 'General', empresa, get(noEmpleadoIndex) || null, get(puestoIndex) || null, email];
-      const existing = await client.query('SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1)) LIMIT 1', [nombre]);
-      if (existing.rows.length) {
-        await client.query(`UPDATE empleados SET area = $1, empresa = $2, no_empleado = $3, puesto = $4, email = $5, estado = 'activo', updated_at = CURRENT_TIMESTAMP WHERE id = $6`, [...values.slice(1), existing.rows[0].id]);
+
+      if (!nombre || !email || !isValidEmail(email)) {
+        skipped += 1;
+        registros.push({
+          linea: line + 1,
+          nombre: nombre || '(Sin nombre)',
+          email,
+          email_anterior: null,
+          no_empleado: noEmpleado || null,
+          accion: 'invalido',
+          detalle: !nombre || !email ? 'Nombre y correo son obligatorios' : 'Formato de correo inválido'
+        });
+        continue;
+      }
+
+      const nameKey = normalizePersonKey(nombre);
+      const noEmpKey = noEmpleado ? noEmpleado.toLowerCase() : '';
+      const mailKey = email.toLowerCase();
+      const csvIdentityKey = noEmpKey ? `no:${noEmpKey}` : `name:${nameKey}`;
+
+      if (seenInCsv.has(csvIdentityKey)) {
+        skipped += 1;
+        registros.push({
+          linea: line + 1,
+          nombre,
+          email,
+          email_anterior: null,
+          no_empleado: noEmpleado || null,
+          accion: 'duplicado_csv',
+          detalle: 'Fila repetida dentro del mismo archivo CSV'
+        });
+        continue;
+      }
+      seenInCsv.add(csvIdentityKey);
+
+      let matched = noEmpKey ? byNoEmpleado.get(noEmpKey) : null;
+      let ambiguous = false;
+
+      if (!matched && nameKey) {
+        const candidates = byName.get(nameKey) || [];
+        if (candidates.length === 1) {
+          matched = candidates[0];
+        } else if (candidates.length > 1) {
+          const activeCandidates = candidates.filter(c => c.estado !== 'inactivo');
+          if (activeCandidates.length === 1) {
+            matched = activeCandidates[0];
+          } else {
+            ambiguous = true;
+          }
+        }
+      }
+
+      if (ambiguous) {
+        skipped += 1;
+        registros.push({
+          linea: line + 1,
+          nombre,
+          email,
+          email_anterior: null,
+          no_empleado: noEmpleado || null,
+          accion: 'ambiguo',
+          detalle: 'Existen múltiples personas con ese nombre; especifica No. Empleado'
+        });
+        continue;
+      }
+
+      if (matched) {
+        const previousEmail = matched.email || null;
+        const emailOwner = byEmail.get(mailKey);
+        if (emailOwner && emailOwner.id !== matched.id) {
+          skipped += 1;
+          registros.push({
+            linea: line + 1,
+            nombre,
+            email,
+            email_anterior: previousEmail,
+            no_empleado: noEmpleado || matched.no_empleado || null,
+            accion: 'conflicto_correo',
+            detalle: `El correo ya está asignado a ${emailOwner.nombre}`
+          });
+          continue;
+        }
+
+        const sameEmail = (previousEmail || '').trim().toLowerCase() === mailKey;
+        if (sameEmail && matched.estado !== 'inactivo') {
+          unchanged += 1;
+          registros.push({
+            linea: line + 1,
+            nombre: matched.nombre,
+            email,
+            email_anterior: previousEmail,
+            no_empleado: matched.no_empleado || noEmpleado || null,
+            accion: 'sin_cambios',
+            detalle: 'La persona ya existe con este mismo correo'
+          });
+          continue;
+        }
+
+        if (mode === 'commit') {
+          await client.query(
+            `UPDATE empleados
+             SET email = $1, estado = 'activo', updated_at = CURRENT_TIMESTAMP
+             WHERE id = $2`,
+            [email, matched.id]
+          );
+          await client.query(
+            `UPDATE usuarios SET email = $1 WHERE empleado_id = $2`,
+            [email, matched.id]
+          );
+        }
+
+        if (previousEmail) byEmail.delete(previousEmail.trim().toLowerCase());
+        matched.email = email;
+        matched.estado = 'activo';
+        byEmail.set(mailKey, matched);
+
         updated += 1;
+        registros.push({
+          linea: line + 1,
+          nombre: matched.nombre,
+          email,
+          email_anterior: previousEmail,
+          no_empleado: matched.no_empleado || noEmpleado || null,
+          accion: 'actualizar_correo',
+          detalle: previousEmail
+            ? `Correo actualizado (${previousEmail} → ${email})`
+            : `Correo asignado (${email})`
+        });
       } else {
-        await client.query(`INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, estado) VALUES ($1, $2, $3, $4, $5, $6, 'activo')`, values);
+        const emailOwner = byEmail.get(mailKey);
+        if (emailOwner) {
+          skipped += 1;
+          registros.push({
+            linea: line + 1,
+            nombre,
+            email,
+            email_anterior: null,
+            no_empleado: noEmpleado || null,
+            accion: 'conflicto_correo',
+            detalle: `Correo ya registrado en ${emailOwner.nombre}`
+          });
+          continue;
+        }
+
+        if (mode === 'commit') {
+          const empresa = await getCompanyForEmployee(get(empresaIndex));
+          const values = [
+            nombre,
+            get(areaIndex) || 'General',
+            empresa,
+            noEmpleado || null,
+            get(puestoIndex) || null,
+            email
+          ];
+          const inserted = await client.query(
+            `INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, estado)
+             VALUES ($1, $2, $3, $4, $5, $6, 'activo')
+             RETURNING id, nombre, email, no_empleado, estado`,
+            values
+          );
+          const newEmp = inserted.rows[0];
+          if (noEmpKey) byNoEmpleado.set(noEmpKey, newEmp);
+          if (nameKey) byName.set(nameKey, [newEmp]);
+          byEmail.set(mailKey, newEmp);
+        } else {
+          const mockEmp = { id: -(line + 1), nombre, email, no_empleado: noEmpleado || null, estado: 'activo' };
+          if (noEmpKey) byNoEmpleado.set(noEmpKey, mockEmp);
+          if (nameKey) byName.set(nameKey, [mockEmp]);
+          byEmail.set(mailKey, mockEmp);
+        }
+
         created += 1;
+        registros.push({
+          linea: line + 1,
+          nombre,
+          email,
+          email_anterior: null,
+          no_empleado: noEmpleado || null,
+          accion: 'crear',
+          detalle: 'Nuevo registro de personal'
+        });
       }
     }
-    await client.query('COMMIT');
-    res.json({ message: 'Importación de personal completada', creados: created, actualizados: updated });
+
+    if (mode === 'commit') await client.query('COMMIT');
+
+    res.json({
+      mode,
+      message: mode === 'preview' ? 'Vista previa generada' : 'Importación de personal completada',
+      total: registros.length,
+      creados: created,
+      actualizados: updated,
+      sin_cambios: unchanged,
+      omitidos: skipped,
+      registros
+    });
   } catch (err) {
-    await client.query('ROLLBACK');
+    if (mode === 'commit') await client.query('ROLLBACK');
     res.status(400).json({ error: err.message || 'No fue posible importar el CSV' });
   } finally {
     client.release();

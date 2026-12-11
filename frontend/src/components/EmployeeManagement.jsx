@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy, Lock } from 'lucide-react';
 import Pagination from './Pagination';
+import EmployeeImportModal from './EmployeeImportModal';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
 
 export default function EmployeeManagement({ token, currentUser }) {
@@ -34,7 +35,7 @@ export default function EmployeeManagement({ token, currentUser }) {
   const [pinResult, setPinResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const csvInputRef = useRef(null);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const hasLoaded = useRef(false);
 
   const fetchEmployees = async (query = '') => {
@@ -167,28 +168,6 @@ export default function EmployeeManagement({ token, currentUser }) {
     }
   };
 
-  const handleImportCsv = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.csv')) {
-      setError('Selecciona un archivo CSV.');
-      return;
-    }
-    const data = new FormData();
-    data.append('file', file);
-    setError(null);
-    try {
-      const res = await fetch('/api/empleados/import-csv', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: data });
-      const result = await res.json();
-      if (!res.ok) throw new Error(result.error || 'No fue posible importar el CSV');
-      alert(`Importación completada: ${result.creados} creados y ${result.actualizados} actualizados.`);
-      fetchEmployees(search);
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
   const handleViewEmployeeDetail = async (id) => {
     try {
       const res = await fetch(`/api/empleados/${id}`, {
@@ -229,20 +208,23 @@ export default function EmployeeManagement({ token, currentUser }) {
   return (
     <div className="w-full p-4 sm:p-6 space-y-5">
       {/* Encabezado */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border">
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 flex items-center space-x-2">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-neutral-100 flex items-center space-x-2">
             <Users className="w-7 h-7 text-[#c68a1d]" />
             <span>Gestión de Personal & Empleados</span>
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
             Directorio único de personal, roles y accesos para la PWA.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <input ref={csvInputRef} type="file" accept=".csv,text/csv" onChange={handleImportCsv} className="hidden" />
-          <button onClick={() => csvInputRef.current?.click()} className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 rounded-xl border border-amber-200 transition" title="Importar personal con correo desde CSV">
+          <button
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-xl border border-amber-200 dark:border-amber-800 transition"
+            title="Arrastrar o importar personal y actualizar correos desde CSV"
+          >
             <Upload className="w-4 h-4" /><span>Importar CSV</span>
           </button>
           <button
@@ -264,14 +246,14 @@ export default function EmployeeManagement({ token, currentUser }) {
             value={search}
             onChange={handleSearchChange}
             placeholder="Buscar por Nombre, Área, Empresa o No. Empleado..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-amber-600 outline-none shadow-sm"
+            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 text-gray-900 dark:text-neutral-100 placeholder-gray-400 dark:placeholder-neutral-500 rounded-xl text-sm focus:ring-2 focus:ring-amber-600 outline-none shadow-sm"
           />
         </div>
 
         <button
           ref={refreshButtonRef}
           onClick={() => fetchEmployees(search)}
-          className="p-2.5 bg-white border rounded-xl hover:bg-gray-50 text-gray-600 transition"
+          className="p-2.5 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl hover:bg-gray-50 dark:hover:bg-neutral-800 text-gray-600 dark:text-neutral-300 transition"
           title="Recargar"
         >
           <RefreshCw className="w-4 h-4" />
@@ -279,7 +261,7 @@ export default function EmployeeManagement({ token, currentUser }) {
       </div>
 
       {/* Tabla Principal */}
-      <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-gray-500">
             <div className="w-8 h-8 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
@@ -298,8 +280,8 @@ export default function EmployeeManagement({ token, currentUser }) {
               aria-label="Directorio de personal"
               className="employee-table-wrapper"
             >
-              <table className="employee-table w-full text-left text-sm text-gray-700">
-                <thead className="bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b">
+              <table className="employee-table w-full text-left text-sm text-gray-700 dark:text-neutral-300">
+                <thead className="bg-gray-50 dark:bg-neutral-950/60 text-xs font-semibold text-gray-500 dark:text-neutral-400 uppercase tracking-wider border-b border-gray-200 dark:border-neutral-800">
                   <tr>
                     <th className="px-3 py-3">Nombre</th>
                     <th className="px-3 py-3">Email M365</th>
@@ -311,10 +293,10 @@ export default function EmployeeManagement({ token, currentUser }) {
                     <th className="px-3 py-3 text-center">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200">
+                <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
                   {currentEmployees.map((emp) => (
-                    <tr key={emp.id} className="hover:bg-amber-50/40 transition">
-                      <td data-label="Nombre" className="px-3 py-3 font-semibold text-gray-900">
+                    <tr key={emp.id} className="hover:bg-amber-50/40 dark:hover:bg-neutral-800/60 transition">
+                      <td data-label="Nombre" className="px-3 py-3 font-semibold text-gray-900 dark:text-neutral-100">
                         <div className="flex items-center space-x-2">
                           <UserCheck className="w-4 h-4 text-amber-800 shrink-0" />
                           <span>{emp.nombre}</span>
@@ -610,6 +592,13 @@ export default function EmployeeManagement({ token, currentUser }) {
           </div>
         </div>
       )}
+
+      <EmployeeImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImportSuccess={() => fetchEmployees(search)}
+        token={token}
+      />
     </div>
   );
 }

@@ -496,7 +496,7 @@ export default function App() {
   // Vista de Impresión de Etiquetas
   if (currentView === 'print') {
     return (
-      <div className="min-h-screen bg-gray-50 flex flex-col lg:flex-row">
+      <div className="min-h-screen bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 flex flex-col lg:flex-row">
         <Sidebar
           activeTab={activeTab}
           setActiveTab={(tab) => {
@@ -520,7 +520,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 flex flex-col lg:flex-row transition-colors duration-200">
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
