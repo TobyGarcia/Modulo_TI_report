@@ -344,7 +344,35 @@ export default function App() {
 
   // ================= ESCANEO QR INTELIGENTE (/scan/:id) =================
   if (portalMode === 'scan' && scanId) {
-    // Si ya está autenticado con credenciales de TI, mostrar consola técnica directa
+    // Seguridad: los códigos QR sólo pueden abrirse desde el escáner interno de la APK móvil.
+    if (!isNativeApp) {
+      return (
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-neutral-900 rounded-3xl p-7 max-w-sm w-full shadow-2xl space-y-5 text-center border border-amber-500/40">
+            <div className="w-16 h-16 bg-white dark:bg-white rounded-2xl p-2 flex items-center justify-center mx-auto shadow-md border border-amber-300">
+              <img src={logoITZ} alt="ITZ Logo" className="max-h-full max-w-full object-contain" />
+            </div>
+            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 flex items-center justify-center mx-auto">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="text-lg font-black text-slate-900 dark:text-neutral-100">
+                Lo sentimos, solo personal técnico puede ver esto
+              </h1>
+              <p className="text-xs text-slate-600 dark:text-neutral-400 leading-relaxed">
+                Este código QR está protegido. Para consultar la información del equipo debes escanearlo únicamente desde la aplicación móvil oficial (APK).
+              </p>
+            </div>
+            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-2.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 shrink-0" />
+              <span>Acceso restringido fuera del aplicativo</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // Si ya está autenticado con credenciales de TI en la APK, mostrar consola técnica directa
     if (token) {
       return (
         <>
