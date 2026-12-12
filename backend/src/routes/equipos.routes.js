@@ -247,6 +247,86 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
   }
 });
 
+// Consultar equipos de cómputo pertenecientes a la base asignada del técnico
+router.get('/tecnico/mi-base', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
+  try {
+    const { q } = req.query;
+    let baseId = null;
+    let baseNombre = null;
+
+    if (req.user?.empleado_id) {
+      const empRes = await pool.query(
+        `SELECT e.base_id, b.nombre AS base_nombre
+         FROM empleados e
+         LEFT JOIN catalogos_bases b ON b.id = e.base_id
+         WHERE e.id = $1
+         LIMIT 1`,
+        [req.user.empleado_id]
+      );
+      baseId = empRes.rows[0]?.base_id || null;
+      baseNombre = empRes.rows[0]?.base_nombre || null;
+    }
+
+    if (!baseId && req.user?.role === 'tecnico') {
+      return res.json({ base_id: null, base_nombre: null, equipos: [] });
+    }
+
+    const conditions = [
+      `COALESCE(eq.tipo_equipo_id, 1) IN (1, 6)`,
+      `(eq.estado_id IS NULL OR eq.estado_id != 4)`
+    ];
+    const params = [];
+
+    if (baseId) {
+      params.push(baseId);
+      const baseIdx = params.length;
+      params.push((baseNombre || '').trim());
+      const nameIdx = params.length;
+      conditions.push(
+        `(emp.base_id = $${baseIdx} OR (TRIM($${nameIdx}) <> '' AND LOWER(TRIM(COALESCE(eq.ciudad, ''))) = LOWER(TRIM($${nameIdx}))))`
+      );
+    }
+
+    if (q && q.trim() !== '') {
+      params.push(`%${q.trim()}%`);
+      const qIdx = params.length;
+      conditions.push(`(
+        eq.hostname ILIKE $${qIdx} OR
+        eq.serial ILIKE $${qIdx} OR
+        eq.marca ILIKE $${qIdx} OR
+        eq.modelo ILIKE $${qIdx} OR
+        eq.personal_asignado ILIKE $${qIdx} OR
+        emp.nombre ILIKE $${qIdx} OR
+        eq.area ILIKE $${qIdx}
+      )`);
+    }
+
+    const query = `
+      SELECT eq.id, eq.hostname, eq.serial, eq.marca, eq.modelo, eq.area, eq.empresa, eq.ciudad,
+             eq.personal_asignado, eq.estado_id, eq.tipo_equipo_id,
+             emp.nombre AS empleado_nombre,
+             st.nombre AS estado_nombre,
+             COALESCE(te.nombre, 'Equipo de Cómputo') AS tipo_equipo_nombre
+      FROM equipos eq
+      LEFT JOIN empleados emp ON eq.empleado_id = emp.id
+      LEFT JOIN estados_equipo st ON eq.estado_id = st.id
+      LEFT JOIN tipos_equipo te ON eq.tipo_equipo_id = te.id
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY eq.hostname ASC NULLS LAST, eq.id DESC
+    `;
+
+    const result = await pool.query(query, params);
+    res.json({
+      base_id: baseId,
+      base_nombre: baseNombre || (baseId ? `Base #${baseId}` : 'Todas las bases'),
+      equipos: result.rows
+    });
+  } catch (err) {
+    console.error('Error al consultar equipos de la base del técnico:', err);
+    res.status(500).json({ error: 'Error al obtener los equipos de tu base' });
+  }
+});
+
 // Consultar directamente la tabla aislada de Equipos de Cómputo (Laptops, MiniPC, Workstation, Server)
 router.get('/computo', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
