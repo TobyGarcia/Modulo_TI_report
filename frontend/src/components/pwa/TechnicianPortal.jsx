@@ -161,7 +161,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     if (!token) return;
     if (!silent) setMantenimientosLoading(true);
     try {
-      const res = await fetch('/api/mantenimientos?estado=Programado&mi_base=true', {
+      const res = await fetch('/api/mantenimientos?estado=programado', {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {

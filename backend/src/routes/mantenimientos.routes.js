@@ -353,7 +353,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
     }
 
     if (estado) {
-      query += ` AND m.estado = $${paramIdx++}`;
+      query += ` AND LOWER(m.estado) = LOWER($${paramIdx++})`;
       params.push(estado);
     }
 
