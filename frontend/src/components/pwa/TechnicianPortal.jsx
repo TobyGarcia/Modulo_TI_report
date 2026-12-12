@@ -9,7 +9,7 @@ import { toApiUrl } from '../../utils/apiBaseUrl';
 import { ticketBoardLabel } from '../../utils/ticketBoard';
 import { useTheme } from '../../hooks/useTheme.jsx';
 
-const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.0.14';
+const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.0.15';
 
 async function playBeep() {
   try {
