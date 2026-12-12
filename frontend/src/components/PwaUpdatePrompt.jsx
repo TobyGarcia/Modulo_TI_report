@@ -33,6 +33,7 @@ export default function PwaUpdatePrompt() {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [nativeRelease, setNativeRelease] = useState(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [apkStatus, setApkStatus] = useState(null); // { state, progress, message }
   const registrationRef = useRef(null);
   const reloadAfterUpdateRef = useRef(false);
 
@@ -66,9 +67,20 @@ export default function PwaUpdatePrompt() {
       checkApkRelease();
       const timer = window.setInterval(checkApkRelease, 15 * 60 * 1000);
       const onVisible = () => document.visibilityState === 'visible' && checkApkRelease();
+      const onApkStatus = (event) => {
+        const detail = event?.detail;
+        if (!detail) return;
+        setApkStatus(detail);
+        if (detail.state === 'downloading') {
+          setIsUpdating(true);
+        } else {
+          setIsUpdating(false);
+        }
+      };
       document.addEventListener('visibilitychange', onVisible);
       window.addEventListener('focus', checkApkRelease);
       window.addEventListener('sistemaqr:check-update', checkApkRelease);
+      window.addEventListener('sistemaqr:apk-update-status', onApkStatus);
 
       return () => {
         cancelled = true;
@@ -76,6 +88,7 @@ export default function PwaUpdatePrompt() {
         document.removeEventListener('visibilitychange', onVisible);
         window.removeEventListener('focus', checkApkRelease);
         window.removeEventListener('sistemaqr:check-update', checkApkRelease);
+        window.removeEventListener('sistemaqr:apk-update-status', onApkStatus);
       };
     }
 
@@ -130,6 +143,12 @@ export default function PwaUpdatePrompt() {
 
   const applyUpdate = () => {
     if (isNative && nativeRelease?.apkUrl) {
+      if (window.SistemaQrAndroid?.downloadAndInstallUpdate) {
+        setIsUpdating(true);
+        setApkStatus({ state: 'downloading', progress: 0, message: 'Descargando actualización...' });
+        window.SistemaQrAndroid.downloadAndInstallUpdate(nativeRelease.apkUrl);
+        return;
+      }
       window.open(nativeRelease.apkUrl, '_blank', 'noopener,noreferrer');
       return;
     }
@@ -162,12 +181,22 @@ export default function PwaUpdatePrompt() {
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-gray-600">
             {isNative
-              ? `Versión actual: ${CURRENT_RELEASE_TAG}. Descarga el nuevo APK para actualizar.`
+              ? apkStatus?.message || `Versión actual: ${CURRENT_RELEASE_TAG}. Descarga e instala la actualización sin salir de la app.`
               : 'Hay una versión nueva de Sistema QR lista para descargar.'}
           </p>
+          {isNative && apkStatus?.state === 'downloading' && (
+            <div className="mt-2 w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+              <div
+                className="bg-[#e6b520] h-full transition-all duration-200"
+                style={{ width: `${Math.max(5, apkStatus.progress || 0)}%` }}
+              />
+            </div>
+          )}
           <button type="button" onClick={applyUpdate} disabled={isUpdating} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#1c1917] px-3 py-2 text-xs font-bold text-white hover:bg-[#1c1917] disabled:opacity-70">
-            {isNative ? <Download className="w-3.5 h-3.5" /> : <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />}
-            {isNative ? 'Descargar APK' : isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
+            {isNative ? <Download className={`w-3.5 h-3.5 ${isUpdating ? 'animate-bounce' : ''}`} /> : <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />}
+            {isNative
+              ? (isUpdating ? `Descargando ${apkStatus?.progress || 0}%` : 'Actualizar e instalar')
+              : isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
           </button>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Bell, BellRing, CheckCircle, ChevronRight, Laptop, List, LogOut, MapPin, Menu, Moon, Play, QrCode, RefreshCw, Search, Sun, Ticket, UserRound, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Bell, BellRing, Calendar, CheckCircle, ChevronRight, Clock, Laptop, List, LogOut, MapPin, Menu, Moon, Play, QrCode, RefreshCw, Search, Sun, Ticket, UserRound, Wrench, X } from 'lucide-react';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import ScanResultView from '../ScanResultView';
 import Modal from '../ui/Modal';
@@ -9,7 +9,7 @@ import { toApiUrl } from '../../utils/apiBaseUrl';
 import { ticketBoardLabel } from '../../utils/ticketBoard';
 import { useTheme } from '../../hooks/useTheme.jsx';
 
-const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.13.0';
+const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.0.14';
 
 async function playBeep() {
   try {
@@ -147,12 +147,35 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   const [equiposMode, setEquiposMode] = useState('options'); // 'options' | 'lista'
   const [selectedEquipmentId, setSelectedEquipmentId] = useState(null);
   const [qrNotice, setQrNotice] = useState('');
+  const [scheduledMantenimientos, setScheduledMantenimientos] = useState([]);
+  const [mantenimientosLoading, setMantenimientosLoading] = useState(false);
+  const [mantenimientosSearch, setMantenimientosSearch] = useState('');
   const { isDark, toggleTheme } = useTheme();
   const [notifPermission, setNotifPermission] = useState(() => (
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   ));
   const seenNotifIdsRef = useRef(new Set());
   const isNativeAndroid = Boolean(typeof window !== 'undefined' && window.SistemaQrAndroid);
+
+  const loadScheduledMantenimientos = useCallback(async ({ silent = false } = {}) => {
+    if (!token) return;
+    if (!silent) setMantenimientosLoading(true);
+    try {
+      const res = await fetch('/api/mantenimientos?estado=Programado&mi_base=true', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : [];
+        items.sort((a, b) => new Date(a.fecha_programada || 0) - new Date(b.fecha_programada || 0));
+        setScheduledMantenimientos(items);
+      }
+    } catch {
+      // Ignorar errores temporales al consultar mantenimientos programados.
+    } finally {
+      if (!silent) setMantenimientosLoading(false);
+    }
+  }, [token]);
 
   const loadBaseEquipos = useCallback(async ({ silent = false } = {}) => {
     if (!token) return;
@@ -233,6 +256,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
 
     load();
     loadBaseEquipos({ silent: true });
+    loadScheduledMantenimientos({ silent: true });
     checkNotifications();
 
     const pollId = setInterval(() => {
@@ -345,6 +369,21 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
       .some((val) => String(val).toLowerCase().includes(term));
   });
 
+  const filteredMantenimientos = scheduledMantenimientos.filter((m) => {
+    const term = mantenimientosSearch.trim().toLowerCase();
+    if (!term) return true;
+    return [m.hostname, m.serial, m.marca, m.modelo, m.equipo_personal_asignado, m.equipo_area, m.tecnico_nombre, m.tipo_mantenimiento]
+      .filter(Boolean)
+      .some((val) => String(val).toLowerCase().includes(term));
+  });
+
+  const activeSectionMeta = {
+    pool: { label: 'Pool de Tickets', count: pool.length, icon: Ticket },
+    mine: { label: 'Mis tickets', count: mine.length, icon: Wrench },
+    equipos: { label: 'Equipos de Cómputo', count: baseEquipos.length, icon: Laptop },
+    mantenimientos: { label: 'Mantenimientos Programados', count: scheduledMantenimientos.length, icon: Calendar },
+  }[tab] || { label: 'Pool de Tickets', count: pool.length, icon: Ticket };
+
   const handleOpenEquipmentQr = () => {
     setQrNotice('');
     if (onOpenQrScanner) {
@@ -359,6 +398,8 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     if (nextTab === 'equipos') {
       setQrNotice('');
       loadBaseEquipos({ silent: true });
+    } else if (nextTab === 'mantenimientos') {
+      loadScheduledMantenimientos({ silent: true });
     }
     setMenuOpen(false);
   };
@@ -428,6 +469,17 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
                 <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{baseEquipos.length}</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => selectMenuTab('mantenimientos')}
+                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
+                  tab === 'mantenimientos' ? 'bg-[#e6b520] text-black' : 'text-neutral-300 hover:bg-neutral-800'
+                }`}
+              >
+                <span className="flex items-center gap-2.5"><Calendar className="w-4 h-4" />Mantenimientos</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{scheduledMantenimientos.length}</span>
+              </button>
+
               {onOpenQrScanner && (
                 <button
                   type="button"
@@ -485,7 +537,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => { load(); loadBaseEquipos({ silent: true }); checkNotifications(); }} aria-label="Actualizar" className="p-3 bg-white/10 hover:bg-white/20 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 outline-none"><RefreshCw className="w-4 h-4" /></button>
+          <button type="button" onClick={() => { load(); loadBaseEquipos({ silent: true }); loadScheduledMantenimientos({ silent: true }); checkNotifications(); }} aria-label="Actualizar" className="p-3 bg-white/10 hover:bg-white/20 rounded-xl focus-visible:ring-2 focus-visible:ring-amber-400 outline-none"><RefreshCw className="w-4 h-4" /></button>
         </div>
       </div>
     </header>
@@ -499,10 +551,22 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
       </div>
     </div>
     <div className="max-w-2xl mx-auto px-4 pt-4">
-      <div role="group" aria-label="Bandejas del técnico" className="flex gap-1 p-1 rounded-2xl border border-slate-200 bg-white text-xs font-bold">
-        <button type="button" aria-pressed={tab === 'pool'} onClick={() => setTab('pool')} className={`flex-1 rounded-xl py-3 transition ${tab === 'pool' ? 'bg-[#1c1917] text-amber-400' : 'text-slate-500 hover:bg-slate-50'}`}>Pool ({pool.length})</button>
-        <button type="button" aria-pressed={tab === 'mine'} onClick={() => setTab('mine')} className={`flex-1 rounded-xl py-3 transition ${tab === 'mine' ? 'bg-[#1c1917] text-amber-400' : 'text-slate-500 hover:bg-slate-50'}`}>Mis tickets ({mine.length})</button>
-        <button type="button" aria-pressed={tab === 'equipos'} onClick={() => { setTab('equipos'); setQrNotice(''); loadBaseEquipos({ silent: true }); }} className={`flex-1 rounded-xl py-3 transition ${tab === 'equipos' ? 'bg-[#1c1917] text-amber-400' : 'text-slate-500 hover:bg-slate-50'}`}>Equipos ({baseEquipos.length})</button>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {React.createElement(activeSectionMeta.icon, { className: 'w-4 h-4 text-amber-700 shrink-0' })}
+          <span className="font-extrabold text-sm text-slate-900 truncate">{activeSectionMeta.label}</span>
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+            {activeSectionMeta.count}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition shrink-0"
+        >
+          <Menu className="w-3.5 h-3.5" />
+          <span>Secciones</span>
+        </button>
       </div>
     </div>
     <main className="max-w-2xl mx-auto p-4 space-y-3">
@@ -629,6 +693,71 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
           {qrNotice && (
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900">
               {qrNotice}
+            </div>
+          )}
+        </div>
+      ) : tab === 'mantenimientos' ? (
+        <div className="space-y-3">
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={mantenimientosSearch}
+              onChange={(e) => setMantenimientosSearch(e.target.value)}
+              placeholder="Buscar programado por equipo, serial, área o técnico..."
+              className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-medium outline-none focus:ring-2 focus:ring-amber-500"
+            />
+          </div>
+
+          {mantenimientosLoading ? (
+            <p className="text-sm text-slate-500">Cargando mantenimientos programados…</p>
+          ) : filteredMantenimientos.length === 0 ? (
+            <div className="bg-white p-8 rounded-2xl text-center text-sm text-slate-500 border border-slate-200">
+              No hay mantenimientos programados pendientes.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredMantenimientos.map((m) => {
+                const fecha = m.fecha_programada
+                  ? new Date(m.fecha_programada).toLocaleDateString('es-MX', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                  : 'Sin fecha';
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => m.equipo_id && setSelectedEquipmentId(m.equipo_id)}
+                    className="w-full text-left bg-white rounded-2xl border border-slate-200 hover:border-amber-400 p-4 shadow-sm transition flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-bold text-sm text-slate-900 truncate">
+                          {m.hostname || m.modelo || `Equipo #${m.equipo_id}`}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 capitalize">
+                          {m.tipo_mantenimiento || 'Preventivo'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
+                          <Clock className="w-3 h-3" />
+                          {fecha}{m.turno ? ` · ${m.turno}` : ''}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 font-mono truncate">
+                        S/N: {m.serial || 'Sin serie'} · {m.marca || ''} {m.modelo || ''}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        Responsable: <b>{m.equipo_personal_asignado || 'Resguardo'}</b>
+                        {m.equipo_area ? ` · ${m.equipo_area}` : ''}
+                        {m.tecnico_nombre ? ` · Técnico: ${m.tecnico_nombre}` : ''}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

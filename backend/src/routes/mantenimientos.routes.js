@@ -293,7 +293,7 @@ function normalizarHoraAgenda(hora) {
 // Listar mantenimientos con opción de filtrado (Protegido)
 router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
-    const { equipo_id, estado, tipo_mantenimiento, q } = req.query;
+    const { equipo_id, estado, tipo_mantenimiento, q, mi_base } = req.query;
     let query = `
       SELECT 
         m.*,
@@ -302,6 +302,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
         e.serial,
         e.marca,
         e.modelo,
+        e.ciudad as equipo_ciudad,
         e.personal_asignado as equipo_personal_asignado,
         e.area as equipo_area,
         e.empresa as equipo_empresa,
@@ -311,10 +312,40 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
         e.disco_capacidad as equipo_disco
       FROM mantenimientos m
       JOIN equipos e ON m.equipo_id = e.id
+      LEFT JOIN empleados emp ON e.empleado_id = emp.id
       WHERE 1=1
     `;
     const params = [];
     let paramIdx = 1;
+
+    if (mi_base === 'true' && req.user?.empleado_id) {
+      const techRes = await pool.query(
+        `SELECT emp.base_id, b.nombre AS base_nombre
+         FROM empleados emp
+         LEFT JOIN catalogos_bases b ON b.id = emp.base_id
+         WHERE emp.id = $1
+         LIMIT 1`,
+        [req.user.empleado_id]
+      );
+      const baseId = techRes.rows[0]?.base_id || null;
+      const baseNombre = (techRes.rows[0]?.base_nombre || '').trim();
+      if (baseId) {
+        const baseIdx = paramIdx++;
+        params.push(baseId);
+        const nameIdx = paramIdx++;
+        params.push(baseNombre);
+        const empIdx = paramIdx++;
+        params.push(req.user.empleado_id);
+        query += ` AND (
+          emp.base_id = $${baseIdx} OR
+          (TRIM($${nameIdx}) <> '' AND LOWER(TRIM(COALESCE(e.ciudad, ''))) = LOWER(TRIM($${nameIdx}))) OR
+          m.tecnico_id = $${empIdx}
+        )`;
+      } else if (req.user.role === 'tecnico') {
+        query += ` AND m.tecnico_id = $${paramIdx++}`;
+        params.push(req.user.empleado_id);
+      }
+    }
 
     if (equipo_id) {
       query += ` AND m.equipo_id = $${paramIdx++}`;

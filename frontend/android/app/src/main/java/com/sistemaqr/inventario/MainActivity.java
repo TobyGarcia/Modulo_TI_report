@@ -11,6 +11,7 @@ import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -19,10 +20,17 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.Locale;
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
 
@@ -33,6 +41,7 @@ public class MainActivity extends BridgeActivity {
     private ActivityResultLauncher<String> notificationPermissionLauncher;
     private TextToSpeech textToSpeech;
     private volatile boolean ttsReady = false;
+    private volatile boolean apkDownloading = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -240,6 +249,121 @@ public class MainActivity extends BridgeActivity {
             TicketPollingService.clearStoredCredentials(MainActivity.this);
             MainActivity.this.stopService(new Intent(MainActivity.this, TicketPollingService.class));
         }
+
+        @JavascriptInterface
+        public void downloadAndInstallUpdate(final String apkUrl) {
+            if (apkUrl == null || apkUrl.trim().isEmpty()) {
+                emitApkUpdateStatus("error", 0, "URL de actualización inválida.");
+                return;
+            }
+            if (apkDownloading) {
+                return;
+            }
+            apkDownloading = true;
+            emitApkUpdateStatus("downloading", 0, "Iniciando descarga...");
+
+            new Thread(() -> {
+                HttpURLConnection connection = null;
+                try {
+                    String currentUrl = apkUrl.trim();
+                    for (int redirects = 0; redirects < 5; redirects++) {
+                        URL url = new URL(currentUrl);
+                        connection = (HttpURLConnection) url.openConnection();
+                        connection.setInstanceFollowRedirects(false);
+                        connection.setConnectTimeout(15000);
+                        connection.setReadTimeout(30000);
+                        connection.setRequestProperty("User-Agent", "SistemaQR-Android");
+                        int code = connection.getResponseCode();
+                        if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP || code == 307 || code == 308) {
+                            String location = connection.getHeaderField("Location");
+                            connection.disconnect();
+                            if (location == null || location.isEmpty()) {
+                                throw new Exception("Redirección sin destino");
+                            }
+                            currentUrl = new URL(url, location).toString();
+                            continue;
+                        }
+                        break;
+                    }
+
+                    if (connection == null || connection.getResponseCode() < 200 || connection.getResponseCode() >= 300) {
+                        throw new Exception("No se pudo descargar el APK (HTTP " + (connection != null ? connection.getResponseCode() : 0) + ")");
+                    }
+
+                    int totalLength = connection.getContentLength();
+                    File apkFile = new File(getCacheDir(), "update.apk");
+                    try (InputStream input = connection.getInputStream(); FileOutputStream output = new FileOutputStream(apkFile)) {
+                        byte[] buffer = new byte[8192];
+                        long downloaded = 0;
+                        int lastPercent = -1;
+                        int bytesRead;
+                        while ((bytesRead = input.read(buffer)) != -1) {
+                            output.write(buffer, 0, bytesRead);
+                            downloaded += bytesRead;
+                            if (totalLength > 0) {
+                                int percent = (int) Math.min(100, (downloaded * 100) / totalLength);
+                                if (percent != lastPercent) {
+                                    lastPercent = percent;
+                                    emitApkUpdateStatus("downloading", percent, "Descargando actualización (" + percent + "%)...");
+                                }
+                            }
+                        }
+                        output.flush();
+                    }
+
+                    runOnUiThread(() -> launchApkInstaller(apkFile));
+                } catch (Exception err) {
+                    emitApkUpdateStatus("error", 0, "Error al descargar: " + (err.getMessage() != null ? err.getMessage() : "intenta de nuevo"));
+                } finally {
+                    if (connection != null) {
+                        connection.disconnect();
+                    }
+                    apkDownloading = false;
+                }
+            }).start();
+        }
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                emitApkUpdateStatus("permission_required", 100, "Autoriza instalar apps de esta fuente y presiona Actualizar de nuevo.");
+                Intent settingsIntent = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())
+                );
+                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(settingsIntent);
+                return;
+            }
+
+            Uri apkUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", apkFile);
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            installIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            emitApkUpdateStatus("installing", 100, "Abriendo instalador de actualización...");
+            startActivity(installIntent);
+        } catch (Exception err) {
+            emitApkUpdateStatus("error", 0, "No se pudo abrir el instalador: " + err.getMessage());
+        }
+    }
+
+    private void emitApkUpdateStatus(String state, int progress, String message) {
+        runOnUiThread(() -> {
+            if (this.bridge == null || this.bridge.getWebView() == null) {
+                return;
+            }
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("state", state);
+                payload.put("progress", progress);
+                payload.put("message", message);
+                String js = "window.dispatchEvent(new CustomEvent('sistemaqr:apk-update-status', { detail: " + payload.toString() + " }));";
+                this.bridge.getWebView().evaluateJavascript(js, null);
+            } catch (Exception ignored) {
+                // Ignorar si la vista aún no está lista.
+            }
+        });
     }
 
     @Override
