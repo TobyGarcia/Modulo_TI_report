@@ -66,11 +66,11 @@ function TicketCard({ ticket, accent = 'text-slate-700 bg-slate-50', elapsed, on
   );
 }
 
-export default function TicketsManagementView({ token, onLogout, currentUser }) {
+export default function TicketsManagementView({ token, onLogout, currentUser, initialTab = 'activos' }) {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState(null);
-  const [tab, setTab] = useState('activos');
+  const [tab, setTab] = useState(() => initialTab === 'cerrados' ? 'cerrados' : 'activos');
   const [now, setNow] = useState(new Date());
   const [closedPage, setClosedPage] = useState(1);
   const [hoveredClosedTicket, setHoveredClosedTicket] = useState(null);

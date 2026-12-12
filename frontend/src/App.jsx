@@ -102,6 +102,11 @@ export default function App() {
   });
 
   const [activeTab, setActiveTab] = useState('inicio');
+  const [ticketsInitialTab, setTicketsInitialTab] = useState('activos');
+  const navigateToTab = (nextTab, initialTicketTab = 'activos') => {
+    setTicketsInitialTab(initialTicketTab);
+    setActiveTab(nextTab);
+  };
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [currentView, setCurrentView] = useState('main'); // 'main' | 'print'
   const [scanId, setScanId] = useState(null);
@@ -523,7 +528,7 @@ export default function App() {
         <Sidebar
           activeTab={activeTab}
           setActiveTab={(tab) => {
-            setActiveTab(tab);
+            navigateToTab(tab);
             setCurrentView('main');
           }}
           user={user}
@@ -546,7 +551,7 @@ export default function App() {
     <div className="min-h-screen bg-[#F6F6F4] text-[#0A0A0A] flex flex-col lg:flex-row">
       <Sidebar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={navigateToTab}
         user={user}
         onLogout={handleLogout}
         isCollapsed={isSidebarCollapsed}
@@ -556,10 +561,10 @@ export default function App() {
       <main className={`flex-1 ${isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'} transition-all duration-300 min-w-0`}>
         <ErrorBoundary>
           {activeTab === 'inicio' && (
-            <DashboardView token={token} onNavigateTab={(tab) => setActiveTab(tab)} />
+            <DashboardView token={token} onNavigateTab={navigateToTab} />
           )}
           {activeTab === 'tickets' && (
-            <TicketsManagementView token={token} currentUser={user} />
+            <TicketsManagementView token={token} currentUser={user} initialTab={ticketsInitialTab} />
           )}
           {activeTab === 'inventory' && (
             <EquipmentList

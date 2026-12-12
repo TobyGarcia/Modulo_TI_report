@@ -135,6 +135,7 @@ export default function DashboardView({ token, onNavigateTab }) {
       color
     };
   });
+  const totalEquiposPorEstado = equipoEstadoChartData.reduce((total, estado) => total + estado.value, 0);
 
   const ticketStatesData = ticketResumen ? aggregateTicketStates([], ticketResumen) : [];
   const closedByTech = aggregateClosedByTechnician(closedTickets);
@@ -330,14 +331,14 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
             <div>
               <h2 className="text-base font-bold text-black itz-title-rule">Estado de los Equipos</h2>
-              <p className="text-xs text-neutral-500 mt-1">Condición operativa actual del inventario</p>
+              <p className="text-xs text-neutral-500 mt-1">Todos los equipos por estado, incluidas las bajas</p>
             </div>
           </div>
 
           <DonutChart
             data={equipoEstadoChartData}
             centerLabel="Equipos"
-            centerValue={totalEquipos}
+            centerValue={totalEquiposPorEstado}
             emptyMessage="No hay estados configurados."
             ariaLabel="Distribución de equipos por estado"
           />
@@ -358,7 +359,7 @@ export default function DashboardView({ token, onNavigateTab }) {
                     <div className="mt-2.5 flex items-baseline justify-between tabular-nums">
                       <span className="text-2xl font-extrabold">{est.cantidad}</span>
                       <span className="text-[11px] font-semibold opacity-75">
-                        {totalEquipos > 0 ? Math.round((est.cantidad / totalEquipos) * 100) : 0}%
+                        {totalEquiposPorEstado > 0 ? Math.round((est.cantidad / totalEquiposPorEstado) * 100) : 0}%
                       </span>
                     </div>
                   </div>
@@ -387,7 +388,7 @@ export default function DashboardView({ token, onNavigateTab }) {
               </div>
             </div>
             <button
-              onClick={() => onNavigateTab && onNavigateTab('tickets')}
+              onClick={() => onNavigateTab && onNavigateTab('tickets', 'cerrados')}
               className="self-start sm:self-auto itz-btn-outline text-xs py-2"
             >
               <span>Ver tickets cerrados</span>
