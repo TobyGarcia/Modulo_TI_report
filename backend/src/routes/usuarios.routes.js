@@ -134,52 +134,75 @@ router.post('/:id/generar-pin', async (req, res) => {
 
 // Editar usuario
 router.put('/:id', async (req, res) => {
+  let client;
   try {
-    const { id } = req.params;
-    const protectedReason = await getProtectedUserReason(pool, id, req.user);
-    if (protectedReason) return res.status(403).json({ error: protectedReason });
+    const id = Number(req.params.id);
+    const reject = (status, message) => { throw Object.assign(new Error(message), { status }); };
+    if (!Number.isSafeInteger(id) || id <= 0) reject(400, 'Usuario inválido');
     const { nombre, username, email, password, role, empleado_id } = req.body;
-
-    if (!nombre || !username) {
-      return res.status(400).json({ error: 'Nombre y usuario son requeridos' });
+    if (typeof nombre !== 'string' || !nombre.trim() || typeof username !== 'string' || !username.trim()) {
+      reject(400, 'Nombre y usuario son requeridos');
     }
-
+    if (email != null && typeof email !== 'string') reject(400, 'Correo inválido');
+    if (password != null && typeof password !== 'string') reject(400, 'Contraseña inválida');
     const allowedRoles = ['admin', 'supervisor', 'tecnico', 'cliente'];
-    const selectedRole = allowedRoles.includes(role) ? role : null;
-    let passwordHash = null;
-    if (password && password.trim() !== '') {
-      passwordHash = await bcrypt.hash(password, 10);
+    if (role != null && !allowedRoles.includes(role)) reject(400, 'Rol inválido');
+    const hasEmployee = Object.hasOwn(req.body, 'empleado_id');
+    let requestedEmployee = null;
+    if (hasEmployee && empleado_id !== null && empleado_id !== '') {
+      if (!['string', 'number'].includes(typeof empleado_id)) reject(400, 'Empleado inválido');
+      requestedEmployee = Number(empleado_id);
+      if (!Number.isSafeInteger(requestedEmployee) || requestedEmployee <= 0) reject(400, 'Empleado inválido');
     }
+    const passwordHash = password?.trim() ? await bcrypt.hash(password, 10) : null;
 
-    let query;
-    let values;
-
-    if (passwordHash) {
-      query = `
-        UPDATE usuarios SET nombre = $1, username = $2, email = $3, password_hash = $4, role = COALESCE($5, role)
-        WHERE id = $6
-        RETURNING id, nombre, username, email, role, created_at;
-      `;
-      values = [nombre.trim(), username.trim(), email ? email.trim() : null, passwordHash, selectedRole, id];
-    } else {
-      query = `
-        UPDATE usuarios SET nombre = $1, username = $2, email = $3, role = COALESCE($4, role)
-        WHERE id = $5
-        RETURNING id, nombre, username, email, role, created_at;
-      `;
-      values = [nombre.trim(), username.trim(), email ? email.trim() : null, selectedRole, id];
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout = '5s'");
+    const observed = (await client.query('SELECT empleado_id FROM usuarios WHERE id=$1', [id])).rows[0];
+    if (!observed) reject(404, 'Usuario no encontrado');
+    const targetEmployee = hasEmployee ? requestedEmployee : observed.empleado_id;
+    const employeeIds = [...new Set([observed.empleado_id, targetEmployee].filter(value => value != null))];
+    // Personal locks the employee before its account. Use the same order here,
+    // and lock both identities by ID to serialize concurrent relinks safely.
+    const employees = await client.query('SELECT id, role, estado FROM empleados WHERE id=ANY($1::int[]) ORDER BY id FOR UPDATE', [employeeIds]);
+    const current = (await client.query('SELECT empleado_id, role FROM usuarios WHERE id=$1 FOR UPDATE', [id])).rows[0];
+    if (!current || current.empleado_id !== observed.empleado_id) reject(409, 'La cuenta cambió durante la edición. Recarga e intenta nuevamente.');
+    const protectedReason = await getProtectedUserReason(client, id, req.user);
+    if (protectedReason) reject(403, protectedReason);
+    const employee = employees.rows.find(row => row.id === targetEmployee);
+    if (targetEmployee != null && !employee) reject(400, 'Empleado no encontrado');
+    const relinked = targetEmployee !== current.empleado_id;
+    if (relinked && employee) {
+      if (employee.estado !== 'activo') reject(400, 'El empleado seleccionado no está activo');
+      const occupied = await client.query('SELECT id FROM usuarios WHERE empleado_id=$1 AND id<>$2', [targetEmployee, id]);
+      if (occupied.rows.length) reject(409, 'Ese empleado ya tiene una cuenta vinculada');
+      // Relinking inherits the new employee's permissions; never transfer the
+      // old employee's elevated role implicitly to a different person.
+      if (role != null && role !== employee.role) reject(400, 'El rol debe coincidir con el del empleado seleccionado');
     }
-
-    const result = await pool.query(query, values);
-    if (result.rows.length === 0) {
-      return res.status(404).json({ error: 'Usuario no encontrado' });
+    const selectedRole = relinked ? (employee?.role || current.role) : (role || employee?.role || current.role);
+    if (employee && employee.role !== selectedRole) {
+      if (employee.id === Number(req.user.empleado_id)) reject(403, 'No puedes modificar tu propio rol en la sesión actual');
+      const master = await client.query("SELECT id FROM usuarios WHERE empleado_id=$1 AND username='postgres'", [employee.id]);
+      if (master.rows.length) reject(403, 'La cuenta maestra del sistema está protegida y no puede editarse mediante otra cuenta vinculada');
+      // Personal is the canonical role. Persist it and the technical account in
+      // one transaction, including the revocation performed by both triggers.
+      await client.query('UPDATE empleados SET role=$1 WHERE id=$2', [selectedRole, employee.id]);
     }
-
+    const result = await client.query(`
+      UPDATE usuarios SET nombre=$1, username=$2, email=$3, password_hash=COALESCE($4,password_hash), role=$5, empleado_id=$6
+      WHERE id=$7 RETURNING id, nombre, username, email, role, empleado_id, created_at
+    `, [nombre.trim(), username.trim(), email?.trim() || null, passwordHash, selectedRole, targetEmployee, id]);
+    await client.query('COMMIT');
     res.json(result.rows[0]);
   } catch (err) {
-    console.error('Error al actualizar usuario:', err);
-    res.status(500).json({ error: err.message || 'Error al actualizar usuario' });
-  }
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Error al actualizar usuario:', err.code || err.name);
+    const conflict = ['23505', '55P03', '40P01'].includes(err.code);
+    res.status(err.status || (conflict ? 409 : 500)).json({ error: err.status ? err.message :
+      conflict ? 'Conflicto al guardar la cuenta. No se guardaron cambios.' : 'Error al actualizar usuario' });
+  } finally { client?.release(); }
 });
 
 // Eliminar usuario

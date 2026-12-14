@@ -24,7 +24,7 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     created = true;
     await pool.query(`
       CREATE TABLE empleados (id int PRIMARY KEY, role text, nombre text, estado text);
-      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id), password_hash text, pin_hash text);
+      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id), password_hash text, pin_hash text, role text);
       INSERT INTO empleados VALUES (1, 'admin', 'Prueba', 'activo');
       INSERT INTO usuarios(id, username, empleado_id) VALUES (1, 'test-admin', 1);
       CREATE TABLE insumos (id serial PRIMARY KEY, codigo varchar(50) UNIQUE NOT NULL, nombre varchar(150) NOT NULL, descripcion text, categoria varchar(100), unidad_medida varchar(50), presentacion numeric(10,2), stock_actual numeric(10,2), stock_minimo numeric(10,2), estado varchar(20) DEFAULT 'activo', created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
@@ -43,6 +43,7 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
       CREATE TABLE receta_insumos (id serial PRIMARY KEY, receta_id int REFERENCES recetas_mantenimiento(id), insumo_id int REFERENCES insumos(id), cantidad numeric(10,2));
     `);
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_access_revocation.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261201_lotes_insumos.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261201_recetas_versiones.sql'), 'utf8'));
     process.env.JWT_SECRET = 'http-inventory-test-only';

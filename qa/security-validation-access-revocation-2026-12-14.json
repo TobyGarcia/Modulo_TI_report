@@ -1,0 +1,61 @@
+{
+  "startedAt": "2026-12-14T15:28:15.383Z",
+  "node": "v22.23.2",
+  "database": "Disposable PostgreSQL 16 on loopback",
+  "checks": [
+    {
+      "name": "backend",
+      "exitCode": 0,
+      "tests": 85,
+      "pass": 85,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "name": "frontend",
+      "exitCode": 0,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "tests": 0,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0
+    }
+  ],
+  "authorizationMatrix": {
+    "deniedRequests": 332,
+    "businessQueries": 0,
+    "transactions": 0
+  },
+  "testContainerRemoved": true,
+  "finishedAt": "2026-12-14T15:28:44.350Z",
+  "baseCommit": "c7e066d10e10e6ab466a13ff93bac2c647067e4b",
+  "branch": "codex/seguridad-integrada-2026-12-14",
+  "scope": "Local disposable PostgreSQL only; no SSH, production configuration, or server database accessed",
+  "sessionRevocation": {
+    "passedScenarios": 26,
+    "newAccessScenarios": 15,
+    "revokedJwtStatus": 401,
+    "events": [
+      "password_hash",
+      "pin_hash",
+      "usuarios.role",
+      "empleados.role",
+      "empleados.estado (deactivation and reactivation)",
+      "usuarios.empleado_id (including unlink and restore)"
+    ],
+    "restoringPreviousValuesDoesNotRestoreAccess": true,
+    "otherEmployeesSessionsPreserved": true,
+    "allLinkedAccountsRevoked": true,
+    "roleAndRelinkApiTransactional": true,
+    "rollbackAndConcurrentRestorationValidated": true,
+    "masterAccountProtectedThroughAliases": true,
+    "migrationsReappliedWithoutResettingCounters": true
+  }
+}

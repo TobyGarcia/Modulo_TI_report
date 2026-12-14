@@ -22,6 +22,7 @@ test('revocación de sesiones: credenciales y API reales con PostgreSQL local', 
   const previousDb = require.cache[dbPath], previousSecret = process.env.JWT_SECRET;
   const authPath = require.resolve('../src/routes/auth.routes');
   const migration = fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8');
+  const accessMigration = fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_access_revocation.sql'), 'utf8');
   let server, base, admin, clientPin = '0123', targetPassword = 'Target-Test-Only-A!';
   const rootPassword = 'Root-Test-Only-A!', clientPassword = 'Client-Test-Only-A!';
   const request = async (method, route, token, body) => {
@@ -62,7 +63,10 @@ test('revocación de sesiones: credenciales y API reales con PostgreSQL local', 
       INSERT INTO empleados (id,nombre,role,empresa,area) VALUES
         (1,'Administrador QA','admin','Empresa QA','TI'),(2,'Administrador objetivo','admin','Empresa QA','TI'),
         (3,'Cliente QA','cliente','Empresa QA','TI'),(4,'Técnico sin cambios','tecnico','Empresa QA','TI'),
-        (5,'Cliente nuevo','cliente','Empresa QA','TI');
+        (5,'Cliente nuevo','cliente','Empresa QA','TI'),(7,'Empleado alternativo','tecnico','Empresa QA','TI'),
+        (8,'Empleado inactivo','admin','Empresa QA','TI');
+      UPDATE empleados SET estado='inactivo' WHERE id=8;
+      INSERT INTO equipos(empleado_id,personal_asignado,area,empresa,estado_id) VALUES(2,'Administrador objetivo','TI','QA',2);
     `);
     const initial = [
       [1, 'qa_admin', 'admin', rootPassword, null], [2, 'qa_target', 'admin', targetPassword, null],
@@ -75,6 +79,7 @@ test('revocación de sesiones: credenciales y API reales con PostgreSQL local', 
     await pool.query("SELECT setval(pg_get_serial_sequence('usuarios','id'),4,true)");
     const originalUsers = (await pool.query('SELECT * FROM usuarios ORDER BY id')).rows;
     await pool.query(migration);
+    await pool.query(accessMigration);
     assert.deepEqual((await pool.query('SELECT * FROM usuarios ORDER BY id')).rows.map(({ session_version, ...row }) => row), originalUsers);
     process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
     require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: pool };
@@ -197,6 +202,216 @@ test('revocación de sesiones: credenciales y API reales con PostgreSQL local', 
       await revoked(previous);
       await pool.query(migration);
       assert.equal(await version(2), oldVersion + 2);
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+    });
+
+    const editAccount = body => request('PUT', '/usuarios/2', admin, { nombre: 'Administrador objetivo', username: 'qa_target', ...body });
+    const editEmployee = body => request('PUT', '/empleados/2', admin, { nombre: 'Administrador objetivo',
+      username: 'qa_target', role: 'admin', estado: 'activo', empresa: 'Empresa QA', area: 'TI', ...body });
+    const identitySnapshot = async () => ({
+      accounts: (await pool.query('SELECT * FROM usuarios ORDER BY id')).rows,
+      employees: (await pool.query('SELECT * FROM empleados ORDER BY id')).rows,
+      equipment: (await pool.query('SELECT * FROM equipos ORDER BY id')).rows
+    });
+
+    await t.test('cambiar rol desde Personal y restaurarlo nunca reactiva el token anterior', async () => {
+      const previous = await login('qa_target', targetPassword), other = await login('qa_other', 'Other-Test-Only-A!');
+      const oldVersion = await version(2);
+      assert.equal((await editEmployee({ role: 'tecnico' })).status, 200);
+      assert.ok(await version(2) > oldVersion);
+      await revoked(previous);
+      const technician = await login('qa_target', targetPassword);
+      assert.equal((await request('GET', '/auth/me', technician)).data.user.role, 'tecnico');
+      assert.equal((await request('GET', '/usuarios', technician)).status, 403);
+      assert.equal((await editEmployee({ role: 'admin' })).status, 200);
+      await revoked(previous); await revoked(technician);
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+      assert.equal((await request('GET', '/auth/me', other)).status, 200);
+    });
+
+    await t.test('Usuarios cambia el rol canónico y revoca tanto al bajarlo como al restaurarlo', async () => {
+      const previous = await login('qa_target', targetPassword);
+      assert.equal((await editAccount({ role: 'tecnico' })).status, 200);
+      assert.equal((await pool.query('SELECT role FROM empleados WHERE id=2')).rows[0].role, 'tecnico');
+      await revoked(previous);
+      const technician = await login('qa_target', targetPassword);
+      assert.equal((await request('GET', '/usuarios', technician)).status, 403);
+      assert.equal((await editAccount({ role: 'admin' })).status, 200);
+      await revoked(previous); await revoked(technician);
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+    });
+
+    await t.test('desactivar con DELETE de Personal y reactivar con PUT no recupera sesiones antiguas', async () => {
+      const previous = await login('qa_target', targetPassword), before = await version(2);
+      assert.equal((await request('DELETE', '/empleados/2', admin)).status, 200);
+      assert.equal(await version(2), before + 1);
+      await revoked(previous);
+      assert.equal((await request('POST', '/auth/login', null, { username: 'qa_target', password: targetPassword })).status, 401);
+      const inactiveVersion = await version(2);
+      assert.equal((await editEmployee({ estado: 'activo' })).status, 200);
+      assert.ok(await version(2) > inactiveVersion);
+      await revoked(previous);
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+    });
+
+    await t.test('desactivar y reactivar un cliente revoca permanentemente tokens de PIN y contraseña', async () => {
+      const previousPin = await pinLogin(clientPin), previousPassword = await login('qa_client', 'Client-Test-Only-B!');
+      const body = { nombre: 'Cliente QA', username: 'qa_client', role: 'cliente', empresa: 'Empresa QA', area: 'TI' };
+      assert.equal((await request('PUT', '/empleados/3', admin, { ...body, estado: 'inactivo' })).status, 200);
+      await revoked(previousPin); await revoked(previousPassword);
+      assert.equal((await request('POST', '/auth/cliente-pin', null, { pin: clientPin })).status, 401);
+      assert.equal((await request('PUT', '/empleados/3', admin, { ...body, estado: 'activo' })).status, 200);
+      await revoked(previousPin); await revoked(previousPassword);
+      assert.equal((await request('GET', '/auth/me', await pinLogin(clientPin))).status, 200);
+      assert.equal((await request('GET', '/auth/me', await login('qa_client', 'Client-Test-Only-B!'))).status, 200);
+    });
+
+    await t.test('vincular a otra persona hereda su rol y volver a la original no reactiva ningún token anterior', async () => {
+      const previous = await login('qa_target', targetPassword), before = await version(2);
+      const equipment = (await pool.query('SELECT * FROM equipos ORDER BY id')).rows;
+      const relinked = await editAccount({ empleado_id: 7 });
+      assert.equal(relinked.status, 200, JSON.stringify(relinked.data));
+      assert.equal(relinked.data.empleado_id, 7); assert.equal(relinked.data.role, 'tecnico');
+      assert.ok(await version(2) > before);
+      await revoked(previous);
+      const alternate = await login('qa_target', targetPassword);
+      const profile = await request('GET', '/auth/me', alternate);
+      assert.equal(profile.data.user.empleado_id, 7); assert.equal(profile.data.user.role, 'tecnico');
+      assert.equal((await request('GET', '/usuarios', alternate)).status, 403);
+      assert.equal((await editAccount({ empleado_id: 2 })).status, 200);
+      await revoked(previous); await revoked(alternate);
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+      assert.deepEqual((await pool.query('SELECT * FROM equipos ORDER BY id')).rows, equipment);
+    });
+
+    await t.test('quitar el vínculo y restaurarlo también invalida tokens sin claim de empleado', async () => {
+      const previous = await login('qa_target', targetPassword);
+      const { empleado_id, ...claims } = jwt.decode(previous);
+      const withoutEmployee = jwt.sign(claims, process.env.JWT_SECRET, { algorithm: 'HS256' });
+      assert.equal((await request('GET', '/auth/me', withoutEmployee)).status, 200);
+      assert.equal((await editAccount({ empleado_id: null })).status, 200);
+      await revoked(previous); await revoked(withoutEmployee);
+      assert.equal((await request('POST', '/auth/login', null, { username: 'qa_target', password: targetPassword })).status, 401);
+      assert.equal((await editAccount({ empleado_id: 2 })).status, 200);
+      await revoked(previous); await revoked(withoutEmployee);
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+    });
+
+    await t.test('cambios directos de rol técnico y vínculo en SQL no resucitan JWT al restaurar los valores', async () => {
+      const previous = await login('qa_target', targetPassword);
+      for (const [change, restore] of [
+        ["UPDATE usuarios SET role='tecnico' WHERE id=2", "UPDATE usuarios SET role='admin' WHERE id=2"],
+        ['UPDATE usuarios SET empleado_id=7 WHERE id=2', 'UPDATE usuarios SET empleado_id=2 WHERE id=2']
+      ]) {
+        const oldVersion = await version(2);
+        await pool.query(change); await revoked(previous);
+        await pool.query(restore); await revoked(previous);
+        assert.equal(await version(2), oldVersion + 2);
+      }
+      assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
+    });
+
+    await t.test('la revocación de Personal cubre todas las cuentas del empleado y conserva las ajenas', async () => {
+      await pool.query(`INSERT INTO usuarios(id,nombre,username,role,empleado_id,password_hash)
+        VALUES(6,'Alias QA','qa_alias','admin',2,$1)`, [await bcrypt.hash('Alias-Test-Only!', 4)]);
+      try {
+        const first = await login('qa_target', targetPassword), alias = await login('qa_alias', 'Alias-Test-Only!');
+        const other = await login('qa_other', 'Other-Test-Only-A!');
+        const before = [await version(2), await version(6)];
+        await pool.query("UPDATE empleados SET estado='inactivo' WHERE id=2");
+        await revoked(first); await revoked(alias);
+        await pool.query("UPDATE empleados SET estado='activo' WHERE id=2");
+        await revoked(first); await revoked(alias);
+        assert.deepEqual([await version(2), await version(6)], before.map(value => value + 2));
+        assert.equal((await request('GET', '/auth/me', other)).status, 200);
+        assert.equal((await request('GET', '/usuarios', await login('qa_alias', 'Alias-Test-Only!'))).status, 200);
+      } finally {
+        await pool.query("UPDATE empleados SET estado='activo' WHERE id=2");
+        await pool.query('DELETE FROM usuarios WHERE id=6');
+      }
+    });
+
+    await t.test('guardar los mismos permisos, estado y vínculo y repetir ambas migraciones conserva la sesión', async () => {
+      const previous = await login('qa_target', targetPassword), before = await version(2);
+      assert.equal((await editAccount({ role: 'admin', empleado_id: 2 })).status, 200);
+      assert.equal((await editEmployee({ role: 'admin', estado: 'activo' })).status, 200);
+      await pool.query('UPDATE usuarios SET role=role,empleado_id=empleado_id WHERE id=2');
+      await pool.query('UPDATE empleados SET role=role,estado=estado WHERE id=2');
+      const snapshot = await identitySnapshot();
+      await pool.query(migration); await pool.query(accessMigration);
+      await pool.query(accessMigration);
+      assert.deepEqual(await identitySnapshot(), snapshot);
+      assert.equal(await version(2), before);
+      assert.equal((await request('GET', '/usuarios', previous)).status, 200);
+    });
+
+    await t.test('vínculos inexistentes, ocupados, inactivos y elevación de rol implícita se rechazan sin cambios', async () => {
+      const previous = await login('qa_target', targetPassword), before = await identitySnapshot();
+      for (const [body, status] of [
+        [{ empleado_id: 99999 }, 400], [{ empleado_id: true }, 400], [{ empleado_id: 1 }, 409],
+        [{ empleado_id: 8 }, 400], [{ empleado_id: 7, role: 'admin' }, 400]
+      ]) assert.equal((await editAccount(body)).status, status);
+      assert.deepEqual(await identitySnapshot(), before);
+      assert.equal((await request('GET', '/usuarios', previous)).status, 200);
+    });
+
+    await t.test('cliente y técnico no pueden cambiar permisos o vínculos ni provocar revocaciones ajenas', async () => {
+      const client = await pinLogin(clientPin), technician = await login('qa_other', 'Other-Test-Only-A!');
+      const before = await identitySnapshot();
+      for (const auth of [client, technician]) {
+        assert.equal((await request('PUT', '/usuarios/2', auth, { nombre: 'No autorizado', username: 'qa_target', role: 'cliente', empleado_id: 7 })).status, 403);
+        assert.equal((await request('PUT', '/empleados/2', auth, { estado: 'inactivo', role: 'cliente' })).status, 403);
+      }
+      assert.deepEqual(await identitySnapshot(), before);
+    });
+
+    await t.test('una cuenta alternativa no permite modificar el rol de la cuenta maestra protegida', async () => {
+      await pool.query(`INSERT INTO usuarios(id,nombre,username,role,empleado_id,password_hash)
+        VALUES(10,'Maestra ficticia','postgres','admin',2,$1)`, [await bcrypt.hash('Master-Test-Only!', 4)]);
+      try {
+        const previous = await login('qa_target', targetPassword), before = await identitySnapshot();
+        assert.equal((await editAccount({ role: 'tecnico' })).status, 403);
+        assert.deepEqual(await identitySnapshot(), before);
+        assert.equal((await request('GET', '/usuarios', previous)).status, 200);
+      } finally { await pool.query('DELETE FROM usuarios WHERE id=10'); }
+    });
+
+    await t.test('un fallo al guardar Usuarios revierte también el rol de Personal y las revocaciones', async () => {
+      const previous = await login('qa_target', targetPassword), before = await identitySnapshot();
+      await pool.query(`CREATE FUNCTION reject_identity_test() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN IF NEW.nombre='FAIL-ACCOUNT-UPDATE' THEN RAISE EXCEPTION 'forced identity test failure'; END IF; RETURN NEW; END; $$;
+        CREATE TRIGGER reject_identity_test BEFORE UPDATE ON usuarios FOR EACH ROW EXECUTE FUNCTION reject_identity_test();`);
+      try {
+        assert.equal((await editAccount({ nombre: 'FAIL-ACCOUNT-UPDATE', role: 'tecnico' })).status, 500);
+        assert.deepEqual(await identitySnapshot(), before);
+        assert.equal((await request('GET', '/usuarios', previous)).status, 200);
+      } finally { await pool.query('DROP TRIGGER reject_identity_test ON usuarios; DROP FUNCTION reject_identity_test()'); }
+    });
+
+    await t.test('rollback de cambios de identidad conserva versiones y sesiones originales', async () => {
+      const previous = await login('qa_target', targetPassword), before = await identitySnapshot();
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("UPDATE empleados SET role='tecnico',estado='inactivo' WHERE id=2");
+        await client.query('UPDATE usuarios SET empleado_id=7 WHERE id=2');
+      } finally { await client.query('ROLLBACK'); client.release(); }
+      assert.deepEqual(await identitySnapshot(), before);
+      assert.equal((await request('GET', '/usuarios', previous)).status, 200);
+    });
+
+    await t.test('cambios concurrentes que vuelven al rol, estado o vínculo original mantienen revocados los JWT', async () => {
+      const previous = await login('qa_target', targetPassword);
+      for (const sql of [
+        "UPDATE empleados SET estado=CASE WHEN estado='activo' THEN 'inactivo' ELSE 'activo' END WHERE id=2",
+        "UPDATE empleados SET role=CASE WHEN role='admin' THEN 'tecnico' ELSE 'admin' END WHERE id=2",
+        'UPDATE usuarios SET empleado_id=CASE WHEN empleado_id=2 THEN 7 ELSE 2 END WHERE id=2'
+      ]) {
+        const before = await version(2);
+        await Promise.all([pool.query(sql), pool.query(sql)]);
+        assert.equal(await version(2), before + 2);
+        await revoked(previous);
+      }
       assert.equal((await request('GET', '/usuarios', await login('qa_target', targetPassword))).status, 200);
     });
 

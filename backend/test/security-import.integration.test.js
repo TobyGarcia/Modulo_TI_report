@@ -24,7 +24,7 @@ test('seguridad e importación atómica con PostgreSQL local real', { skip: !dat
     await pool.query(`CREATE SCHEMA "${schema}"`);
     await pool.query(`
       CREATE TABLE empleados (id int PRIMARY KEY, nombre text, role text, estado text DEFAULT 'activo', area text, puesto text, email text, empresa text, base_id int DEFAULT 1);
-      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id), nombre text, password_hash text, pin_hash text);
+      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id), nombre text, password_hash text, pin_hash text, role text);
       INSERT INTO empleados (id,nombre,role,area) VALUES (1,'Cliente','cliente','TI'),(2,'Técnico','tecnico','TI'),(3,'Supervisor','supervisor','TI'),(4,'Admin','admin','TI'),(5,'Otro cliente','cliente','OTRA'),(6,'Otro técnico','tecnico','OTRA');
       UPDATE empleados SET base_id=2 WHERE id IN (5,6);
       INSERT INTO usuarios(id,username,empleado_id) SELECT id,'test-'||id,id FROM empleados;
@@ -71,6 +71,7 @@ test('seguridad e importación atómica con PostgreSQL local real', { skip: !dat
         VALUES (1,'test','own@example.invalid','Propio','local','test'),(2,'test','other@example.invalid','Ajeno','local','test');
     `);
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8'));
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_access_revocation.sql'), 'utf8'));
     await pool.query('UPDATE tickets_mantenimiento SET cliente_token_hash=$1 WHERE id=2',
       [crypto.createHash('sha256').update('local-private-code-for-ticket-two').digest('hex')]);
     await ensureDomainTables(pool);
@@ -155,7 +156,9 @@ test('seguridad e importación atómica con PostgreSQL local real', { skip: !dat
       await pool.query('DELETE FROM empleados WHERE id=99');
       assert.equal((await request('GET','/salidas',token(1,{role:'admin'}))).status,401);
       assert.equal((await request('GET','/salidas','invalid-token')).status,403);
-      assert.equal((await request('GET','/salidas',auth)).status,200);
+      assert.equal((await request('GET','/salidas',auth)).status,401);
+      const currentVersion=(await pool.query('SELECT session_version FROM usuarios WHERE id=4')).rows[0].session_version;
+      assert.equal((await request('GET','/salidas',token(4,{session_version:currentVersion}))).status,200);
     });
     await t.test('un fallo al consultar la cuenta cierra el acceso con 503', async () => {
       const original=pool.query;
