@@ -17,7 +17,7 @@ test('el endpoint QR utiliza el origen público configurado y conserva compatibi
   try {
     await new Promise(resolve => server.once('listening', resolve));
     const endpoint = `http://127.0.0.1:${server.address().port}/api/equipos/42/qr?host=host-no-confiable.example`;
-    const token = jwt.sign({ id: 1, role: 'tecnico' }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+    const token = jwt.sign({ id: 1, role: 'tecnico', session_version: 1 }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
     const headers = { Authorization: `Bearer ${token}` };
     assert.equal((await fetch(endpoint)).status, 401);
 

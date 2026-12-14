@@ -1,8 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
-const { authenticateToken, JWT_SECRET } = require('../middleware/auth.middleware');
+const { authenticateToken, issueAccessToken } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 
 const router = express.Router();
@@ -39,14 +38,9 @@ router.post('/login', loginRateLimit, async (req, res) => {
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
 
-    // Generar Token JWT firmado con la llave secreta de 32 bytes
+    // La versión queda ligada a las credenciales usadas para iniciar sesión.
     const payload = { id: user.id, username: user.username, role: user.employee_role, nombre: user.employee_nombre, empleado_id: user.empleado_id };
-    const token = jwt.sign(payload, JWT_SECRET, {
-      expiresIn: '8h',
-      algorithm: 'HS256',
-      issuer: 'sistema-qr',
-      audience: 'sistema-qr-web'
-    });
+    const token = issueAccessToken(payload, user.session_version);
 
     res.json({
       message: 'Inicio de sesión exitoso',
@@ -69,7 +63,7 @@ router.post('/cliente-pin', loginRateLimit, async (req, res) => {
     }
 
     const result = await pool.query(`
-      SELECT u.id, u.nombre, u.pin_hash, u.empleado_id,
+      SELECT u.id, u.nombre, u.pin_hash, u.empleado_id, u.session_version,
              e.nombre AS empleado_nombre, e.email, e.area, e.empresa, e.puesto
       FROM usuarios u
       JOIN empleados e ON e.id = u.empleado_id
@@ -97,9 +91,7 @@ router.post('/cliente-pin', loginRateLimit, async (req, res) => {
       empresa: clientUser.empresa,
       puesto: clientUser.puesto
     };
-    const token = jwt.sign(payload, JWT_SECRET, {
-      expiresIn: '8h', algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web'
-    });
+    const token = issueAccessToken(payload, clientUser.session_version);
     res.json({ message: 'Acceso de cliente exitoso', token, user: payload });
   } catch (err) {
     console.error('Error al validar PIN de cliente:', err);

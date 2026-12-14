@@ -17,7 +17,7 @@ test('la consulta de equipos exige personal de TI', async () => {
   try {
     await new Promise(resolve => server.once('listening', resolve));
     const url = `http://127.0.0.1:${server.address().port}/api/equipos/public/1`;
-    const token = role => jwt.sign({ id: role === 'cliente' ? 1 : 2, role }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+    const token = role => jwt.sign({ id: role === 'cliente' ? 1 : 2, role, session_version: 1 }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
     assert.equal((await fetch(url)).status, 401);
     assert.equal((await fetch(url, { headers: { Authorization: `Bearer ${token('cliente')}` } })).status, 403);
     assert.equal(queries, 0);

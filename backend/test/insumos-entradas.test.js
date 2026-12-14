@@ -21,7 +21,7 @@ test('entrada por presentación crea lote y aumenta unidades del centro', async 
   pool.connect = async () => client;
   const app = express(); app.use(express.json()); app.use('/insumos', require('../src/routes/insumos.routes'));
   const server = app.listen(0);
-  const token = jwt.sign({ id: 1, role: 'admin' }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+  const token = jwt.sign({ id: 1, role: 'admin', session_version: 1 }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
   try {
     const result = await fetch(`http://127.0.0.1:${server.address().port}/insumos/1/reabastecer`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

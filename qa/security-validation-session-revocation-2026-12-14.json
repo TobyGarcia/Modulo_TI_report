@@ -1,0 +1,55 @@
+{
+  "startedAt": "2026-12-14T15:16:13.274Z",
+  "node": "v22.23.2",
+  "database": "Disposable PostgreSQL 16 on loopback",
+  "checks": [
+    {
+      "name": "backend",
+      "exitCode": 0,
+      "tests": 70,
+      "pass": 70,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "name": "frontend",
+      "exitCode": 0,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "tests": 0,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0
+    }
+  ],
+  "authorizationMatrix": {
+    "deniedRequests": 332,
+    "businessQueries": 0,
+    "transactions": 0
+  },
+  "testContainerRemoved": true,
+  "finishedAt": "2026-12-14T15:16:34.777Z",
+  "baseCommit": "db0b12ff592262148ff27adfe24c64c9f28503ab",
+  "branch": "codex/seguridad-integrada-2026-12-14",
+  "scope": "Local disposable PostgreSQL only; no production access",
+  "sessionRevocation": {
+    "passedScenarios": 11,
+    "revokedJwtStatus": 401,
+    "credentialChangeEndpoints": [
+      "PUT /api/usuarios/:id",
+      "PUT /api/empleados/:id",
+      "POST /api/usuarios/:id/generar-pin",
+      "POST /api/empleados/:id/generar-pin"
+    ],
+    "migrationReappliedWithoutDataLoss": true,
+    "otherAccountSessionsPreserved": true,
+    "rollbackAndConcurrencyValidated": true,
+    "legacyJwtRejected": true
+  }
+}

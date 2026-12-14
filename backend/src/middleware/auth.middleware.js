@@ -25,17 +25,19 @@ function authenticateToken(req, res, next) {
     if (err) {
       return res.status(403).json({ error: 'Token inválido o expirado' });
     }
-    if (!Number.isSafeInteger(Number(user.id)) || Number(user.id) <= 0) {
+    if (!Number.isSafeInteger(Number(user.id)) || Number(user.id) <= 0 ||
+        !Number.isSafeInteger(user.session_version) || user.session_version < 1) {
       return res.status(401).json({ error: 'Sesión inválida' });
     }
     try {
       const { rows } = await pool.query(`/* auth:active-account */
-        SELECT u.id, u.username, u.empleado_id, e.role, e.nombre, e.estado
+        SELECT u.id, u.username, u.empleado_id, u.session_version, e.role, e.nombre, e.estado
         FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
         WHERE u.id = $1
       `, [Number(user.id)]);
       const current = rows[0];
       if (!current || current.estado !== 'activo' || current.role !== user.role ||
+          current.session_version !== user.session_version ||
           (user.empleado_id != null && Number(current.empleado_id) !== Number(user.empleado_id))) {
         return res.status(401).json({ error: 'Sesión inválida o permisos modificados. Inicia sesión nuevamente.' });
       }
@@ -45,6 +47,15 @@ function authenticateToken(req, res, next) {
       console.error('No se pudo validar la cuenta:', error.code || error.name);
       return res.status(503).json({ error: 'No fue posible validar la sesión' });
     }
+  });
+}
+
+function issueAccessToken(payload, sessionVersion) {
+  if (!Number.isSafeInteger(sessionVersion) || sessionVersion < 1) {
+    throw new Error('La cuenta no tiene una versión de sesión válida');
+  }
+  return jwt.sign({ ...payload, session_version: sessionVersion }, JWT_SECRET, {
+    expiresIn: '8h', algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web'
   });
 }
 
@@ -61,4 +72,5 @@ module.exports = {
   authenticateToken,
   authorizeRoles,
   JWT_SECRET,
+  issueAccessToken,
 };

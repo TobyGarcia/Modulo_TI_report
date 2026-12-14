@@ -216,7 +216,7 @@ test('POST /programar envía correo con token y GET /confirmar/:token actualiza 
       return { rows: [] };
     };
 
-    const tokenJwt = jwt.sign({ id: 1, role: 'tecnico', nombre: 'Carlos TI' }, JWT_SECRET, {
+    const tokenJwt = jwt.sign({ id: 1, role: 'tecnico', nombre: 'Carlos TI', session_version: 1 }, JWT_SECRET, {
       algorithm: 'HS256',
       issuer: 'sistema-qr',
       audience: 'sistema-qr-web'

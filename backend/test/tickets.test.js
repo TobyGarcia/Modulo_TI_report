@@ -53,7 +53,7 @@ app.use(express.json());
 app.use('/api/tickets', require('../src/routes/tickets.routes'));
 const server = app.listen(0, '127.0.0.1');
 after(() => server.close());
-const token = (role, id, empleado_id) => jwt.sign({ role, id, empleado_id, nombre: role }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+const token = (role, id, empleado_id) => jwt.sign({ role, id, empleado_id, nombre: role, session_version: 1 }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
 const tecnico = token('tecnico', 7);
 const other = token('tecnico', 8);
 const cliente = token('cliente', 9, 42);

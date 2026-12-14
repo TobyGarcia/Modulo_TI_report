@@ -16,7 +16,7 @@ test('inventario y M365 rechazan clientes antes de consultar datos', async () =>
   let queries = 0;
   pool.query = async (sql, params) => { const auth = sessionFixture(sql, params, { 1: { role: 'cliente' } }); if (auth) return auth; queries++; throw new Error('No debe consultar la base'); };
   try {
-    const token = jwt.sign({ id: 1, role: 'cliente' }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+    const token = jwt.sign({ id: 1, role: 'cliente', session_version: 1 }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
     const base = `http://127.0.0.1:${server.address().port}`;
     for (const [method, path] of [
       ['GET', '/insumos'], ['POST', '/insumos'], ['PUT', '/insumos/1'],

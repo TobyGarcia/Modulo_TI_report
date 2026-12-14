@@ -74,7 +74,7 @@ function invokeRouter(method, url, { body = {}, headers = {} } = {}) {
 
 function makeAuthHeader(role = 'tecnico') {
   const token = jwt.sign(
-    { id: role === 'cliente' ? 8 : 7, username: 'carlos', nombre: 'Carlos TI', role },
+    { id: role === 'cliente' ? 8 : 7, username: 'carlos', nombre: 'Carlos TI', role, session_version: 1 },
     JWT_SECRET,
     { expiresIn: '1h', issuer: 'sistema-qr', audience: 'sistema-qr-web' }
   );

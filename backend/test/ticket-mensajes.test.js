@@ -30,7 +30,7 @@ app.use(express.json());
 app.use('/api/tickets', require('../src/routes/tickets.routes'));
 const server = app.listen(0, '127.0.0.1');
 after(() => server.close());
-const token = (id, role, empleado_id) => jwt.sign({ id, role, empleado_id, nombre: role }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+const token = (id, role, empleado_id) => jwt.sign({ id, role, empleado_id, nombre: role, session_version: 1 }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
 async function request(auth, method = 'GET', body) {
   if (!server.listening) await new Promise(resolve => server.once('listening', resolve));
   return fetch(`http://127.0.0.1:${server.address().port}/api/tickets/1/mensajes`, { method, headers: { authorization: `Bearer ${auth}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });

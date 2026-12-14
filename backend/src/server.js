@@ -161,6 +161,10 @@ async function initDatabase() {
         ON usuarios (empleado_id) WHERE role = 'cliente' AND empleado_id IS NOT NULL;
     `);
 
+    // Aplicar la revocación antes de aceptar peticiones. Si falla, el arranque
+    // se cancela; nunca se ofrecen sesiones sin el contador y su trigger.
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8'));
+
     // Personal es el directorio maestro: cada cuenta de acceso queda vinculada a
     // una persona. Conservamos usuarios como tabla técnica de autenticación para
     // no romper las referencias históricas de tickets y movimientos.

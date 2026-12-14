@@ -24,9 +24,9 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     created = true;
     await pool.query(`
       CREATE TABLE empleados (id int PRIMARY KEY, role text, nombre text, estado text);
-      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id));
+      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id), password_hash text, pin_hash text);
       INSERT INTO empleados VALUES (1, 'admin', 'Prueba', 'activo');
-      INSERT INTO usuarios VALUES (1, 'test-admin', 1);
+      INSERT INTO usuarios(id, username, empleado_id) VALUES (1, 'test-admin', 1);
       CREATE TABLE insumos (id serial PRIMARY KEY, codigo varchar(50) UNIQUE NOT NULL, nombre varchar(150) NOT NULL, descripcion text, categoria varchar(100), unidad_medida varchar(50), presentacion numeric(10,2), stock_actual numeric(10,2), stock_minimo numeric(10,2), estado varchar(20) DEFAULT 'activo', created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
       CREATE TABLE centros_stock (id varchar(10) PRIMARY KEY, nombre text, activo boolean DEFAULT true);
       INSERT INTO centros_stock VALUES ('PERU', 'Perú', true), ('YL', 'YL', true);
@@ -42,6 +42,7 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
       CREATE TABLE recetas_mantenimiento (id serial PRIMARY KEY, nombre varchar(150), tipo_mantenimiento varchar(50), descripcion text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
       CREATE TABLE receta_insumos (id serial PRIMARY KEY, receta_id int REFERENCES recetas_mantenimiento(id), insumo_id int REFERENCES insumos(id), cantidad numeric(10,2));
     `);
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261201_lotes_insumos.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261201_recetas_versiones.sql'), 'utf8'));
     process.env.JWT_SECRET = 'http-inventory-test-only';
@@ -52,7 +53,7 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     app.use('/api/mantenimientos', require('../src/routes/mantenimientos.routes'));
     app.use('/api/tickets', require('../src/routes/tickets.routes'));
     server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
-    const token = jwt.sign({ id: 1, nombre: 'Prueba', role: 'admin' }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+    const token = jwt.sign({ id: 1, nombre: 'Prueba', role: 'admin', session_version: 1 }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
     const request = async (method, resource, body) => {
       const res = await fetch(`http://127.0.0.1:${server.address().port}/api/${resource}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
       return { status: res.status, body: await res.json() };

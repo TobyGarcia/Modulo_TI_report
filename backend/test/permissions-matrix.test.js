@@ -78,7 +78,7 @@ test('matriz de permisos: anónimo y roles ajenos no leen ni modifican datos de 
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
   const tokens = Object.fromEntries(Object.entries(accounts).map(([id, account]) => [id,
-    jwt.sign({ id: Number(id), empleado_id: Number(id), role: account.role }, JWT_SECRET,
+    jwt.sign({ id: Number(id), empleado_id: Number(id), role: account.role, session_version: 1 }, JWT_SECRET,
       { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web', expiresIn: '5m' })]));
   const denied = async (routes, ids) => {
     for (const id of ids) for (const [method, route] of routes) {

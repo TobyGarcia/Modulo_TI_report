@@ -20,7 +20,7 @@ test('dashboard limita acceso y muestra consumo por insumo, unidad y centro', as
     if (/SELECT COUNT\(\*\)\s+FROM/i.test(sql)) return { rows: [{ count: '1' }] };
     return { rows: [] };
   };
-  const token = role => jwt.sign({ id: role === 'cliente' ? 1 : 2, role }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+  const token = role => jwt.sign({ id: role === 'cliente' ? 1 : 2, role, session_version: 1 }, JWT_SECRET, { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web' });
   const url = `http://127.0.0.1:${server.address().port}/dashboard/stats`;
   try {
     const denied = await fetch(url, { headers: { Authorization: `Bearer ${token('cliente')}` } });

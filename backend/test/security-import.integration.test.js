@@ -70,6 +70,7 @@ test('seguridad e importación atómica con PostgreSQL local real', { skip: !dat
       INSERT INTO ticket_email_logs(ticket_id,eventO,destinatario,asunto,proveedor,estado)
         VALUES (1,'test','own@example.invalid','Propio','local','test'),(2,'test','other@example.invalid','Ajeno','local','test');
     `);
+    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8'));
     await pool.query('UPDATE tickets_mantenimiento SET cliente_token_hash=$1 WHERE id=2',
       [crypto.createHash('sha256').update('local-private-code-for-ticket-two').digest('hex')]);
     await ensureDomainTables(pool);
@@ -82,7 +83,11 @@ test('seguridad e importación atómica con PostgreSQL local real', { skip: !dat
     await new Promise(resolve => server.once('listening', resolve));
     const base = `http://127.0.0.1:${server.address().port}/api`;
     const roles = { 1: 'cliente', 2: 'tecnico', 3: 'supervisor', 4: 'admin', 5: 'cliente', 6: 'tecnico' };
-    const token = (id, overrides = {}) => jwt.sign({ id, empleado_id: id, role: roles[id], ...overrides }, process.env.JWT_SECRET,
+    let versions = {};
+    t.beforeEach(async () => {
+      versions = Object.fromEntries((await pool.query('SELECT id, session_version FROM usuarios')).rows.map(row => [row.id,row.session_version]));
+    });
+    const token = (id, overrides = {}) => jwt.sign({ id, empleado_id: id, role: roles[id], session_version: versions[id] || 1, ...overrides }, process.env.JWT_SECRET,
       { algorithm: 'HS256', issuer: 'sistema-qr', audience: 'sistema-qr-web', expiresIn: '1h' });
     const request = async (method, route, auth, body) => {
       const response = await fetch(base + route, { method, headers: { ...(auth ? { authorization: `Bearer ${auth}` } : {}), 'content-type': 'application/json' },

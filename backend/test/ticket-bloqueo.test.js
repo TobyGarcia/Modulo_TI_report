@@ -31,7 +31,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: d
 const app = express(); app.use(express.json()); app.use('/api/tickets', require('../src/routes/tickets.routes'));
 const server = app.listen(0, '127.0.0.1');
 after(() => server.close());
-const token = jwt.sign({ role: 'cliente', id: 9, empleado_id: 42 }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+const token = jwt.sign({ role: 'cliente', id: 9, empleado_id: 42, session_version: 1 }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
 async function create() {
   if (!server.listening) await new Promise(resolve => server.once('listening', resolve));
   return fetch(`http://127.0.0.1:${server.address().port}/api/tickets`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ solicitante_nombre: 'Empleado', descripcion_problema: 'Falla', fotos_evidencia: [] }) });

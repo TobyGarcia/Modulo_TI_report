@@ -39,6 +39,10 @@ rechazan sin guardar el primer archivo del lote.
 
 ## Validación realizada
 
+Los resultados de esta sección corresponden a la primera entrega (`db0b12f`).
+La ampliación posterior de revocación de sesiones pasó **70 pruebas de backend,
+13 de frontend y compilación**; véase [Revocación de sesiones](REVOCACION_SESIONES_2026-12-14.md).
+
 Entorno: Node.js 22.23.2 y PostgreSQL 16 en un contenedor desechable, publicado sólo
 en `127.0.0.1` en un puerto aleatorio. Los datos, cuentas, PIN y contraseñas son
 ficticios. Los costes bcrypt reducidos presentes en las pruebas corresponden
@@ -115,11 +119,11 @@ de vulnerabilidades en todo el producto ni modifica la versión desplegada.
    y no rota claves de recuperación. Requiere una actuación independiente sobre
    repositorio y credenciales afectadas; un cambio de permisos en la aplicación
    no revoca copias de archivos ya descargados.
-2. **Alta: revocación permanente de sesiones.** Cambiar una contraseña o PIN aún
-   no invalida por sí mismo los JWT ya emitidos. Tampoco se registra una versión
-   permanente de sesión tras desactivar/reactivar una cuenta o restaurar su rol.
-   Incorporar una versión de sesión y revocación explícita, con sus migraciones y
-   pruebas, antes de considerar completo el endurecimiento de autenticación.
+2. **Revocación al cambiar credenciales: corregida en local.** PIN y contraseña
+   incrementan una versión de sesión y los JWT anteriores reciben 401. La migración
+   y las pruebas están en [Revocación de sesiones](REVOCACION_SESIONES_2026-12-14.md).
+   Sigue pendiente extender esa revocación permanente a cambios sólo de estado,
+   rol o vínculo de empleado, para evitar reutilización tras restaurar esos valores.
 3. **Alta: identidad del cliente y PIN.** La ambigüedad ahora se rechaza, pero la
    generación de PIN todavía no garantiza unicidad. Resolver la identidad mediante
    un identificador de empleado y PIN, o una autenticación corporativa definida
