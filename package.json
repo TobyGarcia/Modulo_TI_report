@@ -4,6 +4,7 @@
   "private": true,
   "description": "Sistema de Gestión e Inventario con Código QR - Configurado para Render y Supabase",
   "scripts": {
+    "check:repository-data": "node scripts/check-repository-data.cjs",
     "install:backend": "npm install --prefix backend",
     "install:frontend": "npm install --prefix frontend",
     "postinstall": "npm run install:backend && npm run install:frontend",

@@ -49,8 +49,8 @@ Antes de comenzar, asegúrate de tener instalado:
 
 1. **Clonar el repositorio:**
    ```bash
-   git clone https://github.com/TU_USUARIO/TU_REPOSITTORIO.git
-   cd Sistema_QR
+   git clone https://github.com/TobyGarcia/Modulo_TI_report.git
+   cd Modulo_TI_report
    ```
 
 2. **Configurar variables de entorno:**
@@ -60,10 +60,14 @@ Antes de comenzar, asegúrate de tener instalado:
    ```
    Define valores únicos y seguros para `POSTGRES_PASSWORD` y `JWT_SECRET`. Para una base nueva, define también `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD` (12 caracteres o más); ya no se crean usuarios con contraseñas conocidas. Configura `CORS_ORIGINS` con el dominio público autorizado.
 
+   El modo predeterminado es `DATABASE_INIT_MODE=security-only`, para conservar datos existentes. **Únicamente en una instalación nueva con esquema vacío**, cambia temporalmente ese valor a `bootstrap` antes del primer arranque. Si ya existen tablas, el inicializador lo rechaza sin ejecutar reparaciones ni fusionar personas.
+
 3. **Iniciar los servicios:**
    ```bash
    docker-compose up -d --build
    ```
+
+   Después de la instalación inicial, deja `DATABASE_INIT_MODE=security-only` en `.env` y recrea sólo el backend con `docker compose up -d --force-recreate backend`. No borres volúmenes para actualizar. PostgreSQL ya no monta `db/init.sql`: la instalación nueva la realiza explícitamente el backend, para evitar dos inicializadores distintos.
 
 4. **Acceder a la aplicación:**
    - **Frontend:** [http://localhost:5173](http://localhost:5173)
@@ -74,7 +78,7 @@ Antes de comenzar, asegúrate de tener instalado:
 
 ## 🔑 Cuenta inicial
 
-En una instalación nueva no existen credenciales predeterminadas. El backend crea la primera cuenta administradora sólo si se proporcionan `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD` antes del primer arranque. Después, crea cuentas desde la administración de usuarios.
+En una instalación nueva no existen credenciales predeterminadas. Con `DATABASE_INIT_MODE=bootstrap`, el backend crea la primera cuenta administradora sólo si se proporcionan `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD` y el esquema está vacío. Después, utiliza `security-only` y administra las cuentas desde Personal. Reiniciar no debe convertir roles, fusionar homónimos ni reconstruir movimientos históricos.
 
 ---
 
@@ -85,7 +89,7 @@ El proyecto está 100% preparado para ser desplegado en la nube utilizando **Ren
 ### 1. Configuración de Base de Datos en Supabase
 1. Crea un nuevo proyecto en [Supabase](https://supabase.com/).
 2. Dirígete a **Project Settings > Database** y copia el **URI / Connection String** (Transaction Pooler en puerto `6543` o directo en `5432`).
-3. No es necesario ejecutar código SQL manualmente; el backend inicializará y creará automáticamente las tablas y catálogos en Supabase durante el primer arranque.
+3. En un esquema nuevo y vacío, usa explícitamente `DATABASE_INIT_MODE=bootstrap` durante la instalación y después cambia a `security-only`. En una base existente, conserva `security-only`; no ejecutes el inicializador antiguo ni borres tablas para actualizar.
 
 ### 2. Despliegue en Render
 - **Opción Blueprint (`render.yaml`)**:

@@ -117,7 +117,8 @@ app.use((err, req, res, next) => {
   return res.status(500).json({ error: 'Error interno del servidor' });
 });
 
-// Inicialización automática de las tablas y usuario administrador por defecto
+// Instalación explícita sobre un esquema vacío. El arranque normal sólo aplica
+// las migraciones de seguridad y nunca ejecuta reparaciones de datos históricos.
 async function initDatabase() {
   try {
     // 1. Crear tabla de usuarios
@@ -165,35 +166,6 @@ async function initDatabase() {
     // Aplicar la revocación antes de aceptar peticiones. Si falla, el arranque
     // se cancela; nunca se ofrecen sesiones sin el contador y su trigger.
     await applySecurityMigrations(pool);
-
-    // Personal es el directorio maestro: cada cuenta de acceso queda vinculada a
-    // una persona. Conservamos usuarios como tabla técnica de autenticación para
-    // no romper las referencias históricas de tickets y movimientos.
-    await pool.query(`
-      DO $$
-      DECLARE account RECORD; new_employee_id INT;
-      BEGIN
-        FOR account IN SELECT id, nombre, email, role FROM usuarios WHERE empleado_id IS NULL LOOP
-          INSERT INTO empleados (nombre, email, role, estado)
-          VALUES (
-            COALESCE(NULLIF(TRIM(account.nombre), ''), 'Usuario ' || account.id),
-            account.email,
-            CASE WHEN account.role = 'supervisor' THEN 'admin' ELSE account.role END,
-            'activo'
-          ) RETURNING id INTO new_employee_id;
-          UPDATE usuarios SET empleado_id = new_employee_id,
-            role = CASE WHEN role = 'supervisor' THEN 'admin' ELSE role END
-          WHERE id = account.id;
-        END LOOP;
-      END $$;
-
-      UPDATE empleados e
-      SET role = CASE WHEN u.role = 'supervisor' THEN 'admin' ELSE u.role END
-      FROM usuarios u
-      WHERE u.empleado_id = e.id;
-
-      UPDATE usuarios SET role = 'admin' WHERE role = 'supervisor';
-    `);
 
     // 3. Crear tabla de estados de equipo
     await pool.query(`
@@ -652,118 +624,6 @@ async function initDatabase() {
       recipeMigrationClient.release();
     }
 
-    // 6.5. Limpieza de duplicados en la tabla empleados
-    await pool.query(`
-      DO $$
-      DECLARE
-        r RECORD;
-        has_salidas BOOLEAN;
-        has_salidas_eq BOOLEAN;
-      BEGIN
-        SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema='public' AND table_name='salidas') INTO has_salidas;
-        SELECT EXISTS (SELECT FROM information_schema.tables WHERE table_schema='public' AND table_name='salidas_equipos') INTO has_salidas_eq;
-
-        FOR r IN 
-          SELECT LOWER(TRIM(nombre)) as norm_name, MIN(id) as keeper_id
-          FROM empleados
-          GROUP BY LOWER(TRIM(nombre))
-          HAVING COUNT(*) > 1
-        LOOP
-          UPDATE equipos
-          SET empleado_id = r.keeper_id
-          WHERE empleado_id IN (
-            SELECT id FROM empleados 
-            WHERE LOWER(TRIM(nombre)) = r.norm_name AND id != r.keeper_id
-          );
-
-          UPDATE asignaciones
-          SET empleado_id = r.keeper_id
-          WHERE empleado_id IN (
-            SELECT id FROM empleados 
-            WHERE LOWER(TRIM(nombre)) = r.norm_name AND id != r.keeper_id
-          );
-
-          UPDATE historial_asignaciones
-          SET empleado_id = r.keeper_id
-          WHERE empleado_id IN (
-            SELECT id FROM empleados 
-            WHERE LOWER(TRIM(nombre)) = r.norm_name AND id != r.keeper_id
-          );
-
-          IF has_salidas THEN
-            EXECUTE 'UPDATE salidas SET empleado_id = $1 WHERE empleado_id IN (SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = $2 AND id != $1)' USING r.keeper_id, r.norm_name;
-          END IF;
-
-          IF has_salidas_eq THEN
-            EXECUTE 'UPDATE salidas_equipos SET empleado_id = $1 WHERE empleado_id IN (SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = $2 AND id != $1)' USING r.keeper_id, r.norm_name;
-          END IF;
-
-          DELETE FROM empleados
-          WHERE LOWER(TRIM(nombre)) = r.norm_name AND id != r.keeper_id;
-        END LOOP;
-      END $$;
-    `);
-
-    // 7. Migración de datos de personal_asignado preexistente hacia la tabla empleados
-    await pool.query(`
-      INSERT INTO empleados (nombre, area, empresa)
-      SELECT DISTINCT ON (LOWER(TRIM(personal_asignado)))
-        TRIM(personal_asignado), COALESCE(NULLIF(TRIM(area), ''), 'General'), COALESCE(NULLIF(TRIM(empresa), ''), 'ITZ OIL & GAS')
-      FROM equipos e
-      WHERE e.personal_asignado IS NOT NULL 
-        AND TRIM(e.personal_asignado) != '' 
-        AND LOWER(TRIM(e.personal_asignado)) NOT IN ('no asignado', 'sin asignar', 'resguardo')
-        AND NOT EXISTS (
-          SELECT 1 FROM empleados emp WHERE LOWER(TRIM(emp.nombre)) = LOWER(TRIM(e.personal_asignado))
-        );
-    `);
-
-    // Enlazar equipos con empleados y asignar estado 'Asignado' (2)
-    await pool.query(`
-      UPDATE equipos e
-      SET empleado_id = emp.id,
-          estado_id = 2
-      FROM empleados emp
-      WHERE e.empleado_id IS NULL
-        AND LOWER(TRIM(e.personal_asignado)) = LOWER(TRIM(emp.nombre));
-    `);
-
-    // Reparar registros anteriores que ya tienen responsable, pero conservan
-    // erróneamente el estado de Resguardo. No se modifica Mantenimiento o Baja.
-    await pool.query(`
-      UPDATE equipos
-      SET estado_id = 2
-      WHERE estado_id = 1
-        AND (
-          empleado_id IS NOT NULL OR
-          (personal_asignado IS NOT NULL AND TRIM(personal_asignado) != ''
-            AND LOWER(TRIM(personal_asignado)) NOT IN ('no asignado', 'sin asignar', 'resguardo'))
-        );
-    `);
-
-    // Equipos sin empleado asignado pasan a estado 'Resguardo' (1)
-    await pool.query(`
-      UPDATE equipos
-      SET estado_id = 1
-      WHERE empleado_id IS NULL AND (estado_id IS NULL OR estado_id = 0);
-    `);
-
-    // 8. Auto-población de la tabla asignaciones para equipos que tienen empleado asignado y aún no están registrados en la tabla asignaciones
-    await pool.query(`
-      INSERT INTO asignaciones (equipo_id, empleado_id, tipo_movimiento, motivo, observaciones)
-      SELECT e.id, e.empleado_id, 'asignacion', 'Asignación de equipo', COALESCE(e.observaciones, 'Registro previo de equipo asignado a ' || e.personal_asignado)
-      FROM equipos e
-      WHERE e.empleado_id IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM asignaciones a WHERE a.equipo_id = e.id);
-    `);
-
-    await pool.query(`
-      INSERT INTO historial_asignaciones (equipo_id, empleado_id, tipo_movimiento, motivo, observaciones)
-      SELECT a.equipo_id, a.empleado_id, a.tipo_movimiento, a.motivo, a.observaciones
-      FROM asignaciones a
-      WHERE NOT EXISTS (SELECT 1 FROM historial_asignaciones h WHERE h.equipo_id = a.equipo_id AND h.fecha_movimiento = a.fecha_movimiento);
-    `);
-
     // 9. Crear tabla de tickets_mantenimiento
     await pool.query(`
       CREATE TABLE IF NOT EXISTS tickets_mantenimiento (
@@ -838,6 +698,15 @@ async function initDatabase() {
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261204_reportes_tickets.sql'), 'utf8'));
     await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261207_tickets_area_afectada.sql'), 'utf8'));
 
+    // Las semillas usan IDs conocidos por las reglas de estado/categoría. La
+    // siguiente alta debe continuar después de esos IDs, sin colisionar con ellos.
+    await pool.query(`
+      SELECT setval(pg_get_serial_sequence('estados_equipo', 'id'),
+        (SELECT COALESCE(MAX(id), 0) + 1 FROM estados_equipo), false);
+      SELECT setval(pg_get_serial_sequence('tipos_equipo', 'id'),
+        (SELECT COALESCE(MAX(id), 0) + 1 FROM tipos_equipo), false);
+    `);
+
     // Sólo se crea la primera cuenta cuando el administrador la configura explícitamente.
     // Nunca se generan credenciales conocidas en un despliegue nuevo.
     const users = await pool.query('SELECT COUNT(*)::int AS total FROM usuarios');
@@ -882,7 +751,8 @@ async function start() {
   });
 }
 
-start().catch(async () => {
+start().catch(async error => {
+  console.error('No fue posible iniciar el backend:', error.code || error.message);
   await pool.end().catch(() => {});
   process.exitCode = 1;
 });

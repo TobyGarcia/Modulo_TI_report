@@ -56,3 +56,8 @@ uploads/
 
 # Base de datos local / datos montados si aplica
 postgres_data/
+
+# Datos operativos y entregables se conservan fuera del repositorio.
+/output/
+*.dump
+*.backup
