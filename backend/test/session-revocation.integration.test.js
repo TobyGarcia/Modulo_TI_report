@@ -7,6 +7,7 @@ const { Pool } = require('pg');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const { initializeDatabaseForStartup } = require('../src/services/startup-database.service');
 
 const databaseUrl = process.env.QR_TEST_DATABASE_URL;
 test('revocación de sesiones: credenciales y API reales con PostgreSQL local', {
@@ -212,6 +213,13 @@ test('revocación de sesiones: credenciales y API reales con PostgreSQL local', 
       accounts: (await pool.query('SELECT * FROM usuarios ORDER BY id')).rows,
       employees: (await pool.query('SELECT * FROM empleados ORDER BY id')).rows,
       equipment: (await pool.query('SELECT * FROM equipos ORDER BY id')).rows
+    });
+
+    await t.test('el arranque de producción security-only conserva todos los datos y no ejecuta limpiezas', async () => {
+      const previous = await login('qa_target', targetPassword), before = await identitySnapshot();
+      await initializeDatabaseForStartup(pool, () => { throw new Error('El despliegue no debe ejecutar bootstrap'); }, 'security-only');
+      assert.deepEqual(await identitySnapshot(), before);
+      assert.equal((await request('GET', '/usuarios', previous)).status, 200);
     });
 
     await t.test('cambiar rol desde Personal y restaurarlo nunca reactiva el token anterior', async () => {

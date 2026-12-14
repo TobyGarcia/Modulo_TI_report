@@ -24,6 +24,7 @@ const ticketsRoutes = require('./routes/tickets.routes');
 const remoteRoutes = require('./routes/remote.routes');
 const { attachRemoteAgentWebSocket } = require('./services/remote-agent.service');
 const { createDetailTable, DEFAULT_CATEGORY_ATTRIBUTES } = require('./services/category-schema.service');
+const { applySecurityMigrations, initializeDatabaseForStartup } = require('./services/startup-database.service');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -74,7 +75,7 @@ app.use('/api/remote', remoteRoutes);
 
 // Ruta de comprobación de salud del servidor
 app.get('/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date() });
+  res.json({ status: 'OK', timestamp: new Date(), ...(process.env.APP_REVISION ? { revision: process.env.APP_REVISION } : {}) });
 });
 
 // Servir frontend compilado en producción (si el directorio dist existe)
@@ -163,8 +164,7 @@ async function initDatabase() {
 
     // Aplicar la revocación antes de aceptar peticiones. Si falla, el arranque
     // se cancela; nunca se ofrecen sesiones sin el contador y su trigger.
-    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_revocation.sql'), 'utf8'));
-    await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261214_session_access_revocation.sql'), 'utf8'));
+    await applySecurityMigrations(pool);
 
     // Personal es el directorio maestro: cada cuenta de acceso queda vinculada a
     // una persona. Conservamos usuarios como tabla técnica de autenticación para
@@ -874,10 +874,10 @@ async function initDatabase() {
 }
 
 async function start() {
-  await initDatabase();
+  await initializeDatabaseForStartup(pool, initDatabase);
   const server = http.createServer(app);
   attachRemoteAgentWebSocket(server);
-  server.listen(PORT, '0.0.0.0', () => {
+  server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
     console.log(`Servidor Backend ejecutándose en http://localhost:${PORT}`);
   });
 }
