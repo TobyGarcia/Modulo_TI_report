@@ -3,6 +3,7 @@ const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
+router.use(authenticateToken, authorizeRoles('admin', 'supervisor'));
 
 async function ensureTablesExist(dbClient) {
   try {
@@ -39,7 +40,7 @@ async function ensureTablesExist(dbClient) {
 }
 
 // Registrar la baja de un equipo (Protegido)
-router.post('/equipos/:id/baja', authenticateToken, async (req, res) => {
+router.post('/equipos/:id/baja', async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
@@ -154,7 +155,7 @@ router.post('/equipos/:id/baja', authenticateToken, async (req, res) => {
 });
 
 // Restaurar un equipo dado de baja al inventario activo en estado Resguardo (Protegido)
-router.post('/equipos/:id/restaurar', authenticateToken, authorizeRoles('admin', 'supervisor'), async (req, res) => {
+router.post('/equipos/:id/restaurar', async (req, res) => {
   const client = await pool.connect();
   try {
     const { id } = req.params;
@@ -226,7 +227,7 @@ router.post('/equipos/:id/restaurar', authenticateToken, authorizeRoles('admin',
 });
 
 // Obtener todas las bajas activas registradas (Protegido)
-router.get('/', authenticateToken, async (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const { q } = req.query;
     await ensureTablesExist(pool);
@@ -236,7 +237,7 @@ router.get('/', authenticateToken, async (req, res) => {
              eq.ciudad AS equipo_ciudad, eq.hostname, eq.serial, eq.marca, eq.modelo,
              eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.gpu_tipo, eq.gpu_modelo,
              eq.estado_fisico, eq.mac_wifi, eq.uso_recomendado, eq.observaciones AS equipo_observaciones,
-             eq.bitlocker_habilitado, eq.bitlocker_identificador, eq.bitlocker_clave,
+             eq.bitlocker_habilitado, eq.bitlocker_identificador,
              eq.area, eq.empresa
       FROM bajas_equipos b
       LEFT JOIN equipos eq ON b.equipo_id = eq.id
@@ -265,7 +266,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // Obtener la baja de un equipo específico (Protegido)
-router.get('/equipo/:equipo_id', authenticateToken, async (req, res) => {
+router.get('/equipo/:equipo_id', async (req, res) => {
   try {
     const { equipo_id } = req.params;
     await ensureTablesExist(pool);

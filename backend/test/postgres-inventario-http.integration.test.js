@@ -23,14 +23,20 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     await pool.query(`CREATE SCHEMA "${schema}"`);
     created = true;
     await pool.query(`
+      CREATE TABLE empleados (id int PRIMARY KEY, role text, nombre text, estado text);
+      CREATE TABLE usuarios (id int PRIMARY KEY, username text, empleado_id int REFERENCES empleados(id));
+      INSERT INTO empleados VALUES (1, 'admin', 'Prueba', 'activo');
+      INSERT INTO usuarios VALUES (1, 'test-admin', 1);
       CREATE TABLE insumos (id serial PRIMARY KEY, codigo varchar(50) UNIQUE NOT NULL, nombre varchar(150) NOT NULL, descripcion text, categoria varchar(100), unidad_medida varchar(50), presentacion numeric(10,2), stock_actual numeric(10,2), stock_minimo numeric(10,2), estado varchar(20) DEFAULT 'activo', created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
       CREATE TABLE centros_stock (id varchar(10) PRIMARY KEY, nombre text, activo boolean DEFAULT true);
       INSERT INTO centros_stock VALUES ('PERU', 'Perú', true), ('YL', 'YL', true);
+      CREATE TABLE tipos_equipo (id serial PRIMARY KEY, nombre text);
+      INSERT INTO tipos_equipo(nombre) VALUES('Computadora');
       CREATE TABLE equipos (id serial PRIMARY KEY, ciudad text, area text, empresa text);
       INSERT INTO equipos (ciudad) VALUES ('PERU'), ('YL'), ('Sin base');
       CREATE TABLE stock_insumos_centros (insumo_id int REFERENCES insumos(id), centro_stock_id varchar(10) REFERENCES centros_stock(id), stock_actual numeric(10,2) CHECK(stock_actual >= 0), stock_minimo numeric(10,2), updated_at timestamp DEFAULT now(), PRIMARY KEY (insumo_id, centro_stock_id));
-      CREATE TABLE mantenimientos (id serial PRIMARY KEY, equipo_id int, tipo_mantenimiento text, estado text, fecha_realizado timestamp, fecha_programada timestamp, hora_programada text, turno text, empleado_responsable text, area_responsable text, tecnico_nombre text, tecnico_no_empleado text, obs_procesador text, obs_ram text, obs_storage text, obs_cargador text, observaciones_equipo text, trabajo_realizado text, material_utilizado text, imagenes_evidencia jsonb, firma_responsable text, firma_tecnico text, checklist_estado jsonb, codigo_formato text, updated_at timestamp DEFAULT now());
-      CREATE TABLE tickets_mantenimiento (id serial PRIMARY KEY, equipo_id int, tipo_servicio text, solicitante_nombre text, area_solicitante text, estado text, diagnostico_tecnico text, mantenimiento_id int, fecha_resolucion timestamp, updated_at timestamp DEFAULT now());
+      CREATE TABLE mantenimientos (id serial PRIMARY KEY, equipo_id int, tipo_mantenimiento text, estado text, fecha_realizado timestamp, fecha_programada timestamp, hora_programada text, turno text, empleado_responsable text, area_responsable text, tecnico_nombre text, tecnico_no_empleado text, obs_procesador text, obs_ram text, obs_storage text, obs_cargador text, observaciones_equipo text, trabajo_realizado text, material_utilizado text, imagenes_evidencia jsonb, firma_responsable text, firma_tecnico text, checklist_estado jsonb, codigo_formato text, tarea_r1pti1 int, updated_at timestamp DEFAULT now());
+      CREATE TABLE tickets_mantenimiento (id serial PRIMARY KEY, empleado_id int DEFAULT 1, calificacion_pendiente boolean DEFAULT false, equipo_id int, tipo_servicio text, solicitante_nombre text, area_solicitante text, estado text, diagnostico_tecnico text, mantenimiento_id int, fecha_resolucion timestamp, updated_at timestamp DEFAULT now());
       CREATE TABLE mantenimiento_insumos (id serial PRIMARY KEY, mantenimiento_id int REFERENCES mantenimientos(id), insumo_id int REFERENCES insumos(id), cantidad numeric(10,2));
       CREATE TABLE movimientos_insumos (id serial PRIMARY KEY, insumo_id int REFERENCES insumos(id), centro_stock_id varchar(10), tipo_movimiento text, cantidad numeric(10,2), mantenimiento_id int REFERENCES mantenimientos(id), usuario_id int, motivo text, created_at timestamp DEFAULT now());
       CREATE TABLE recetas_mantenimiento (id serial PRIMARY KEY, nombre varchar(150), tipo_mantenimiento varchar(50), descripcion text, created_at timestamp DEFAULT now(), updated_at timestamp DEFAULT now());
@@ -94,7 +100,8 @@ test('HTTP PostgreSQL: entradas, salidas, devolución y concurrencia por centro'
     assert.equal(await stock('PERU'), 22);
     const resolved = await request('POST', 'tickets/1/resolver', { ...ticketBody, insumos_consumidos: [{ insumo_id: id, cantidad: 2 }] });
     assert.equal(resolved.status, 200, JSON.stringify(resolved.body));
-    assert.equal(resolved.body.ticket.estado, 'resuelto');
+    assert.equal(resolved.body.ticket.estado, 'cerrado');
+    assert.equal(resolved.body.ticket.calificacion_pendiente, true);
     assert.equal(await stock('PERU'), 20);
     await request('POST', `insumos/${id}/reabastecer`, { cantidad: 2, modo_cantidad: 'unidades', centro_stock_id: 'YL' });
     await pool.query("INSERT INTO tickets_mantenimiento (equipo_id,tipo_servicio,solicitante_nombre,area_solicitante,estado) VALUES (2,'correctivo','Ana','TI','en_proceso')");

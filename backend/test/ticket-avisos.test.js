@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -7,6 +8,7 @@ const dbPath = require.resolve('../src/config/db');
 const messages = [{ id: 1, autor_id: 20, autor_rol: 'cliente', empleado_id: 10 }, { id: 2, autor_id: 21, autor_rol: 'tecnico', empleado_id: 11 }];
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   async query(sql, params) {
+    const auth = sessionFixture(sql, params, { 1: { role: 'cliente', empleado_id: 10 }, 2: { role: 'admin' }, 3: { role: 'tecnico', empleado_id: 10 } }); if (auth) return auth;
     assert.match(sql, /t\.empleado_id = \$2/);
     const visible = messages.filter(m => params[0] !== 'cliente' || m.empleado_id === params[1]);
     if (sql.includes('MAX(m.id)')) return { rows: [{ cursor: Math.max(0, ...visible.map(m => m.id)) }] };
@@ -16,7 +18,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
 } };
 const app = express(); app.use('/api/tickets', require('../src/routes/tickets.routes'));
 const server = app.listen(0, '127.0.0.1'); after(() => server.close());
-const token = (role, empleado_id) => jwt.sign({ id: 1, role, empleado_id }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
+const token = (role, empleado_id) => jwt.sign({ id: role === 'cliente' ? 1 : role === 'admin' ? 2 : 3, role, empleado_id }, process.env.JWT_SECRET, { issuer: 'sistema-qr', audience: 'sistema-qr-web' });
 async function get(auth, query = '') {
   if (!server.listening) await new Promise(resolve => server.once('listening', resolve));
   return fetch(`http://127.0.0.1:${server.address().port}/api/tickets/mensajes/avisos${query}`, { headers: { authorization: `Bearer ${auth}` } });

@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -10,7 +11,8 @@ let inserts = 0;
 const blockedStates = ['nuevo', 'pendiente_aprobacion', 'abierto', 'asignado', 'en_proceso', 'resuelto'];
 const db = {
   async connect() { return { query: db.query, release() {} }; },
-  async query(sql) {
+  async query(sql, params) {
+    const auth = sessionFixture(sql, params, { 9: { role: 'cliente', empleado_id: 42 } }); if (auth) return auth;
     const q = sql.replace(/\s+/g, ' ').trim().toLowerCase();
     if (['begin', 'commit', 'rollback'].includes(q)) return { rows: [] };
     if (q.startsWith('select area from empleados')) return { rows: [{ area: 'TI' }] };

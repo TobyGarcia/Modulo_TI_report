@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
@@ -73,7 +74,7 @@ function invokeRouter(method, url, { body = {}, headers = {} } = {}) {
 
 function makeAuthHeader(role = 'tecnico') {
   const token = jwt.sign(
-    { id: 7, username: 'carlos', nombre: 'Carlos TI', role },
+    { id: role === 'cliente' ? 8 : 7, username: 'carlos', nombre: 'Carlos TI', role },
     JWT_SECRET,
     { expiresIn: '1h', issuer: 'sistema-qr', audience: 'sistema-qr-web' }
   );
@@ -236,6 +237,7 @@ test('Endpoints de programa anual responden correctamente con mock de pool', asy
   const executedSql = [];
 
   pool.query = async (sql, params) => {
+    const auth = sessionFixture(sql, params, { 7: { role: 'tecnico', nombre: 'Carlos TI' }, 8: { role: 'cliente' } }); if (auth) return auth;
     executedSql.push(String(sql));
     if (String(sql).includes('FROM tipos_equipo')) {
       return { rows: [{ id: 1, nombre: 'Equipo de Cómputo', codigo_r1pti1: 'TI-01', frecuencia: 'Semestral', orden_programa: 1 }] };

@@ -458,7 +458,7 @@ router.post('/equipos/:id/reasignar', authenticateToken, authorizeRoles('admin',
 });
 
 // Obtener el historial global de todas las asignaciones y desasignaciones (Protegido)
-router.get('/historial', authenticateToken, async (req, res) => {
+router.get('/historial', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
     await ensureTablesExist(pool);
     const query = `

@@ -18,7 +18,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    if (!username || !password) {
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
       return res.status(400).json({ error: 'Usuario y contraseña son requeridos' });
     }
 
@@ -79,8 +79,10 @@ router.post('/cliente-pin', loginRateLimit, async (req, res) => {
     let clientUser = null;
     for (const candidate of result.rows) {
       if (await bcrypt.compare(pin, candidate.pin_hash)) {
+        // Un PIN de cuatro dígitos puede coincidir en cuentas diferentes. Nunca
+        // iniciar sesión como la primera coincidencia: sería acceso a otra persona.
+        if (clientUser) return res.status(401).json({ error: 'PIN inválido o cuenta de cliente inactiva' });
         clientUser = candidate;
-        break;
       }
     }
     if (!clientUser) return res.status(401).json({ error: 'PIN inválido o cuenta de cliente inactiva' });

@@ -1,0 +1,42 @@
+{
+  "startedAt": "2026-12-14T14:47:53.439Z",
+  "node": "v22.23.2",
+  "database": "Disposable PostgreSQL 16 on loopback",
+  "checks": [
+    {
+      "name": "backend",
+      "exitCode": 0,
+      "tests": 58,
+      "pass": 58,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "name": "frontend",
+      "exitCode": 0,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "name": "build",
+      "exitCode": 0,
+      "tests": 0,
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0
+    }
+  ],
+  "authorizationMatrix": {
+    "deniedRequests": 332,
+    "businessQueries": 0,
+    "transactions": 0
+  },
+  "testContainerRemoved": true,
+  "finishedAt": "2026-12-14T14:48:15.003Z",
+  "baseCommit": "2f456619e2cfb15ef6bac80dfebd8c19c28ab9d8",
+  "branch": "codex/seguridad-integrada-2026-12-14",
+  "scope": "Local only; no production database or server accessed",
+  "optionalOriginalAuditCorpusExecuted": false
+}

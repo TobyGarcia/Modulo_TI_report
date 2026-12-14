@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
@@ -147,6 +148,7 @@ test('POST /programar envía correo con token y GET /confirmar/:token actualiza 
     };
 
     pool.query = async (sql, params = []) => {
+      const auth = sessionFixture(sql, params, { 1: { role: 'tecnico', nombre: 'Carlos TI' } }); if (auth) return auth;
       if (sql.includes('ALTER TABLE mantenimientos')) return { rows: [] };
       if (sql.includes('INSERT INTO mantenimientos')) {
         return {

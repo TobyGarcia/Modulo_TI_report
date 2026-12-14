@@ -1049,7 +1049,7 @@ router.put('/:id/reasignar', authenticateToken, authorizeRoles('admin'), async (
 router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
     const { id } = req.params;
-    const isNumber = !isNaN(parseInt(id, 10));
+    const isNumber = /^\d+$/.test(id) && Number.isSafeInteger(Number(id)) && Number(id) <= 2147483647;
 
     const query = `
       SELECT 
@@ -1071,7 +1071,7 @@ router.get('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
       FROM tickets_mantenimiento t
       LEFT JOIN equipos e ON t.equipo_id = e.id
       LEFT JOIN mantenimientos m ON t.mantenimiento_id = m.id
-      WHERE ${isNumber ? 't.id = $1 OR UPPER(t.folio) = UPPER($1)' : 'UPPER(t.folio) = UPPER($1)'}
+      WHERE ${isNumber ? 't.id = $1 OR UPPER(t.folio) = UPPER($1::text)' : 'UPPER(t.folio) = UPPER($1)'}
     `;
 
     const result = await pool.query(query, [id]);
@@ -1530,8 +1530,11 @@ router.post('/test-email', authenticateToken, authorizeRoles('admin'), async (re
 // Historial de correos enviados para auditoría y evidencia de KPI
 router.get('/:id/emails', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
-    const ticketId = parseInt(req.params.id, 10);
-    if (!ticketId) return res.status(400).json({ error: 'ID de ticket inválido' });
+    const ticketId = Number(req.params.id);
+    if (!Number.isSafeInteger(ticketId) || ticketId <= 0) return res.status(400).json({ error: 'ID de ticket inválido' });
+    if (req.user.role === 'tecnico' && !(await canAccessMessages(req.user, ticketId))) {
+      return res.status(403).json({ error: 'No tienes acceso a este ticket' });
+    }
     const logs = await getTicketEmailLogs(ticketId);
     res.json(logs);
   } catch (err) {

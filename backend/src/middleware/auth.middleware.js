@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const pool = require('../config/db');
 
 // Nunca usar una llave conocida como respaldo. En desarrollo se genera una
 // efímera para no bloquear el arranque local; producción exige configuración.
@@ -20,12 +21,30 @@ function authenticateToken(req, res, next) {
     return res.status(401).json({ error: 'Acceso denegado: Token de autorización no proporcionado' });
   }
 
-  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], issuer: 'sistema-qr', audience: 'sistema-qr-web' }, (err, user) => {
+  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'], issuer: 'sistema-qr', audience: 'sistema-qr-web' }, async (err, user) => {
     if (err) {
       return res.status(403).json({ error: 'Token inválido o expirado' });
     }
-    req.user = user;
-    next();
+    if (!Number.isSafeInteger(Number(user.id)) || Number(user.id) <= 0) {
+      return res.status(401).json({ error: 'Sesión inválida' });
+    }
+    try {
+      const { rows } = await pool.query(`/* auth:active-account */
+        SELECT u.id, u.username, u.empleado_id, e.role, e.nombre, e.estado
+        FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
+        WHERE u.id = $1
+      `, [Number(user.id)]);
+      const current = rows[0];
+      if (!current || current.estado !== 'activo' || current.role !== user.role ||
+          (user.empleado_id != null && Number(current.empleado_id) !== Number(user.empleado_id))) {
+        return res.status(401).json({ error: 'Sesión inválida o permisos modificados. Inicia sesión nuevamente.' });
+      }
+      req.user = { ...user, ...current };
+      next();
+    } catch (error) {
+      console.error('No se pudo validar la cuenta:', error.code || error.name);
+      return res.status(503).json({ error: 'No fue posible validar la sesión' });
+    }
   });
 }
 

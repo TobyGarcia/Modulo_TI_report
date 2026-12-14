@@ -1,11 +1,12 @@
 const express = require('express');
 const pool = require('../config/db');
-const { authenticateToken } = require('../middleware/auth.middleware');
+const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
+router.use(authenticateToken, authorizeRoles('admin', 'supervisor'));
 
 // Listar pases de salida con búsqueda opcional (Protegido)
-router.get('/', authenticateToken, async (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const { q, estado } = req.query;
     let query = `
@@ -53,7 +54,7 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 // Obtener un pase de salida por ID (Protegido)
-router.get('/:id', authenticateToken, async (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const query = `
@@ -79,7 +80,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 });
 
 // Crear nuevo pase de salida (Protegido)
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     const {
       codigo_formato,
@@ -158,7 +159,7 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // Editar pase de salida (Protegido)
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -251,7 +252,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
 });
 
 // Eliminar pase de salida (Protegido)
-router.delete('/:id', authenticateToken, async (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const result = await pool.query('DELETE FROM salidas_equipos WHERE id = $1 RETURNING *', [id]);

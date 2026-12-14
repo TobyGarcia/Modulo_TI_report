@@ -359,7 +359,9 @@ router.get('/mis-asignados', authenticateToken, authorizeRoles('cliente'), async
     if (!employeeId) return res.status(403).json({ error: 'La cuenta de cliente no está vinculada a un empleado' });
 
     const result = await pool.query(`
-      SELECT e.*, emp.nombre AS empleado_nombre, st.nombre AS estado_nombre,
+      SELECT e.id, e.hostname, e.serial, e.marca, e.modelo, e.tipo_equipo_id,
+             e.estado_id, e.empleado_id, e.area, e.empresa,
+             emp.nombre AS empleado_nombre, st.nombre AS estado_nombre,
              te.nombre AS tipo_equipo_nombre
       FROM equipos e
       JOIN empleados emp ON emp.id = e.empleado_id
@@ -368,7 +370,9 @@ router.get('/mis-asignados', authenticateToken, authorizeRoles('cliente'), async
       WHERE e.empleado_id = $1 AND (e.estado_id IS NULL OR e.estado_id != 4)
       ORDER BY e.updated_at DESC, e.id DESC
     `, [employeeId]);
-    res.json(result.rows);
+    const fields = ['id', 'hostname', 'serial', 'marca', 'modelo', 'tipo_equipo_id',
+      'estado_id', 'empleado_id', 'area', 'empresa', 'empleado_nombre', 'estado_nombre', 'tipo_equipo_nombre'];
+    res.json(result.rows.map(row => Object.fromEntries(fields.filter(key => Object.hasOwn(row, key)).map(key => [key, row[key]]))));
   } catch (err) {
     console.error('Error al obtener los equipos asignados del cliente:', err);
     res.status(500).json({ error: 'No fue posible consultar los equipos asignados' });

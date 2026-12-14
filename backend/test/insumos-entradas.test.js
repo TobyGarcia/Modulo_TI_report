@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -14,6 +15,8 @@ test('entrada por presentación crea lote y aumenta unidades del centro', async 
     if (sql.includes('INSERT INTO stock_insumos_centros')) return { rows: [{ stock_actual: 24 }] };
     return { rows: [] };
   }, release() {} };
+  const oldQuery = pool.query;
+  pool.query = async (sql, params) => { const auth = sessionFixture(sql, params, { 1: { role: 'admin' } }); if (auth) return auth; throw new Error('Unexpected query: ' + sql); };
   const old = pool.connect;
   pool.connect = async () => client;
   const app = express(); app.use(express.json()); app.use('/insumos', require('../src/routes/insumos.routes'));
@@ -28,5 +31,5 @@ test('entrada por presentación crea lote y aumenta unidades del centro', async 
     const lote = calls.find(x => x.sql.includes('INSERT INTO lotes_insumos'));
     assert.equal(lote.values[1], 'YL'); assert.equal(lote.values[3], 24); assert.equal(lote.values[4], null);
     assert.ok(calls.some(x => x.sql === 'COMMIT'));
-  } finally { pool.connect = old; await new Promise(resolve => server.close(resolve)); }
+  } finally { pool.query = oldQuery; pool.connect = old; await new Promise(resolve => server.close(resolve)); }
 });

@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -8,6 +9,7 @@ const dbPath = require.resolve('../src/config/db');
 const messages = [];
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   async query(sql, params) {
+    const auth = sessionFixture(sql, params, { 1: { role: 'cliente', empleado_id: 10 }, 2: { role: 'cliente', empleado_id: 11 }, 20: { role: 'tecnico', empleado_id: 30 } }); if (auth) return auth;
     const q = sql.replace(/\s+/g, ' ').toLowerCase();
     if (q.includes('select t.id from tickets_mantenimiento t')) {
       const [id, userId, role, employeeId] = params;

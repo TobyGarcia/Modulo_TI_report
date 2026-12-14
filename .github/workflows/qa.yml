@@ -13,6 +13,22 @@ jobs:
   build:
     name: Coordinador - compilación
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: qr_test
+          POSTGRES_PASSWORD: local-qa-only
+          POSTGRES_DB: sistema_qr_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qr_test -d sistema_qr_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      QR_TEST_DATABASE_URL: postgresql://qr_test:local-qa-only@127.0.0.1:5432/sistema_qr_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

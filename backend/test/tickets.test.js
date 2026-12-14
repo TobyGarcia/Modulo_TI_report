@@ -1,3 +1,4 @@
+const { sessionFixture } = require('./helpers/session-fixture');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
@@ -14,6 +15,7 @@ const accessToken = 'test-private-token';
 require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   async connect() { return { query: this.query.bind(this), release() {} }; },
   async query(sql, params) {
+    const auth = sessionFixture(sql, params, { 7: { role: 'tecnico' }, 8: { role: 'tecnico' }, 9: { role: 'cliente', empleado_id: 42 }, 10: { role: 'admin' } }); if (auth) return auth;
     const q = sql.replace(/\s+/g, ' ').trim().toLowerCase();
     if (q === 'begin') { snapshot = { ...ticket }; return { rows: [] }; }
     if (q === 'commit') { snapshot = null; return { rows: [] }; }
