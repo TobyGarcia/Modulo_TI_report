@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import LoginPage from './components/LoginPage';
 import EquipmentList from './components/EquipmentList';
@@ -85,6 +85,15 @@ export default function App() {
   const [token, setToken] = useState(() => getAuthToken());
 
   const [user, setUser] = useState(() => getAuthUser());
+  const [microsoftCallbackPending, setMicrosoftCallbackPending] = useState(() => {
+    try {
+      return window.location.pathname.toLowerCase().startsWith('/auth/callback');
+    } catch {
+      return false;
+    }
+  });
+  const [microsoftAuthError, setMicrosoftAuthError] = useState(null);
+  const handledMicrosoftCallbackRef = useRef(false);
 
   // Sólo el escaneo QR conserva una ruta con contexto propio. La PWA de
   // supervisión vive en /supervisor; el panel administrativo web conserva su
@@ -209,10 +218,82 @@ export default function App() {
   };
 
   const handleLoginSuccess = (newToken, newUser) => {
+    setMicrosoftAuthError(null);
+    if (newUser?.role === 'cliente') {
+      try {
+        localStorage.setItem('cliente_pin_session', JSON.stringify({ token: newToken, user: newUser }));
+      } catch (e) {
+        console.error('Error al guardar sesión de cliente:', e);
+      }
+      setShowClientPortal(true);
+      return;
+    }
     setToken(newToken);
     setUser(newUser);
     setAuthSession(newToken, newUser);
   };
+
+  useEffect(() => {
+    if (!microsoftCallbackPending || handledMicrosoftCallbackRef.current) return;
+    handledMicrosoftCallbackRef.current = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('error');
+    const oauthErrorDesc = params.get('error_description');
+    const code = params.get('code');
+    const state = params.get('state');
+
+    if (oauthError) {
+      window.history.replaceState({}, '', '/');
+      setMicrosoftAuthError(oauthErrorDesc || `Microsoft rechazó el inicio de sesión (${oauthError}).`);
+      setMicrosoftCallbackPending(false);
+      return;
+    }
+
+    if (!code || !state) {
+      window.history.replaceState({}, '', '/');
+      setMicrosoftAuthError('Respuesta de autenticación de Microsoft incompleta.');
+      setMicrosoftCallbackPending(false);
+      return;
+    }
+
+    fetch('/api/auth/microsoft/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, state })
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'No se pudo validar el acceso con Microsoft');
+        return data;
+      })
+      .then((data) => {
+        const targetPath = typeof data.returnTo === 'string' && data.returnTo.startsWith('/') ? data.returnTo : '/';
+        if (data.user?.role === 'cliente') {
+          window.history.replaceState({}, '', targetPath === '/' ? '/aplicacion' : targetPath);
+        } else {
+          window.history.replaceState({}, '', targetPath);
+          const lower = targetPath.toLowerCase();
+          if (lower.startsWith('/tecnico')) setStaffLoginRole('tecnico');
+          else if (lower.startsWith('/supervisor')) setStaffLoginRole('admin');
+          else if (lower.startsWith('/scan/')) {
+            const id = targetPath.replace(/^\/scan\//i, '').split('?')[0].replace(/\/+$/, '');
+            if (id) {
+              setScanId(id);
+              setPortalMode('scan');
+            }
+          }
+        }
+        handleLoginSuccess(data.token, data.user);
+      })
+      .catch((err) => {
+        window.history.replaceState({}, '', '/');
+        setMicrosoftAuthError(err.message || 'No se pudo completar el inicio de sesión con Microsoft.');
+      })
+      .finally(() => {
+        setMicrosoftCallbackPending(false);
+      });
+  }, [microsoftCallbackPending]);
 
   const handleLogout = () => {
     setToken(null);
@@ -330,6 +411,24 @@ export default function App() {
     if (ip) setNetworkIp(ip);
     setCurrentView('print');
   };
+
+  if (microsoftCallbackPending) {
+    return (
+      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-4">
+        <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-[#fec827]/40 p-8 max-w-sm w-full text-center space-y-4">
+          <div className="w-10 h-10 border-4 border-[#fec827] border-t-transparent rounded-full animate-spin mx-auto" />
+          <div>
+            <h1 className="text-base font-extrabold text-neutral-950 dark:text-neutral-100">
+              Validando acceso con Microsoft
+            </h1>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+              Verificando tu cuenta corporativa en el sistema…
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Cliente puede entrar con PIN desde la pantalla común o desde un QR.
   if (showClientPortal) {
@@ -472,6 +571,7 @@ export default function App() {
       onBackRole={isNativeApp ? () => { setSelectedNativeRole(null); setStaffLoginRole(null); } : undefined}
       staffLoginRole={staffLoginRole}
       isScanAccess={false}
+      externalError={microsoftAuthError}
     />;
   }
 

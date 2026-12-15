@@ -1,14 +1,44 @@
 import React, { useState } from 'react';
-import { Lock, User, AlertCircle, ArrowRight, Database } from 'lucide-react';
+import {
+  Lock,
+  LockOpen,
+  User,
+  KeyRound,
+  ShieldCheck,
+  AlertCircle,
+  ArrowRight,
+  ArrowLeft,
+  Eye,
+  EyeOff
+} from 'lucide-react';
+import MicrosoftSignInButton from './MicrosoftSignInButton';
 
 import bgLogin from '../assets/backgrounLog/loginBackground.jpg';
-import logoITZ from '../assets/logotiposQR/ITZ.png';
+import logoITZ from '../assets/logoITZ.jpg';
 
-export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, staffLoginRole, isScanAccess }) {
+export default function LoginPage({
+  onLoginSuccess,
+  onClientAccess,
+  onBackRole,
+  staffLoginRole,
+  isScanAccess,
+  externalError = null
+}) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  const visibleError = error || externalError;
+  const currentReturnTo = (() => {
+    try {
+      const path = `${window.location.pathname || '/'}${window.location.search || ''}`;
+      return path.toLowerCase().startsWith('/auth/callback') ? '/' : path;
+    } catch {
+      return '/';
+    }
+  })();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -35,178 +65,260 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, 
     }
   };
 
-  const roleEyebrow = isScanAccess
+  const brandEyebrow = isScanAccess
     ? 'ESCANEO QR PROTEGIDO'
     : staffLoginRole === 'tecnico'
-      ? 'ACCESO TÉCNICO TI'
+      ? 'OPERACIÓN TÉCNICA TI'
       : staffLoginRole === 'admin'
-        ? 'ACCESO ADMINISTRADOR'
-        : 'ACCESO EJECUTIVO';
+        ? 'SUPERVISIÓN Y GESTIÓN TI'
+        : 'GESTIÓN TI CORPORATIVA';
 
   const roleTitle = staffLoginRole === 'tecnico'
     ? 'Portal Técnico TI'
     : staffLoginRole === 'admin'
       ? 'Administración TI'
-      : 'Gestión de Recursos TI';
+      : 'Plataforma TI';
 
   const roleSubtitle = isScanAccess
     ? 'Se requieren credenciales de TI para consultar la ficha técnica del equipo.'
-    : 'Ingresa a la plataforma para administrar activos, colaboradores, catálogos y trazabilidad.';
+    : staffLoginRole === 'tecnico'
+      ? 'Atención de tickets, escaneo QR y soporte operativo en campo'
+      : 'Control de inventario, mantenimiento SGI y Mesa de Ayuda';
+
+  const handleClientPinAccess = () => {
+    if (onClientAccess) return onClientAccess();
+    const equipmentId = isScanAccess ? window.location.pathname.replace(/^\/scan\//i, '') : '';
+    window.location.href = equipmentId ? `/aplicacion?equipo=${encodeURIComponent(equipmentId)}` : '/aplicacion';
+  };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 dark:bg-neutral-950">
-      {/* Panel Izquierdo: Identidad y Propuesta de Valor */}
-      <div className="hidden lg:flex lg:w-[56%] relative overflow-hidden bg-gradient-to-br from-[#062632] via-[#093240] to-[#041921] text-white p-10 xl:p-14 flex-col justify-between">
-        <div
-          className="absolute inset-0 bg-cover bg-center opacity-10 pointer-events-none"
-          style={{ backgroundImage: `url(${bgLogin})` }}
-        />
-        <div className="relative z-10 flex items-center gap-3.5">
-          <div className="bg-white dark:bg-white px-2.5 py-1.5 rounded-xl shadow-sm flex items-center justify-center h-10">
-            <img src={logoITZ} alt="Logo ITZ" className="max-h-full w-auto object-contain" />
-          </div>
-          <div>
-            <p className="text-sm font-bold tracking-tight text-white leading-tight">Recursos TI</p>
-            <p className="text-[10px] font-bold tracking-[0.2em] uppercase text-cyan-300/90 mt-0.5">
-              Gestión Corporativa
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen relative flex items-center justify-center p-4 sm:p-6 lg:p-10 bg-[#050505] overflow-hidden">
+      {/* Fondo corporativo oscuro con textura sutil de hardware */}
+      <div
+        className="absolute inset-0 bg-cover bg-center opacity-25 pointer-events-none select-none"
+        style={{ backgroundImage: `url(${bgLogin})` }}
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 bg-gradient-to-br from-black/85 via-black/75 to-black/90 pointer-events-none"
+        aria-hidden="true"
+      />
 
-        <div className="relative z-10 max-w-xl space-y-6 my-auto pt-12">
-          <div className="space-y-3">
-            <p className="text-[11px] font-bold tracking-[0.18em] uppercase text-cyan-300/90">
-              Administración de Activos TI
-            </p>
-            <h2 className="text-4xl xl:text-[2.75rem] font-black tracking-tight leading-[1.08] uppercase text-white">
-              Control, trazabilidad y soporte para tu operación.
+      {/* Tarjeta dividida principal */}
+      <div className="relative z-10 w-full max-w-[880px] rounded-2xl sm:rounded-[22px] overflow-hidden border border-white/15 shadow-[0_28px_80px_-16px_rgba(0,0,0,0.9)] grid grid-cols-1 md:grid-cols-[41.5%_58.5%] bg-[#050505]">
+        {/* Panel Izquierdo: Identidad Corporativa ITZ Oil & Gas */}
+        <div className="relative bg-[#050505] text-white p-7 sm:p-9 flex flex-col justify-between gap-8 border-b-[2.5px] md:border-b-0 md:border-r-[2.5px] border-[#fec827]">
+          <div
+            className="absolute inset-0 pointer-events-none opacity-60"
+            style={{
+              background:
+                'radial-gradient(circle at 0% 0%, rgba(254, 200, 39, 0.08) 0%, transparent 55%)',
+            }}
+            aria-hidden="true"
+          />
+
+          {/* Logotipo ITZ Oil & Gas en blanco sobre negro */}
+          <div className="relative z-10">
+            <img
+              src={logoITZ}
+              alt="ITZ Oil & Gas"
+              className="h-12 sm:h-14 w-auto object-contain object-left select-none mix-blend-screen"
+              style={{ filter: 'grayscale(1) contrast(1.35) invert(1)' }}
+            />
+          </div>
+
+          {/* Propuesta de valor */}
+          <div className="relative z-10 space-y-3.5 my-auto py-1">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#fec827] shrink-0" aria-hidden="true" />
+              <p className="text-[10.5px] font-extrabold tracking-[0.16em] uppercase text-[#fec827]">
+                {brandEyebrow}
+              </p>
+            </div>
+
+            <h2 className="text-2xl sm:text-[1.65rem] font-extrabold tracking-tight leading-[1.2] text-white">
+              Seguridad, trazabilidad y soporte operativo
             </h2>
-            <p className="text-sm xl:text-base text-slate-300 leading-relaxed max-w-lg">
-              Consulta inventario, asignaciones, mantenimientos y responsables desde una plataforma CMDB centralizada.
+
+            <div className="w-8 h-[2.5px] rounded-full bg-[#c68a1d]" aria-hidden="true" />
+
+            <p className="text-xs sm:text-[13px] text-neutral-400 leading-relaxed">
+              Administración centralizada de equipos con códigos QR, fichas técnicas, programa anual SGI y mesa de ayuda en tiempo real.
             </p>
           </div>
 
-          <div className="rounded-xl border border-white/15 bg-white/[0.04] backdrop-blur-sm p-4 flex items-center gap-3.5 max-w-md">
-            <div className="p-2.5 rounded-lg bg-cyan-400/10 border border-cyan-400/20 text-cyan-300 shrink-0">
-              <Database className="w-5 h-5" />
+          {/* Pie del panel izquierdo */}
+          <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between gap-3 text-[11px]">
+            <div className="flex items-center gap-1.5 text-neutral-400 font-medium">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#c68a1d] shrink-0" aria-hidden="true" />
+              <span>Acceso autenticado</span>
             </div>
-            <div>
-              <p className="text-xs font-bold text-white">Inventario confiable</p>
-              <p className="text-[11px] text-slate-300 mt-0.5">
-                Asignaciones · Bitácoras · Catálogos maestros
-              </p>
-            </div>
+            <span className="text-neutral-200 font-bold tracking-tight">ITZ Oil &amp; Gas</span>
           </div>
         </div>
 
-        <div className="relative z-10 text-[11px] text-slate-400/80 font-mono">
-          Sistema QR ITZ · Plataforma CMDB
-        </div>
-      </div>
-
-      {/* Panel Derecho: Tarjeta de Inicio de Sesión */}
-      <div className="flex-1 flex items-center justify-center p-6 sm:p-10 bg-slate-50 dark:bg-neutral-950">
-        <div className="w-full max-w-md bg-white dark:bg-neutral-900 rounded-2xl shadow-xl border border-slate-200/80 dark:border-neutral-800 p-7 sm:p-8 space-y-5">
-          {/* Logo y Título */}
-          <div className="space-y-3">
-            <div className="bg-white dark:bg-white inline-flex items-center justify-center rounded-xl p-1.5 h-12 border border-slate-100">
-              <img src={logoITZ} alt="Logo ITZ" className="max-h-full w-auto object-contain" />
-            </div>
-            <div>
-              <p className="text-[11px] font-extrabold tracking-[0.14em] uppercase text-teal-600 dark:text-teal-400">
-                {roleEyebrow}
-              </p>
-              <h1 className="text-2xl font-extrabold text-slate-900 dark:text-neutral-100 tracking-tight mt-0.5">
-                {roleTitle}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1 leading-relaxed">
-                {roleSubtitle}
-              </p>
-            </div>
+        {/* Panel Derecho: Formulario de Inicio de Sesión */}
+        <div
+          className="bg-white dark:bg-white text-neutral-900 dark:text-neutral-900 p-7 sm:p-9 lg:px-10 lg:py-9 flex flex-col justify-center"
+          style={{ colorScheme: 'light' }}
+        >
+          <div>
+            <h1
+              id="login-form-heading"
+              className="text-2xl sm:text-[1.65rem] font-extrabold text-neutral-950 dark:text-neutral-950 tracking-tight leading-tight"
+            >
+              {roleTitle}
+            </h1>
+            <div className="w-8 h-[3px] rounded-full bg-[#fec827] mt-1.5 mb-2.5" aria-hidden="true" />
+            <p className="text-xs sm:text-[13px] text-neutral-500 dark:text-neutral-500 leading-relaxed">
+              {roleSubtitle}
+            </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            aria-labelledby="login-form-heading"
+            className="mt-6 space-y-4"
+          >
             {isScanAccess && (
-              <div className="flex items-center gap-2 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 p-3 rounded-xl text-xs font-semibold border border-amber-200 dark:border-amber-800">
-                <Lock className="w-4 h-4 shrink-0 text-[#c68a1d]" />
-                <span>Información sensible de equipo: solo el personal técnico de TI puede consultar los detalles tras autenticarse.</span>
+              <div className="flex items-center gap-2.5 bg-amber-50 dark:bg-amber-50 text-amber-950 dark:text-amber-950 p-3 rounded-xl text-xs font-semibold border border-amber-300 dark:border-amber-300">
+                <Lock className="w-4 h-4 shrink-0 text-[#c68a1d]" aria-hidden="true" />
+                <span>
+                  Información sensible de equipo: autentícate con credenciales de TI para consultar el detalle.
+                </span>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+              <label
+                htmlFor="login-username"
+                className="block text-[11px] font-extrabold tracking-[0.08em] uppercase text-neutral-800 dark:text-neutral-800 mb-1.5"
+              >
                 Usuario
               </label>
               <div className="relative">
-                <User className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <User
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-400 pointer-events-none"
+                  aria-hidden="true"
+                />
                 <input
+                  id="login-username"
+                  name="username"
                   type="text"
                   required
+                  autoComplete="username"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="ej. admin"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-700 text-slate-900 dark:text-neutral-100 rounded-xl text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-600 focus:bg-white dark:focus:bg-neutral-900 outline-none transition"
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="Ingresa tu usuario"
+                  aria-invalid={visibleError ? 'true' : undefined}
+                  aria-describedby={visibleError ? 'login-error-alert' : undefined}
+                  className="w-full min-h-[46px] pl-10 pr-4 py-2.5 bg-white dark:bg-white border border-neutral-300 dark:border-neutral-300 hover:border-neutral-400 dark:hover:border-neutral-400 text-neutral-900 dark:text-neutral-900 placeholder:text-neutral-400 dark:placeholder:text-neutral-400 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-[#fec827]/45 focus:border-[#c68a1d] dark:focus:border-[#c68a1d] outline-none transition"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-neutral-300 mb-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-[11px] font-extrabold tracking-[0.08em] uppercase text-neutral-800 dark:text-neutral-800 mb-1.5"
+              >
                 Contraseña
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-700 text-slate-900 dark:text-neutral-100 rounded-xl text-sm font-medium focus:ring-2 focus:ring-teal-500 focus:border-teal-600 focus:bg-white dark:focus:bg-neutral-900 outline-none transition"
+                <KeyRound
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400 dark:text-neutral-400 pointer-events-none"
+                  aria-hidden="true"
                 />
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  enterKeyHint="done"
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  placeholder="••••••••"
+                  aria-invalid={visibleError ? 'true' : undefined}
+                  aria-describedby={visibleError ? 'login-error-alert' : undefined}
+                  className="w-full min-h-[46px] pl-10 pr-11 py-2.5 bg-white dark:bg-white border border-neutral-300 dark:border-neutral-300 hover:border-neutral-400 dark:hover:border-neutral-400 text-neutral-900 dark:text-neutral-900 placeholder:text-neutral-400 dark:placeholder:text-neutral-400 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-[#fec827]/45 focus:border-[#c68a1d] dark:focus:border-[#c68a1d] outline-none transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-pressed={showPassword}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-neutral-400 dark:text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-100 transition"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
               </div>
             </div>
 
-            {error && (
+            {visibleError && (
               <div
+                id="login-error-alert"
                 role="alert"
-                className="flex items-center gap-2 bg-cyan-50 dark:bg-red-950/50 text-slate-800 dark:text-red-300 p-3 rounded-xl text-xs font-semibold border border-cyan-200 dark:border-red-800"
+                aria-live="polite"
+                className="flex items-center gap-2.5 bg-red-50 dark:bg-red-50 text-red-800 dark:text-red-800 px-3.5 py-2.5 rounded-xl text-xs font-semibold border border-red-200 dark:border-red-200"
               >
-                <AlertCircle className="w-4 h-4 shrink-0 text-teal-700 dark:text-red-400" />
-                <span>{error}</span>
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-600" aria-hidden="true" />
+                <span>{visibleError}</span>
               </div>
             )}
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold rounded-xl shadow-md shadow-teal-900/10 transition duration-200 text-sm disabled:opacity-60"
+              className="w-full min-h-[46px] flex items-center justify-center gap-2 py-3 px-4 bg-[#fec827] hover:bg-[#e6b520] active:bg-[#d9a716] text-neutral-950 dark:text-neutral-950 font-extrabold rounded-xl shadow-md shadow-amber-500/20 hover:shadow-amber-500/30 transition duration-200 text-sm disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-950"
             >
               {loading ? (
-                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div
+                  className="w-5 h-5 border-2 border-neutral-950 border-t-transparent rounded-full animate-spin"
+                  aria-label="Iniciando sesión"
+                />
               ) : (
                 <>
-                  <span>Entrar</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <LockOpen className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
+                  <span>Ingresar al Sistema</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.25]" aria-hidden="true" />
                 </>
               )}
             </button>
 
+            <MicrosoftSignInButton
+              returnTo={currentReturnTo}
+              disabled={loading}
+              forceLight
+            />
+
             {onClientAccess && !isScanAccess && (
-              <div className="pt-3 border-t border-slate-100 dark:border-neutral-800 text-center">
-                <p className="text-[11px] text-slate-500 dark:text-neutral-400 mb-1.5">
-                  ¿Eres cliente y quieres reportar una falla?
-                </p>
+              <div className="pt-4 mt-2 border-t border-neutral-100 dark:border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-neutral-500 dark:text-neutral-500 font-medium">
+                  ¿Necesitas reportar una falla?
+                </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (onClientAccess) return onClientAccess();
-                    const equipmentId = isScanAccess ? window.location.pathname.replace(/^\/scan\//i, '') : '';
-                    window.location.href = equipmentId ? `/aplicacion?equipo=${encodeURIComponent(equipmentId)}` : '/aplicacion';
-                  }}
-                  className="text-xs font-bold text-teal-700 dark:text-teal-400 hover:underline"
+                  onClick={handleClientPinAccess}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-neutral-950 dark:bg-neutral-950 hover:bg-neutral-800 dark:hover:bg-neutral-800 text-white dark:text-white text-xs font-bold shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c68a1d]"
                 >
-                  Entrar con PIN de cliente
+                  <KeyRound className="w-3.5 h-3.5 text-[#fec827]" aria-hidden="true" />
+                  <span>Mesa de Ayuda (PIN)</span>
                 </button>
               </div>
             )}
@@ -215,9 +327,10 @@ export default function LoginPage({ onLoginSuccess, onClientAccess, onBackRole, 
               <button
                 type="button"
                 onClick={onBackRole}
-                className="w-full text-xs font-bold text-slate-500 dark:text-neutral-400 hover:text-slate-700 dark:hover:text-neutral-200 underline"
+                className="w-full inline-flex items-center justify-center gap-1.5 pt-1 text-xs font-bold text-neutral-600 dark:text-neutral-600 hover:text-neutral-950 dark:hover:text-neutral-950 transition"
               >
-                Volver a elegir acceso
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Volver a elegir acceso</span>
               </button>
             )}
           </form>

@@ -3,6 +3,12 @@ const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
 const { authenticateToken, issueAccessToken } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
+const {
+  buildAzureAuthorizeUrl,
+  exchangeCodeForMicrosoftIdentity,
+  isAzureAuthConfigured,
+  resolveActiveUserByEmail
+} = require('../services/azure-auth.service');
 
 const router = express.Router();
 
@@ -96,6 +102,42 @@ router.post('/cliente-pin', loginRateLimit, async (req, res) => {
   } catch (err) {
     console.error('Error al validar PIN de cliente:', err);
     res.status(500).json({ error: 'Error interno del servidor' });
+  }
+});
+
+// GET /api/auth/microsoft/config - Indica si SSO con Microsoft Entra ID está habilitado
+router.get('/microsoft/config', (req, res) => {
+  res.json({ enabled: isAzureAuthConfigured() });
+});
+
+// GET /api/auth/microsoft/login - Inicia flujo OAuth2 hacia Microsoft Entra ID
+router.get('/microsoft/login', (req, res) => {
+  try {
+    const url = buildAzureAuthorizeUrl({ returnTo: req.query?.returnTo });
+    if (req.query?.mode === 'json') {
+      return res.json({ url });
+    }
+    return res.redirect(url);
+  } catch (err) {
+    return res.status(err.status || 500).json({ error: err.message || 'No se pudo iniciar sesión con Microsoft' });
+  }
+});
+
+// POST /api/auth/microsoft/exchange - Intercambia code/state por sesión JWT del sistema
+router.post('/microsoft/exchange', loginRateLimit, async (req, res) => {
+  try {
+    const { code, state } = req.body || {};
+    const identity = await exchangeCodeForMicrosoftIdentity({ code, state });
+    const session = await resolveActiveUserByEmail(identity.email);
+    return res.json({
+      message: 'Inicio de sesión con Microsoft exitoso',
+      token: session.token,
+      user: session.user,
+      returnTo: identity.returnTo
+    });
+  } catch (err) {
+    if (!err.status) console.error('Error en intercambio Microsoft Entra ID:', err);
+    return res.status(err.status || 500).json({ error: err.message || 'No se pudo completar el inicio de sesión con Microsoft' });
   }
 });
 

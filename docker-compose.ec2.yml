@@ -5,12 +5,14 @@ services:
       context: .
       dockerfile: Dockerfile.ec2
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       NODE_ENV: production
       PORT: "3000"
       TRUST_PROXY_HOPS: "1"
       DATABASE_URL: ${DATABASE_URL:?Configura una base de datos independiente en .env.ec2}
-      DB_SSL: "true"
+      DB_SSL: ${DB_SSL:-true}
       DB_SSL_CA: ${DB_SSL_CA:-}
       JWT_SECRET: ${JWT_SECRET:?Configura JWT_SECRET en .env.ec2}
       CORS_ORIGINS: https://${SITE_DOMAIN:?Configura SITE_DOMAIN},${CORS_ORIGINS:-}
@@ -18,6 +20,19 @@ services:
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       TEAMS_NOTIFICATION_WEBHOOK_URL: ${TEAMS_NOTIFICATION_WEBHOOK_URL:-}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
+      EMAIL_EVIDENCE_BCC: ${EMAIL_EVIDENCE_BCC:-}
+      M365_TENANT_ID: ${M365_TENANT_ID:-}
+      M365_CLIENT_ID: ${M365_CLIENT_ID:-}
+      M365_CLIENT_SECRET: ${M365_CLIENT_SECRET:-}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:-}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:-}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
+      AZURE_REDIRECT_URI: ${AZURE_REDIRECT_URI:-}
+      AZURE_TENANT_DOMAIN: ${AZURE_TENANT_DOMAIN:-}
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health', r => { r.resume(); process.exit(r.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1))"]
       interval: 30s

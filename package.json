@@ -10,6 +10,8 @@
     "postinstall": "npm run install:backend && npm run install:frontend",
     "build": "cd frontend && npm run build",
     "start": "npm start --prefix backend",
-    "dev": "docker-compose up --build"
+    "dev": "docker-compose up --build",
+    "ec2:sync-env": "node scripts/sync-ec2-env.cjs",
+    "ec2:config": "docker compose --env-file .env.ec2 -f docker-compose.ec2.yml config --quiet"
   }
 }
