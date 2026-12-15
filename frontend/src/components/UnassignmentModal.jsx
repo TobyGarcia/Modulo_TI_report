@@ -190,7 +190,7 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
                 type="checkbox"
                 checked={isReassign}
                 onChange={(e) => setIsReassign(e.target.checked)}
-                className="rounded text-amber-800 focus:ring-amber-600 w-4 h-4"
+                className="rounded text-amber-800 focus:ring-[#FEC926] w-4 h-4"
               />
               <span className="flex items-center space-x-1">
                 <ArrowRightLeft className="w-4 h-4 text-amber-800" />
@@ -205,7 +205,7 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
                   value={nuevoEmpleadoId}
                   onChange={(e) => setNuevoEmpleadoId(e.target.value)}
                   required={isReassign}
-                  className="w-full bg-white border border-amber-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full bg-white border border-amber-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
                 >
                   <option value="">-- Seleccionar Nuevo Empleado --</option>
                   {employees

@@ -4,7 +4,7 @@ import {
   Calendar, CheckSquare, XCircle, ChevronRight, Search,
   LogOut, Star, BarChart3, Filter, X, Inbox, QrCode, BellRing
 } from 'lucide-react';
-import logoITZ from '../../assets/logotiposQR/ITZ.png';
+import ItzLogo from '../ui/ItzLogo';
 import CalendarView from '../CalendarView';
 import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
 import TicketsManagementView from '../TicketsManagementView';
@@ -320,17 +320,18 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   // 1. Login de Supervisor si no está autenticado
   if (!token) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 border border-amber-600/30">
+      <div className="min-h-screen bg-black relative overflow-hidden flex items-center justify-center p-4">
+        <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[#FEC926]/10 blur-3xl" aria-hidden="true" />
+        <div className="relative z-10 bg-white rounded-3xl p-7 max-w-sm w-full shadow-2xl space-y-5 border border-[#E5E5E2] border-t-[4px] border-t-[#FEC926]">
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 bg-amber-800 text-white rounded-2xl flex items-center justify-center mx-auto shadow-md">
-              <ShieldCheck className="w-7 h-7" />
+            <div className="flex justify-center pb-1">
+              <ItzLogo variant="principal" className="h-10" alt="ITZ Oil & Gas" />
             </div>
-            <h2 className="text-lg font-black text-slate-900">Portal Supervisión TI</h2>
-            <p className="text-xs text-slate-500">Aprobación, asignación de tareas y agenda de mantenimiento</p>
+            <h2 className="text-lg font-extrabold text-black tracking-tight">Portal Supervisión TI</h2>
+            <p className="text-xs text-neutral-500">Aprobación, asignación de tareas y agenda de mantenimiento</p>
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-3">
+          <form onSubmit={handleLogin} className="space-y-3.5">
             {loginError && (
               <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
                 {loginError}
@@ -338,7 +339,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             )}
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <label className="block text-[11px] font-bold text-neutral-700 uppercase tracking-wider mb-1">
                 Usuario Supervisor
               </label>
               <input
@@ -347,12 +348,12 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="ej. supervisor"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-amber-600 outline-none"
+                className="itz-input !py-2.5 !text-xs font-semibold"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <label className="block text-[11px] font-bold text-neutral-700 uppercase tracking-wider mb-1">
                 Contraseña
               </label>
               <input
@@ -361,14 +362,14 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-amber-600 outline-none"
+                className="itz-input !py-2.5 !text-xs font-semibold"
               />
             </div>
 
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full py-2.5 bg-amber-800 hover:bg-amber-800 text-white font-extrabold rounded-xl text-xs shadow-md transition"
+              className="itz-btn-gold w-full !py-3 !text-xs shadow-sm"
             >
               {loginLoading ? 'Ingresando...' : 'Iniciar Sesión Supervisor'}
             </button>
@@ -380,33 +381,32 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
 
   // 2. Panel Principal del Supervisor
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 pb-16">
+    <div className="min-h-screen bg-[#F6F6F4] text-black pb-16">
       {/* Header Mobile */}
-      <header className="bg-gradient-to-r from-black via-neutral-900 to-black text-white shadow-lg sticky top-0 z-30">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 bg-white rounded-xl p-1 flex items-center justify-center shadow">
-              <ShieldCheck className="w-6 h-6 text-amber-800" />
-            </div>
-            <div>
+      <header className="bg-black text-white border-b-[3px] border-[#FEC926] shadow-lg sticky top-0 z-30">
+        <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center space-x-3 min-w-0">
+            <ItzLogo variant="blanco" className="h-7 shrink-0" alt="ITZ Oil & Gas" />
+            <div className="h-6 w-px bg-white/15 shrink-0 hidden sm:block" />
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="text-sm font-black">Supervisión TI</h1>
-                <span className="text-[9px] bg-amber-700/40 text-amber-200 px-1.5 py-0.2 rounded font-mono font-bold uppercase">
-                  PWA Supervisor
+                <h1 className="text-sm font-extrabold tracking-tight truncate">Supervisión TI</h1>
+                <span className="text-[9px] bg-[#FEC926]/15 text-[#FEC926] border border-[#FEC926]/30 px-1.5 py-0.5 rounded font-mono font-bold uppercase shrink-0">
+                  PWA
                 </span>
               </div>
-              <p className="text-[11px] text-amber-200 font-medium">
+              <p className="text-[11px] text-neutral-400 font-medium truncate">
                 {currentUser?.nombre || 'Coordinador TI'}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {onOpenQrScanner && (
               <button
                 type="button"
                 onClick={onOpenQrScanner}
-                className="px-2.5 py-1.5 bg-white text-amber-950 hover:bg-amber-50 rounded-lg text-xs font-black flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"
+                className="px-3 py-1.5 bg-[#FEC926] text-black hover:bg-[#E5B217] rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition focus-visible:ring-2 focus-visible:ring-white outline-none"
                 title="Escanear QR"
               >
                 <QrCode className="w-4 h-4" />
@@ -415,14 +415,14 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             )}
             <button
               onClick={fetchDashboardData}
-              className="p-1.5 bg-white/15 hover:bg-white/25 rounded-lg transition"
+              className="p-2 bg-white/10 hover:bg-white/20 rounded-xl transition"
               title="Refrescar"
             >
               <Clock className="w-4 h-4" />
             </button>
             <button
               onClick={onLogout}
-              className="p-1.5 bg-red-500/80 hover:bg-red-600 text-white rounded-lg transition"
+              className="p-2 bg-red-600/90 hover:bg-red-600 text-white rounded-xl transition"
               title="Cerrar sesión"
             >
               <LogOut className="w-4 h-4" />
@@ -431,34 +431,34 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         </div>
 
         {/* Pestañas */}
-        <div className="max-w-3xl mx-auto px-4 flex border-t border-amber-600/40 overflow-x-auto">
-          <button onClick={() => setActiveTab('tablero')} className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold border-b-2 ${activeTab === 'tablero' ? 'border-white text-white' : 'border-transparent text-amber-200'}`}>Tablero</button>
+        <div className="max-w-4xl mx-auto px-4 flex border-t border-white/10 overflow-x-auto">
+          <button onClick={() => setActiveTab('tablero')} className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2.5 text-xs font-bold border-b-2 transition ${activeTab === 'tablero' ? 'border-[#FEC926] text-[#FEC926]' : 'border-transparent text-neutral-400 hover:text-white'}`}>Tablero</button>
           <button
             onClick={() => setActiveTab('aprobaciones')}
-            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
+            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2.5 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'aprobaciones'
-                ? 'border-white text-white'
-                : 'border-transparent text-amber-200 hover:text-white'
+                ? 'border-[#FEC926] text-[#FEC926]'
+                : 'border-transparent text-neutral-400 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1"><Inbox className="w-3.5 h-3.5" /> Aprobaciones ({pendientes.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('gestion')}
-            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
+            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2.5 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'gestion'
-                ? 'border-white text-white'
-                : 'border-transparent text-amber-200 hover:text-white'
+                ? 'border-[#FEC926] text-[#FEC926]'
+                : 'border-transparent text-neutral-400 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1"><CheckSquare className="w-3.5 h-3.5" /> Tickets / Preventivos</span>
           </button>
           <button
             onClick={() => setActiveTab('metricas')}
-            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2 text-xs font-bold text-center border-b-2 transition ${
+            className={`flex-1 shrink-0 whitespace-nowrap px-3 py-2.5 text-xs font-bold text-center border-b-2 transition ${
               activeTab === 'metricas'
-                ? 'border-white text-white'
-                : 'border-transparent text-amber-200 hover:text-white'
+                ? 'border-[#FEC926] text-[#FEC926]'
+                : 'border-transparent text-neutral-400 hover:text-white'
             }`}
           >
             <span className="inline-flex items-center justify-center gap-1"><BarChart3 className="w-3.5 h-3.5" /> Métricas SLA</span>
@@ -472,15 +472,13 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             role={statusBanner.type === 'resolved' ? 'alert' : 'status'}
             className={`sticky top-20 z-20 rounded-2xl border-2 p-3.5 shadow-md flex items-center justify-between gap-3 ${
               statusBanner.type === 'resolved'
-                ? 'border-amber-600 bg-amber-50 text-amber-950'
-                : statusBanner.type === 'new'
-                  ? 'border-amber-400 bg-amber-50 text-amber-950'
-                  : 'border-amber-600 bg-amber-50 text-amber-950'
+                ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                : 'border-[#FEC926] bg-[#FFF9E6] text-black'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className={`p-2 rounded-xl shrink-0 ${
-                statusBanner.type === 'resolved' ? 'bg-amber-800 text-white' : statusBanner.type === 'new' ? 'bg-amber-500 text-slate-900' : 'bg-[#1c1917] text-white'
+                statusBanner.type === 'resolved' ? 'bg-emerald-600 text-white' : 'bg-black text-[#FEC926]'
               }`}>
                 <BellRing className="w-4 h-4" />
               </div>
@@ -514,11 +512,11 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
         {activeTab === 'tablero' && <TicketsManagementView token={token} currentUser={currentUser} />}
         {activeTab === 'gestion' && (
-          <div className="flex rounded-xl border border-amber-200 bg-white p-1 shadow-sm">
-            <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-amber-800 text-white shadow-sm' : 'text-slate-600 hover:bg-amber-50'}`}>
+          <div className="flex rounded-2xl border border-[#E5E5E2] bg-white p-1.5 shadow-xs">
+            <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100'}`}>
               <CheckSquare className="mr-1 inline w-3.5 h-3.5" /> Tickets
             </button>
-            <button onClick={() => setGestionTab('preventivos')} className={`flex-1 rounded-lg px-3 py-2 text-xs font-bold transition ${gestionTab === 'preventivos' ? 'bg-amber-800 text-white shadow-sm' : 'text-slate-600 hover:bg-amber-50'}`}>
+            <button onClick={() => setGestionTab('preventivos')} className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition ${gestionTab === 'preventivos' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100'}`}>
               <Calendar className="mr-1 inline w-3.5 h-3.5" /> Preventivos
             </button>
           </div>
@@ -540,7 +538,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
               <div className="text-center py-12 text-slate-400 text-xs">Cargando bandeja...</div>
             ) : pendientes.length === 0 ? (
               <div className="bg-white rounded-2xl p-8 text-center text-slate-400 space-y-2 border border-slate-200">
-                <CheckCircle className="w-10 h-10 mx-auto text-[#c68a1d]" />
+                <CheckCircle className="w-10 h-10 mx-auto text-emerald-600" />
                 <h3 className="font-bold text-slate-700 text-sm">¡Bandeja al día!</h3>
                 <p className="text-xs">No hay tickets pendientes de aprobación.</p>
               </div>
@@ -611,7 +609,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                         setAsignPrioridad(tck.prioridad || 'media');
                         if (tecnicosList.length > 0) setSelectedTecnicoId(String(tecnicosList[0].id));
                       }}
-                      className="px-4 py-1.5 bg-amber-800 hover:bg-amber-800 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5"
+                      className="itz-btn-gold !py-2 !px-4 !text-xs shadow-sm"
                     >
                       <UserCheck className="w-3.5 h-3.5" />
                       <span>Aprobar y Asignar Técnico</span>
@@ -634,7 +632,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 </h2>
                 <p className="mt-1 text-[11px] text-slate-500">Selecciona el usuario, su equipo asignado, día y hora de 09:00 a 16:00.</p>
               </div>
-              <button onClick={() => openNewPreventiveSchedule()} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-800 px-3 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-amber-800">
+              <button onClick={() => openNewPreventiveSchedule()} className="itz-btn-gold !py-2.5 !px-3.5 !text-xs shadow-sm">
                 <Calendar className="w-4 h-4" /> Programar preventivo
               </button>
             </div>
@@ -676,12 +674,12 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                     </div>
 
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                         tck.estado === 'en_proceso'
-                          ? 'bg-amber-100 text-amber-950'
+                          ? 'bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D]'
                           : ['resuelto', 'cerrado'].includes(tck.estado)
-                          ? 'bg-amber-100 text-amber-950'
-                          : 'bg-amber-100 text-amber-950'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-neutral-100 text-black border border-neutral-200'
                       }`}
                     >
                       {ticketBoardLabel(tck.estado)}
@@ -696,21 +694,21 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         {activeTab === 'metricas' && stats && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-slate-400 uppercase">Total Tickets</span>
-                <span className="text-2xl font-black text-slate-800">{stats.total || 0}</span>
+              <div className="itz-card p-4 text-center">
+                <span className="block text-[11px] font-bold text-neutral-500 uppercase tracking-wider">Total Tickets</span>
+                <span className="text-2xl font-extrabold text-black tabular-nums">{stats.total || 0}</span>
               </div>
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-amber-500 uppercase">Asignados</span>
-                <span className="text-2xl font-black text-amber-600">{Number(stats.abiertos || 0) + Number(stats.asignados || 0)}</span>
+              <div className="itz-card p-4 text-center">
+                <span className="block text-[11px] font-bold text-[#8A6500] uppercase tracking-wider">Asignados</span>
+                <span className="text-2xl font-extrabold text-[#8A6500] tabular-nums">{Number(stats.abiertos || 0) + Number(stats.asignados || 0)}</span>
               </div>
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-[#c68a1d] uppercase">En Proceso</span>
-                <span className="text-2xl font-black text-amber-800">{stats.en_proceso || 0}</span>
+              <div className="itz-card p-4 text-center">
+                <span className="block text-[11px] font-bold text-black uppercase tracking-wider">En Proceso</span>
+                <span className="text-2xl font-extrabold text-black tabular-nums">{stats.en_proceso || 0}</span>
               </div>
-              <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
-                <span className="block text-[11px] font-bold text-[#c68a1d] uppercase">Cerrados</span>
-                <span className="text-2xl font-black text-amber-800">{Number(stats.resueltos || 0) + Number(stats.cerrados || 0)}</span>
+              <div className="itz-card p-4 text-center">
+                <span className="block text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Cerrados</span>
+                <span className="text-2xl font-extrabold text-emerald-700 tabular-nums">{Number(stats.resueltos || 0) + Number(stats.cerrados || 0)}</span>
               </div>
             </div>
 
@@ -805,7 +803,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                   type="button"
                   disabled={assigning}
                   onClick={handleConfirmAssign}
-                  className="flex-1 py-2 bg-amber-800 hover:bg-amber-800 text-white font-bold rounded-xl text-xs shadow-md transition"
+                  className="itz-btn-gold flex-1 !py-2 !text-xs shadow-sm"
                 >
                   {assigning ? 'Asignando...' : 'Aprobar'}
                 </button>

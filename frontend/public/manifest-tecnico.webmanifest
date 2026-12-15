@@ -1,14 +1,14 @@
 {
   "id": "/sistemaqr-tecnico",
-  "name": "Sistema QR ITZ · Técnico",
-  "short_name": "QR Técnico",
-  "description": "Atención de tickets y escaneo de equipos para técnicos",
+  "name": "ITZ Oil & Gas · Técnico TI",
+  "short_name": "ITZ Técnico",
+  "description": "Atención de tickets y escaneo de equipos para técnicos ITZ Oil & Gas",
   "start_url": "/tecnico",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#ffffff",
-  "theme_color": "#1d4ed8",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/icons/icon-tecnico.svg",

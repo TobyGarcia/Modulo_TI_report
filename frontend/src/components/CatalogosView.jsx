@@ -294,7 +294,7 @@ export default function CatalogosView({ token }) {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl shadow-sm border">
         <div className="flex items-center space-x-3">
           <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-            <FolderTree className="w-7 h-7 text-[#c68a1d]" />
+            <FolderTree className="w-7 h-7 text-[#8A6500]" />
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Catálogos del Sistema</h1>
@@ -309,7 +309,7 @@ export default function CatalogosView({ token }) {
           className="p-2.5 bg-white border rounded-xl hover:bg-amber-50 text-gray-700 hover:text-black transition self-start sm:self-auto"
           title="Recargar Catálogos"
         >
-          <RefreshCw className="w-4 h-4 text-[#c68a1d]" />
+          <RefreshCw className="w-4 h-4 text-[#8A6500]" />
         </button>
       </div>
 
@@ -334,7 +334,7 @@ export default function CatalogosView({ token }) {
           onClick={() => setActiveSubTab('tipos')}
           className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeSubTab === 'tipos'
-              ? 'bg-[#e6b520] text-black shadow-sm'
+              ? 'bg-[#FEC926] text-black shadow-sm'
               : 'bg-white text-gray-600 hover:bg-gray-100 border'
           }`}
         >
@@ -346,7 +346,7 @@ export default function CatalogosView({ token }) {
           onClick={() => setActiveSubTab('empresas')}
           className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeSubTab === 'empresas'
-              ? 'bg-[#e6b520] text-black shadow-sm'
+              ? 'bg-[#FEC926] text-black shadow-sm'
               : 'bg-white text-gray-600 hover:bg-gray-100 border'
           }`}
         >
@@ -358,7 +358,7 @@ export default function CatalogosView({ token }) {
           onClick={() => setActiveSubTab('bases')}
           className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeSubTab === 'bases'
-              ? 'bg-[#e6b520] text-black shadow-sm'
+              ? 'bg-[#FEC926] text-black shadow-sm'
               : 'bg-white text-gray-600 hover:bg-gray-100 border'
           }`}
         >
@@ -370,7 +370,7 @@ export default function CatalogosView({ token }) {
           onClick={() => setActiveSubTab('areas')}
           className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeSubTab === 'areas'
-              ? 'bg-[#e6b520] text-black shadow-sm'
+              ? 'bg-[#FEC926] text-black shadow-sm'
               : 'bg-white text-gray-600 hover:bg-gray-100 border'
           }`}
         >
@@ -382,7 +382,7 @@ export default function CatalogosView({ token }) {
           onClick={() => setActiveSubTab('procedimientos')}
           className={`flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
             activeSubTab === 'procedimientos'
-              ? 'bg-[#e6b520] text-black shadow-sm'
+              ? 'bg-[#FEC926] text-black shadow-sm'
               : 'bg-white text-gray-600 hover:bg-gray-100 border'
           }`}
         >
@@ -393,7 +393,7 @@ export default function CatalogosView({ token }) {
 
       {loading ? (
         <div className="bg-white p-12 rounded-2xl border text-center text-gray-500">
-          <div className="w-8 h-8 border-4 border-[#e6b520] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+          <div className="w-8 h-8 border-4 border-[#FEC926] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
           Cargando catálogos...
         </div>
       ) : (
@@ -401,7 +401,7 @@ export default function CatalogosView({ token }) {
           {/* Formulario de Alta a la Izquierda */}
           <div className="bg-white p-6 rounded-2xl shadow-sm border space-y-4 md:col-span-1 h-fit">
             <h3 className="font-bold text-gray-900 text-sm flex items-center space-x-2">
-              <Plus className="w-4 h-4 text-[#c68a1d]" />
+              <Plus className="w-4 h-4 text-[#8A6500]" />
               <span>
                 {activeSubTab === 'tipos' && 'Añadir Categoría de Equipo'}
                 {activeSubTab === 'empresas' && 'Añadir Nueva Empresa'}
@@ -456,7 +456,7 @@ export default function CatalogosView({ token }) {
                 </div>
                 <button
                   type="submit"
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#FEC926] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Guardar Categoría</span>
@@ -486,7 +486,7 @@ export default function CatalogosView({ token }) {
                 </div>
                 <button
                   type="submit"
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#FEC926] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Guardar Empresa</span>
@@ -509,7 +509,7 @@ export default function CatalogosView({ token }) {
                 </div>
                 <button
                   type="submit"
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#FEC926] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Guardar Base / Ciudad</span>
@@ -532,7 +532,7 @@ export default function CatalogosView({ token }) {
                 </div>
                 <button
                   type="submit"
-                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
+                  className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#FEC926] font-bold rounded-xl text-xs shadow transition border border-amber-900/40"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Guardar Área</span>
@@ -563,7 +563,7 @@ export default function CatalogosView({ token }) {
                   </select>
                 </div>
                 <p className="rounded-xl bg-amber-50 p-3 text-[11px] text-amber-900">Después puedes asociar el procedimiento a una receta de insumos en Mantenimientos.</p>
-                <button type="submit" className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#e6b520] font-bold rounded-xl text-xs shadow transition border border-amber-900/40">
+                <button type="submit" className="w-full flex items-center justify-center space-x-2 py-2.5 bg-black hover:bg-neutral-800 text-[#FEC926] font-bold rounded-xl text-xs shadow transition border border-amber-900/40">
                   <Plus className="w-4 h-4" />
                   <span>Guardar Procedimiento</span>
                 </button>
@@ -759,7 +759,7 @@ export default function CatalogosView({ token }) {
 
             <div className="flex gap-3 border-t pt-4">
               <button type="button" onClick={() => setEditingCatalog(null)} className="flex-1 rounded-xl bg-gray-100 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-200">Cancelar</button>
-              <button type="submit" disabled={savingEdit} className="flex-1 rounded-xl bg-black py-2.5 text-sm font-bold text-[#e6b520] hover:bg-neutral-800 disabled:opacity-60">{savingEdit ? 'Guardando...' : 'Guardar cambios'}</button>
+              <button type="submit" disabled={savingEdit} className="flex-1 rounded-xl bg-black py-2.5 text-sm font-bold text-[#FEC926] hover:bg-neutral-800 disabled:opacity-60">{savingEdit ? 'Guardando...' : 'Guardar cambios'}</button>
             </div>
           </form>
         </div>

@@ -195,7 +195,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                 value={selectedEmployeeId}
                 onChange={(e) => setSelectedEmployeeId(e.target.value)}
                 required={!isNewEmployee}
-                className="w-full bg-white border border-gray-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                className="w-full bg-white border border-gray-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
               >
                 <option value="">-- Seleccionar de la lista --</option>
                 {employees.map(emp => (
@@ -221,7 +221,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                   onChange={(e) => setNewEmployeeData({ ...newEmployeeData, nombre: e.target.value })}
                   placeholder="Ej. Juan Pérez García"
                   required={isNewEmployee}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
                 />
               </div>
 
@@ -233,7 +233,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                     value={newEmployeeData.area}
                     onChange={(e) => setNewEmployeeData({ ...newEmployeeData, area: e.target.value })}
                     placeholder="Ej. Operaciones"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
+                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
                   />
                 </div>
 
@@ -245,7 +245,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
                     value={newEmployeeData.empresa}
                     onChange={(e) => setNewEmployeeData({ ...newEmployeeData, empresa: e.target.value })}
                     placeholder="Ej. ITZ OIL & GAS"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
+                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
                   />
                   <datalist id="assignment-companies-list">
                     {companies.map(company => <option key={company.id} value={company.nombre} />)}
@@ -263,7 +263,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               placeholder="Ej. Se entrega con cargador original, funda y mouse."
-              className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-600 outline-none"
+              className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
             />
           </div>
 
@@ -286,7 +286,7 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 py-2.5 px-4 bg-[#1c1917] hover:bg-[#1c1917] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5"
+              className="flex-1 py-2.5 px-4 bg-black hover:bg-neutral-800 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5"
             >
               {submitting ? (
                 <span>Procesando...</span>

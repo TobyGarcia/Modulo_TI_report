@@ -11,6 +11,7 @@ import UnassignmentModal from './UnassignmentModal';
 import BajaModal from './BajaModal';
 import { generarReportePDF, generarFormatoAsignacionPDF, generarFormatoDesasignacionPDF, generarFormatoBajaPDF } from '../utils/pdfGenerator';
 import { useDialog } from './ui/DialogProvider';
+import ItzLogo from './ui/ItzLogo';
 
 export default function ScanResultView({ equipmentId, token, onLogout, currentUser, onBack, onResolveTicket, ticketFolio, ticketId }) {
   const dialog = useDialog();
@@ -157,10 +158,10 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F6F4] p-4">
         <div className="text-center space-y-3">
-          <div className="w-12 h-12 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-          <p className="text-gray-600 font-medium">Validando autorización de TI y cargando equipo...</p>
+          <div className="w-12 h-12 border-4 border-[#FEC926] border-t-black rounded-full animate-spin mx-auto"></div>
+          <p className="text-neutral-600 font-semibold text-sm">Validando autorización de TI y cargando equipo...</p>
         </div>
       </div>
     );
@@ -168,15 +169,15 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
 
   if (error || !equipo) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-100 p-4">
-        <div className="bg-white rounded-2xl p-6 shadow-xl text-center max-w-sm w-full space-y-4">
-          <AlertTriangle className="w-16 h-16 text-amber-500 mx-auto" />
-          <h2 className="text-xl font-bold text-gray-800">Acceso Restringido o No Encontrado</h2>
-          <p className="text-sm text-gray-600">{error || 'No se pudo cargar la información del equipo.'}</p>
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F6F4] p-4">
+        <div className="itz-card border-t-[4px] border-t-[#FEC926] p-6 shadow-xl text-center max-w-sm w-full space-y-4">
+          <AlertTriangle className="w-14 h-14 text-[#8A6500] mx-auto" />
+          <h2 className="text-xl font-extrabold text-black">Acceso Restringido o No Encontrado</h2>
+          <p className="text-sm text-neutral-600">{error || 'No se pudo cargar la información del equipo.'}</p>
           {onLogout && (
             <button
               onClick={onLogout}
-              className="mt-4 px-4 py-2 bg-[#1c1917] text-white font-semibold rounded-xl text-xs"
+              className="itz-btn-dark w-full !text-xs"
             >
               Volver a Iniciar Sesión
             </button>
@@ -207,7 +208,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
   const EquipmentIcon = equipmentProfile.icon;
 
   return (
-    <div className="min-h-screen bg-gray-100 p-4 sm:p-6 max-w-lg mx-auto space-y-4">
+    <div className="min-h-screen bg-[#F6F6F4] p-4 sm:p-6 max-w-lg mx-auto space-y-4">
       {/* Botón superior de Cerrar Sesión */}
       {onLogout && (
         <div className="flex justify-between items-center text-xs">
@@ -215,16 +216,16 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             {onBack && (
               <button
                 onClick={onBack}
-                className="px-2.5 py-1 bg-white text-amber-800 hover:text-amber-950 rounded-lg border font-semibold shadow-sm"
+                className="px-3 py-1.5 bg-white text-black hover:border-black rounded-xl border border-neutral-300 font-bold shadow-xs transition"
               >
                 ← {ticketId ? 'Volver al ticket' : 'Volver'}
               </button>
             )}
-            <span className="text-gray-500 font-semibold uppercase tracking-wider">Acceso Técnico TI</span>
+            <span className="text-neutral-500 font-bold uppercase tracking-wider">Acceso Técnico TI</span>
           </div>
           <button
             onClick={onLogout}
-            className="flex items-center space-x-1 text-red-600 hover:text-red-700 bg-white px-2.5 py-1 rounded-lg border font-semibold shadow-sm"
+            className="flex items-center space-x-1 text-red-700 hover:bg-red-50 bg-white px-3 py-1.5 rounded-xl border border-red-200 font-bold shadow-xs transition"
           >
             <LogOut className="w-3.5 h-3.5" />
             <span>Salir</span>
@@ -263,22 +264,22 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
           : 'Próximamente';
 
         return (
-          <div className="bg-amber-500 text-white rounded-2xl p-4 shadow-lg border-2 border-amber-300 animate-pulse space-y-2">
-            <div className="flex items-center space-x-2 font-bold text-sm">
+          <div className="bg-[#FEC926] text-black rounded-2xl p-4 shadow-lg border-2 border-black space-y-2">
+            <div className="flex items-center space-x-2 font-extrabold text-sm">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <span>¡ALERTA DE MANTENIMIENTO PROGRAMADO!</span>
             </div>
-            <p className="text-xs text-amber-100 leading-relaxed">
-              Este equipo tiene una cita agendada para el <strong className="text-white">{fechaDisplay}</strong> a las <strong className="text-white">{pendiente.hora_programada || 'Pendiente'}</strong> ({pendiente.turno || 'Matutino'}).
+            <p className="text-xs text-black/80 leading-relaxed">
+              Este equipo tiene una cita agendada para el <strong className="text-black">{fechaDisplay}</strong> a las <strong className="text-black">{pendiente.hora_programada || 'Pendiente'}</strong> ({pendiente.turno || 'Matutino'}).
             </p>
             <button
               onClick={() => {
                 setSelectedMaintenance(pendiente);
                 setIsReportModalOpen(true);
               }}
-              className="w-full mt-2 py-2 px-3 bg-white text-amber-900 font-bold rounded-xl text-xs shadow hover:bg-amber-100 flex items-center justify-center space-x-1.5 transition-colors"
+              className="itz-btn-dark w-full mt-2 !py-2 !text-xs !text-[#FEC926]"
             >
-              <CheckCircle className="w-4 h-4 text-amber-800" />
+              <CheckCircle className="w-4 h-4" />
               <span>Completar Mantenimiento Programado Ahora</span>
             </button>
           </div>
@@ -286,36 +287,39 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
       })()}
 
       {/* Tarjeta Ficha Móvil */}
-      <div className="bg-white rounded-2xl shadow-sm overflow-hidden border border-slate-200">
+      <div className="itz-card overflow-hidden">
         {/* Encabezado Principal */}
         <div className={`p-6 text-white text-center relative ${
-          isBaja ? 'bg-red-900' : 'bg-slate-900 border-b-4 border-amber-400'
+          isBaja ? 'bg-red-900 border-b-4 border-red-500' : 'bg-black border-b-4 border-[#FEC926]'
         }`}>
-          <EquipmentIcon className="w-12 h-12 mx-auto mb-2 opacity-90" />
-          <p className="text-amber-400 text-[10px] font-bold uppercase tracking-[0.18em]">{equipmentProfile.label}</p>
-          <h1 className="text-2xl font-bold font-mono tracking-tight break-all">{equipo.hostname || equipmentProfile.label}</h1>
-          <p className="text-slate-300 text-xs font-semibold uppercase tracking-wider mt-1 break-all">
+          <div className="flex justify-center mb-3">
+            <ItzLogo variant="blanco" className="h-6 opacity-90" alt="ITZ Oil & Gas" />
+          </div>
+          <EquipmentIcon className="w-11 h-11 mx-auto mb-2 text-[#FEC926]" />
+          <p className="text-[#FEC926] text-[10px] font-bold uppercase tracking-[0.2em]">{equipmentProfile.label}</p>
+          <h1 className="text-2xl font-extrabold font-mono tracking-tight break-all mt-0.5">{equipo.hostname || equipmentProfile.label}</h1>
+          <p className="text-neutral-300 text-xs font-semibold uppercase tracking-wider mt-1 break-all">
             Serial: {equipo.serial}
           </p>
-          <div className="inline-block mt-3 px-3 py-1 bg-white bg-opacity-20 rounded-full text-xs font-medium backdrop-blur-sm">
+          <div className="inline-block mt-3 px-3.5 py-1 bg-white/15 border border-white/15 rounded-full text-xs font-semibold backdrop-blur-sm">
             {equipo.marca} {equipo.modelo} {isBaja && '• [DADO DE BAJA]'}
           </div>
         </div>
 
         {/* Pestañas Rápidas: Info vs Historial */}
-        <div className="flex gap-1 p-1 m-3 rounded-2xl border border-slate-200 bg-white text-xs font-semibold">
+        <div className="flex gap-1.5 p-1.5 m-3 rounded-2xl border border-[#E5E5E2] bg-[#F6F6F4] text-xs font-bold">
           <button
             onClick={() => setActiveTab('info')}
-            className={`flex-1 rounded-xl py-3 text-center transition-colors ${
-              activeTab === 'info' ? 'bg-amber-400 text-slate-950' : 'text-slate-500 hover:bg-slate-50'
+            className={`flex-1 rounded-xl py-2.5 text-center transition-colors ${
+              activeTab === 'info' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:text-black'
             }`}
           >
             Ficha del Equipo
           </button>
           <button
             onClick={() => setActiveTab('history')}
-            className={`flex-1 rounded-xl py-3 text-center transition-colors flex items-center justify-center space-x-1 ${
-              activeTab === 'history' ? 'bg-amber-400 text-slate-950' : 'text-slate-500 hover:bg-slate-50'
+            className={`flex-1 rounded-xl py-2.5 text-center transition-colors flex items-center justify-center space-x-1 ${
+              activeTab === 'history' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:text-black'
             }`}
           >
             <History className="w-3.5 h-3.5" />
@@ -325,12 +329,12 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
 
         {/* PANEL 1: ACCIONES RÁPIDAS DE MANTENIMIENTO, ASIGNACIÓN Y BAJA */}
         {!isBaja ? (
-          <div className="p-4 pt-1 bg-white border-b border-slate-100 space-y-2">
+          <div className="p-4 pt-1 bg-white border-b border-[#E5E5E2] space-y-2">
             {/* Botón de Asignación / Desasignación según el Estado */}
             {!isAssigned ? (
               <button
                 onClick={() => setIsAssignmentModalOpen(true)}
-                className="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all"
+                className="itz-btn-outline w-full !py-3 !text-xs"
               >
                 <UserPlus className="w-4 h-4" />
                 <span>Asignar Equipo (Actualmente en Resguardo)</span>
@@ -338,7 +342,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             ) : (
               <button
                 onClick={() => setIsUnassignmentModalOpen(true)}
-                className="w-full py-3 px-4 bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all"
+                className="itz-btn-outline w-full !py-3 !text-xs"
               >
                 <ArrowRightLeft className="w-4 h-4" />
                 <span>Desasignar / Reasignar Equipo</span>
@@ -348,9 +352,9 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             <div className="flex gap-2">
               <button
                 onClick={() => setIsScheduleModalOpen(true)}
-                className="flex-1 py-2.5 px-3 bg-white hover:bg-slate-50 border border-slate-300 text-slate-900 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 transition-all"
+                className="itz-btn-outline flex-1 !py-2.5 !text-xs"
               >
-                <Calendar className="w-4 h-4 text-amber-700" />
+                <Calendar className="w-4 h-4 text-[#8A6500]" />
                 <span>Programar</span>
               </button>
 
@@ -359,7 +363,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
                   setSelectedMaintenance(null);
                   setIsReportModalOpen(true);
                 }}
-                className="flex-1 py-2.5 px-3 bg-amber-400 hover:bg-amber-500 text-slate-950 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 transition-all"
+                className="itz-btn-gold flex-1 !py-2.5 !text-xs shadow-sm"
               >
                 <Plus className="w-4 h-4" />
                 <span>Reporte</span>
@@ -369,7 +373,7 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             {onResolveTicket && (
               <button
                 onClick={onResolveTicket}
-                className="w-full py-2.5 px-3 bg-amber-800 hover:bg-amber-800 text-white rounded-xl text-xs font-bold shadow-md flex items-center justify-center space-x-2 transition-all"
+                className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm flex items-center justify-center space-x-2 transition-all"
               >
                 <CheckCircle className="w-4 h-4" />
                 <span>Completar ticket {ticketFolio || ''}</span>
@@ -379,9 +383,9 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
             {/* Botón Prominente de Baja de Equipos */}
             <button
               onClick={() => setIsBajaModalOpen(true)}
-                className="w-full py-2.5 px-3 bg-stone-100 hover:bg-stone-200 border border-amber-200 text-stone-800 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all"
+              className="w-full py-2.5 px-3 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all"
             >
-              <ShieldAlert className="w-4 h-4 text-stone-800" />
+              <ShieldAlert className="w-4 h-4 text-red-700" />
               <span>Dar de Baja Equipo (Acta R3PTI1)</span>
             </button>
           </div>
@@ -400,20 +404,20 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
               isBaja
                 ? 'bg-red-50 border-red-200'
                 : isAssigned
-                ? 'bg-amber-50/40 border-amber-100'
-                : 'bg-amber-50/50 border-amber-200'
+                ? 'bg-emerald-50/60 border-emerald-200'
+                : 'bg-[#FFF9E6] border-[#FCE48D]'
             }`}>
               <div className="flex justify-between items-center text-sm font-semibold">
-                <div className="flex items-center space-x-2 text-amber-950">
-                  <User className="w-4 h-4 text-amber-800" />
+                <div className="flex items-center space-x-2 text-black">
+                  <User className="w-4 h-4 text-[#8A6500]" />
                   <span>Estado del Equipo</span>
                 </div>
                 <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${
                   isBaja
                     ? 'bg-red-100 text-red-800 border border-red-300'
                     : isAssigned
-                    ? 'bg-amber-100 text-amber-950'
-                    : 'bg-amber-100 text-amber-950'
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                    : 'bg-[#FEC926] text-black'
                 }`}>
                   {isBaja ? 'DADO DE BAJA' : isAssigned ? 'ASIGNADO' : 'EN RESGUARDO'}
                 </span>
@@ -468,10 +472,10 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
               </div>
               <div className="flex justify-between items-center py-1">
                 <span className="text-gray-500 flex items-center space-x-1">
-                  <CheckCircle className="w-3.5 h-3.5 text-[#c68a1d]" />
+                  <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
                   <span>Estado Físico:</span>
                 </span>
-                <span className="font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">{equipo.estado_fisico || 'Excelente'}</span>
+                <span className="font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">{equipo.estado_fisico || 'Excelente'}</span>
               </div>
             </div>
           </div>
@@ -516,8 +520,8 @@ export default function ScanResultView({ equipmentId, token, onLogout, currentUs
           </div>
         )}
 
-        <div className="bg-gray-50 p-4 text-center border-t text-[11px] text-gray-400 font-mono">
-          Acceso Restringido • Exclusivo Personal TI
+        <div className="bg-black p-3.5 text-center border-t-2 border-[#FEC926] text-[11px] text-neutral-400 font-mono">
+          ITZ Oil &amp; Gas · Acceso Restringido TI
         </div>
       </div>
 

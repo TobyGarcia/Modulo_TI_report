@@ -373,19 +373,19 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       onClose={handleClose}
       titleId="qr-scanner-modal-title"
       overlayClassName="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-sm sm:p-4 overflow-y-auto animate-fade-in"
-      className="w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90dvh] overflow-y-auto bg-slate-950 text-white sm:rounded-3xl shadow-2xl sm:border border-slate-800"
+      className="w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90dvh] overflow-y-auto bg-black text-white sm:rounded-3xl shadow-2xl sm:border border-white/15"
     >
       {/* Encabezado */}
-      <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800 bg-slate-900/90">
+      <div className="flex items-center justify-between px-5 py-4 border-b-2 border-[#FEC926] bg-black">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400">
+          <div className="p-2 rounded-xl bg-[#FEC926]/15 text-[#FEC926] border border-[#FEC926]/30">
             <QrCode className="w-5 h-5" />
           </div>
           <div>
-            <h2 id="qr-scanner-modal-title" className="text-sm font-black tracking-tight text-white">
+            <h2 id="qr-scanner-modal-title" className="text-sm font-extrabold tracking-tight text-white">
               Escanear QR de Equipo
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] text-neutral-400">
               Apunta la cámara a la etiqueta del equipo
             </p>
           </div>
@@ -394,7 +394,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
           type="button"
           onClick={handleClose}
           aria-label="Cerrar escáner QR"
-          className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition focus-visible:ring-2 focus-visible:ring-amber-400 outline-none"
+          className="p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-white/10 transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
         >
           <X className="w-5 h-5" />
         </button>
@@ -415,10 +415,10 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
           {cameraState === 'active' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="w-52 h-52 relative">
-                <span className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-amber-400 rounded-tl-xl" />
-                <span className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-amber-400 rounded-tr-xl" />
-                <span className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-amber-400 rounded-bl-xl" />
-                <span className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-amber-400 rounded-br-xl" />
+                <span className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-[#FEC926] rounded-tl-xl" />
+                <span className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-[#FEC926] rounded-tr-xl" />
+                <span className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-[#FEC926] rounded-bl-xl" />
+                <span className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-[#FEC926] rounded-br-xl" />
               </div>
             </div>
           )}
@@ -433,7 +433,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
                   aria-label={torchEnabled ? 'Apagar linterna' : 'Encender linterna'}
                   className={`p-2.5 rounded-xl backdrop-blur-md border transition focus-visible:ring-2 focus-visible:ring-amber-400 outline-none ${
                     torchEnabled
-                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      ? 'bg-[#FEC926] text-black border-[#FEC926]'
                       : 'bg-black/60 text-white border-white/20 hover:bg-black/80'
                   }`}
                 >
@@ -476,7 +476,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
               <button
                 type="button"
                 onClick={() => startCamera(selectedDeviceId)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 transition focus-visible:ring-2 focus-visible:ring-amber-300 outline-none"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-xs font-extrabold text-black transition focus-visible:ring-2 focus-visible:ring-white outline-none"
               >
                 <Camera className="w-4 h-4" />
                 Permitir acceso a la cámara
@@ -500,7 +500,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
               <button
                 type="button"
                 onClick={() => startCamera(selectedDeviceId)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 transition focus-visible:ring-2 focus-visible:ring-amber-300 outline-none"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-xs font-extrabold text-black transition focus-visible:ring-2 focus-visible:ring-white outline-none"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Reintentar permiso

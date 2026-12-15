@@ -8,10 +8,10 @@ import {
 } from '../utils/ticketStats';
 
 const PRIORITY_BADGE = {
-  critica: 'bg-stone-200 text-stone-800 border-amber-200',
-  alta: 'bg-amber-100 text-amber-950 border-amber-200',
-  media: 'bg-amber-100 text-amber-800 border-amber-200',
-  baja: 'bg-slate-100 text-slate-700 border-slate-200',
+  critica: 'bg-red-50 text-red-700 border-red-200',
+  alta: 'bg-[#FFF9E6] text-[#8A6500] border-[#FCE48D]',
+  media: 'bg-neutral-100 text-black border-neutral-300',
+  baja: 'bg-neutral-50 text-neutral-600 border-neutral-200',
 };
 
 function StarRating({ value }) {
@@ -46,7 +46,7 @@ function TicketStatsBody({ ticket, compact = false }) {
     <div className="space-y-3 text-xs">
       {/* Metadata Badges */}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-950 border border-amber-200 capitalize">
+        <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 capitalize">
           {String(ticket.estado || 'cerrado').replace('_', ' ')}
         </span>
         <span className={`px-2 py-0.5 rounded-full font-bold border uppercase text-[10px] ${priorityClass}`}>
@@ -128,9 +128,9 @@ function TicketStatsBody({ ticket, compact = false }) {
             <span className="text-[10px] text-slate-500 font-semibold block">Atención</span>
             <span className="font-black text-slate-900">{formatDurationMinutes(stats.attentionMinutes)}</span>
           </div>
-          <div className="bg-[#1c1917] text-white rounded-lg p-2">
-            <span className="text-[10px] text-amber-200 font-semibold block">Total laboral</span>
-            <span className="font-black">{formatDurationMinutes(stats.totalBusinessMinutes)}</span>
+          <div className="bg-black text-white rounded-lg p-2">
+            <span className="text-[10px] text-[#FEC926] font-semibold block">Total laboral</span>
+            <span className="font-black tabular-nums">{formatDurationMinutes(stats.totalBusinessMinutes)}</span>
           </div>
         </div>
 
@@ -229,7 +229,7 @@ export default function ClosedTicketStatsModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
           >
             <X className="w-4 h-4" />
           </button>
@@ -246,7 +246,7 @@ export default function ClosedTicketStatsModal({
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-800 focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+          className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold text-slate-800 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
         >
           Cerrar
         </button>
@@ -279,7 +279,7 @@ export default function ClosedTicketStatsModal({
               onClick={onPin}
               title="Fijar ventana"
               aria-label="Fijar ventana de estadísticas"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-800 hover:bg-amber-50 transition focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-800 hover:bg-amber-50 transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
@@ -288,7 +288,7 @@ export default function ClosedTicketStatsModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar vista rápida"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition focus-visible:ring-2 focus-visible:ring-amber-600 outline-none"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
           >
             <X className="w-3.5 h-3.5" />
           </button>

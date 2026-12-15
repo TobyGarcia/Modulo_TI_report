@@ -348,7 +348,7 @@ export default function SalidasView({ token, currentUser }) {
         <div>
           <div className="flex items-center space-x-3">
             <div className="bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-              <ExternalLink className="w-6 h-6 text-[#c68a1d]" />
+              <ExternalLink className="w-6 h-6 text-[#8A6500]" />
             </div>
             <div>
               <h2 className="text-xl font-extrabold text-gray-900 tracking-tight">Salidas de Equipos Informáticos</h2>
@@ -359,7 +359,7 @@ export default function SalidasView({ token, currentUser }) {
 
         <button
           onClick={handleOpenAddModal}
-          className="flex items-center justify-center space-x-2 px-5 py-2.5 bg-[#e6b520] hover:bg-[#d0a11b] text-black font-bold text-sm rounded-xl transition shadow-md hover:shadow-lg border border-[#c68a1d]"
+          className="flex items-center justify-center space-x-2 px-5 py-2.5 bg-[#FEC926] hover:bg-[#E5B217] text-black font-bold text-sm rounded-xl transition shadow-md hover:shadow-lg border border-[#E5B217]"
         >
           <Plus className="w-4 h-4 text-black stroke-[3]" />
           <span>Nueva Solicitud de Salida</span>
@@ -375,7 +375,7 @@ export default function SalidasView({ token, currentUser }) {
             value={search}
             onChange={handleSearchChange}
             placeholder="Buscar por solicitante, serie, modelo, dept..."
-            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:ring-2 focus:ring-[#e6b520] focus:border-black focus:bg-white transition"
+            className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:ring-2 focus:ring-[#FEC926] focus:border-black focus:bg-white transition"
           />
         </div>
 
@@ -507,7 +507,7 @@ export default function SalidasView({ token, currentUser }) {
                           {/* Botón Descargar PDF Digital */}
                           <button
                             onClick={() => handleDownloadPDF(item, false)}
-                            className="flex items-center space-x-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition font-semibold text-[11px] shadow-sm"
+                            className="flex items-center space-x-1 px-2.5 py-1 bg-[#FEC926] hover:bg-[#E5B217] text-black rounded-lg transition font-semibold text-[11px] shadow-sm"
                             title="Descargar PDF Formato SGI R1PTI3"
                           >
                             <Download className="w-3.5 h-3.5" />
@@ -940,7 +940,7 @@ export default function SalidasView({ token, currentUser }) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-extrabold rounded-xl transition shadow-md disabled:opacity-50"
+                  className="px-5 py-2 bg-[#FEC926] hover:bg-[#E5B217] text-black font-extrabold rounded-xl transition shadow-md disabled:opacity-50"
                 >
                   {submitting ? 'Guardando...' : 'Guardar Solicitud'}
                 </button>

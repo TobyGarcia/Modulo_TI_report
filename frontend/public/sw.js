@@ -1,9 +1,10 @@
 // Service Worker para Sistema QR Multi-PWA
 // Incrementar este identificador en cada despliegue que cambie la interfaz.
 // Así las PWAs instaladas descartan los archivos de la versión anterior.
-const CACHE_NAME = 'sistemaqr-v10';
+const CACHE_NAME = 'sistemaqr-v11';
 const STATIC_ASSETS = [
   '/',
+  '/favicon.svg',
   '/manifest.webmanifest',
   '/manifest-tecnico.webmanifest',
   '/icons/icon-cliente.svg',

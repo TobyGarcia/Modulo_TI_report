@@ -638,7 +638,7 @@ export default function MaintenanceReportModal({
                   <span
                     className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                       isActive
-                        ? 'bg-[#1c1917] text-white'
+                        ? 'bg-black text-white'
                         : isCompleted
                           ? 'bg-amber-800 text-white'
                           : 'bg-slate-200 text-slate-600'
@@ -711,13 +711,13 @@ export default function MaintenanceReportModal({
                       placeholder="Filtrar por Hostname, Serial, Personal, Área, Marca..."
                       value={eqSearchFilter}
                       onChange={handleSearchFilterChange}
-                      className="w-full text-xs pl-8 pr-3 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs pl-8 pr-3 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                   <select
                     value={selectedEq?.id || ''}
                     onChange={handleSelectEquipment}
-                    className="w-full text-xs p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 font-medium focus:ring-2 focus:ring-amber-600"
+                    className="w-full text-xs p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 font-medium focus:ring-2 focus:ring-[#FEC926]"
                   >
                     {filteredEquipments.length === 0 ? (
                       <option value="">No se encontraron equipos con esa búsqueda</option>
@@ -763,7 +763,7 @@ export default function MaintenanceReportModal({
                     id="wizard-tipo-mantenimiento"
                     value={formData.tipo_mantenimiento}
                     onChange={(e) => { updateFormField('tipo_mantenimiento', e.target.value); updateFormField('receta_version_id', null); }}
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600 bg-white"
+                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#FEC926] bg-white"
                   >
                     <option value="preventivo">Preventivo</option>
                     <option value="correctivo">Correctivo</option>
@@ -780,7 +780,7 @@ export default function MaintenanceReportModal({
                     value={formData.area_responsable}
                     onChange={(e) => updateFormField('area_responsable', e.target.value)}
                     placeholder="Ej. Procura, Sistemas..."
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#FEC926]"
                   />
                 </div>
               </div>
@@ -797,7 +797,7 @@ export default function MaintenanceReportModal({
                     value={formData.empleado_responsable}
                     onChange={(e) => updateFormField('empleado_responsable', e.target.value)}
                     placeholder="Nombre del usuario que utiliza el equipo"
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#FEC926]"
                   />
                 </div>
 
@@ -812,7 +812,7 @@ export default function MaintenanceReportModal({
                       value={formData.tecnico_nombre}
                       onChange={(e) => updateFormField('tecnico_nombre', e.target.value)}
                       placeholder="Nombre técnico"
-                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                   <div>
@@ -825,7 +825,7 @@ export default function MaintenanceReportModal({
                       value={formData.tecnico_no_empleado}
                       onChange={(e) => updateFormField('tecnico_no_empleado', e.target.value)}
                       placeholder="Ej: TI-01"
-                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                 </div>
@@ -859,7 +859,7 @@ export default function MaintenanceReportModal({
                       <select
                         value={formData.checklist_estado?.[key] || ''}
                         onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [key]: e.target.value })}
-                        className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                        className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                       >
                         <option value="">Sin evaluar</option>
                         <option>OK</option>
@@ -881,7 +881,7 @@ export default function MaintenanceReportModal({
                       type="text"
                       value={formData.obs_procesador}
                       onChange={(e) => updateFormField('obs_procesador', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                   <div>
@@ -890,7 +890,7 @@ export default function MaintenanceReportModal({
                       type="text"
                       value={formData.obs_ram}
                       onChange={(e) => updateFormField('obs_ram', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                   <div>
@@ -899,7 +899,7 @@ export default function MaintenanceReportModal({
                       type="text"
                       value={formData.obs_storage}
                       onChange={(e) => updateFormField('obs_storage', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                   <div>
@@ -908,7 +908,7 @@ export default function MaintenanceReportModal({
                       type="text"
                       value={formData.obs_cargador}
                       onChange={(e) => updateFormField('obs_cargador', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                     />
                   </div>
                 </div>
@@ -923,7 +923,7 @@ export default function MaintenanceReportModal({
                       <select
                         value={formData.checklist_estado?.[label] || ''}
                         onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [label]: e.target.value })}
-                        className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                        className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                       >
                         <option value="">Sin evaluar</option>
                         <option>OK</option>
@@ -943,7 +943,7 @@ export default function MaintenanceReportModal({
                   value={formData.checklist_estado?.observaciones_fisicas || ''}
                   onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, observaciones_fisicas: e.target.value })}
                   placeholder="Ej. tecla floja, pantalla rayada o golpe en la carcasa"
-                  className="w-full text-xs p-2.5 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                  className="w-full text-xs p-2.5 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                 />
               </label>
             </div>
@@ -965,7 +965,7 @@ export default function MaintenanceReportModal({
                       updateFormField('trabajo_realizado', preset.acciones);
                     }
                   }}
-                  className="w-full text-xs p-2.5 rounded-xl border border-amber-300 font-bold bg-white text-amber-950 focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full text-xs p-2.5 rounded-xl border border-amber-300 font-bold bg-white text-amber-950 focus:ring-2 focus:ring-[#FEC926] outline-none"
                 >
                   <option value="">-- Seleccionar Tipo de Trabajo (Auto-llenar Acciones y Material) --</option>
                   {WORK_TYPES_PRESETS.map(preset => (
@@ -1124,7 +1124,7 @@ export default function MaintenanceReportModal({
                   value={formData.trabajo_realizado}
                   onChange={(e) => updateFormField('trabajo_realizado', e.target.value)}
                   placeholder="Detalle las acciones realizadas: limpieza física, depuración de sistema, cambio de piezas, formateo, etc."
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600 font-mono"
+                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926] font-mono"
                 />
               </div>
 
@@ -1138,7 +1138,7 @@ export default function MaintenanceReportModal({
                   value={formData.material_utilizado}
                   readOnly
                   placeholder="Ej: Alcohol Isopropílico, Pasta térmica, toallitas húmedas, hisopos..."
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white/80 focus:ring-2 focus:ring-amber-600 font-mono text-gray-700"
+                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white/80 focus:ring-2 focus:ring-[#FEC926] font-mono text-gray-700"
                 />
               </div>
 
@@ -1152,7 +1152,7 @@ export default function MaintenanceReportModal({
                   value={formData.observaciones_equipo}
                   onChange={(e) => updateFormField('observaciones_equipo', e.target.value)}
                   placeholder="Observaciones adicionales sobre el estado del equipo"
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-[#FEC926]"
                 />
               </div>
             </div>
@@ -1173,7 +1173,7 @@ export default function MaintenanceReportModal({
                     <button
                       type="button"
                       onClick={() => cameraInputRef.current?.click()}
-                      className="text-xs font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] px-3 py-1.5 rounded-lg border border-amber-600 flex items-center space-x-1 shadow-sm transition-colors"
+                      className="text-xs font-semibold text-white bg-black hover:bg-neutral-800 px-3 py-1.5 rounded-lg border border-amber-600 flex items-center space-x-1 shadow-sm transition-colors"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span>Tomar Foto (Cámara)</span>
@@ -1223,7 +1223,7 @@ export default function MaintenanceReportModal({
                     type="checkbox"
                     checked={formData.auto_programar_siguiente ?? true}
                     onChange={(e) => updateFormField('auto_programar_siguiente', e.target.checked)}
-                    className="mt-0.5 w-4 h-4 text-amber-800 rounded focus:ring-amber-600 border-gray-300"
+                    className="mt-0.5 w-4 h-4 text-amber-800 rounded focus:ring-[#FEC926] border-gray-300"
                   />
                   <div>
                     <span className="font-bold text-amber-950 block">
@@ -1318,7 +1318,7 @@ export default function MaintenanceReportModal({
                 key="wizard-next-btn"
                 type="button"
                 onClick={handleNext}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-xl shadow-sm flex items-center gap-1 transition-colors"
+                className="px-4 py-2 text-xs font-semibold text-white bg-black hover:bg-neutral-800 rounded-xl shadow-sm flex items-center gap-1 transition-colors"
               >
                 <span>Siguiente</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1328,7 +1328,7 @@ export default function MaintenanceReportModal({
                 key="wizard-submit-btn"
                 type="submit"
                 disabled={uploadingImage}
-                className="px-5 py-2 text-xs font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shadow-md flex items-center space-x-1.5 transition-colors"
+                className="px-5 py-2 text-xs font-semibold text-white bg-black hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shadow-md flex items-center space-x-1.5 transition-colors"
               >
                 <Check className="w-4 h-4" />
                 <span>{uploadingImage ? 'Procesando imagen...' : 'Guardar Reporte y Finalizar'}</span>
