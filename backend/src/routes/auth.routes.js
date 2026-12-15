@@ -4,11 +4,11 @@ const pool = require('../config/db');
 const { authenticateToken, issueAccessToken } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 const {
-  buildAzureAuthorizeUrl,
+  beginMicrosoftLogin,
   exchangeCodeForMicrosoftIdentity,
-  isAzureAuthConfigured,
-  resolveActiveUserByEmail
+  isAzureAuthConfigured
 } = require('../services/azure-auth.service');
+const { resolveEntraSession } = require('../services/entra-directory.service');
 
 const router = express.Router();
 
@@ -18,6 +18,7 @@ const loginRateLimit = createRateLimiter({
   max: 10,
   message: 'Demasiados intentos de inicio de sesión. Intenta nuevamente en unos minutos.'
 });
+const microsoftRateLimit = createRateLimiter({ windowMs: 60000, max: 120, message: 'Demasiados intentos de acceso Microsoft. Espera un minuto.' });
 
 router.post('/login', loginRateLimit, async (req, res) => {
   try {
@@ -43,6 +44,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
     if (!validPassword) {
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
+    if (user.employee_role === 'cliente' && process.env.ENABLE_LEGACY_CLIENT_PASSWORD !== 'true') return res.status(403).json({error:'Los solicitantes ingresan con su cuenta corporativa de Microsoft.'});
 
     // La versión queda ligada a las credenciales usadas para iniciar sesión.
     const payload = { id: user.id, username: user.username, role: user.employee_role, nombre: user.employee_nombre, empleado_id: user.empleado_id };
@@ -62,6 +64,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
 // POST /api/auth/cliente-pin - acceso de empleado desde la PWA de cliente.
 // El PIN nunca se guarda ni se devuelve: sólo se compara con su hash bcrypt.
 router.post('/cliente-pin', loginRateLimit, async (req, res) => {
+  if (process.env.ENABLE_LEGACY_CLIENT_PIN !== 'true') return res.status(410).json({error:'Ingresa al portal con tu cuenta corporativa de Microsoft.'});
   try {
     const pin = String(req.body?.pin || '').trim();
     if (!/^\d{4}$/.test(pin)) {
@@ -111,9 +114,10 @@ router.get('/microsoft/config', (req, res) => {
 });
 
 // GET /api/auth/microsoft/login - Inicia flujo OAuth2 hacia Microsoft Entra ID
-router.get('/microsoft/login', (req, res) => {
+router.get('/microsoft/login', microsoftRateLimit, async (req, res) => {
   try {
-    const url = buildAzureAuthorizeUrl({ returnTo: req.query?.returnTo });
+    const { url, browser } = await beginMicrosoftLogin(req.query?.returnTo);
+    res.cookie('entra_browser', browser, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 600000, path: '/api/auth/microsoft' });
     if (req.query?.mode === 'json') {
       return res.json({ url });
     }
@@ -124,11 +128,13 @@ router.get('/microsoft/login', (req, res) => {
 });
 
 // POST /api/auth/microsoft/exchange - Intercambia code/state por sesión JWT del sistema
-router.post('/microsoft/exchange', loginRateLimit, async (req, res) => {
+router.post('/microsoft/exchange', microsoftRateLimit, async (req, res) => {
   try {
     const { code, state } = req.body || {};
-    const identity = await exchangeCodeForMicrosoftIdentity({ code, state });
-    const session = await resolveActiveUserByEmail(identity.email);
+    const cookie = String(req.headers.cookie || '').split(';').map(v => v.trim()).find(v => v.startsWith('entra_browser='));
+    const identity = await exchangeCodeForMicrosoftIdentity({ code, state, browser: cookie?.slice('entra_browser='.length) });
+    const session = await resolveEntraSession(identity);
+    res.clearCookie('entra_browser', { path: '/api/auth/microsoft' });
     return res.json({
       message: 'Inicio de sesión con Microsoft exitoso',
       token: session.token,

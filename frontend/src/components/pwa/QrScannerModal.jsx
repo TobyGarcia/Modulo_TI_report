@@ -13,7 +13,7 @@ import {
 import Modal from '../ui/Modal';
 import { parseEquipmentQrPayload } from '../../utils/qrParser';
 
-export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
+export default function QrScannerModal({ isOpen, onClose, onScanSuccess, rawPayload = false }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -63,7 +63,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
 
   const handleDecodedValue = useCallback(
     (rawValue) => {
-      const equipmentId = parseEquipmentQrPayload(rawValue);
+      const equipmentId = rawPayload && typeof rawValue === 'string' && rawValue.trim().length <= 500 ? rawValue.trim() : parseEquipmentQrPayload(rawValue);
       if (equipmentId) {
         isActiveRef.current = false;
         stopStream();
@@ -79,7 +79,7 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess }) {
       }
       return false;
     },
-    [onScanSuccess, stopStream]
+    [onScanSuccess, stopStream, rawPayload]
   );
 
   const startCamera = useCallback(

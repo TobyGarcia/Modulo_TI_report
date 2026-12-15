@@ -257,38 +257,19 @@ export default function EquipmentList({
 
   const effectiveBaseUrl = getEffectiveBaseUrl();
 
-  const QR_HOSTNAME_REGEX = /^[A-Z]{6}[A-Z0-9]{2,12}$/;
-
   const validateQrEligibility = (equipo) => {
-    const tipoId = Number(equipo?.tipo_equipo_id || 0);
-    const tipoNombre = String(equipo?.tipo_equipo_nombre || equipo?.tipo_equipo || '').toLowerCase();
-    const isComputo =
-      tipoId === 1 ||
-      tipoId === 6 ||
-      (!tipoId && !tipoNombre) ||
-      /c[oó]mputo|servidor|nas|laptop|workstation/i.test(tipoNombre);
-    if (!isComputo) {
-      return { valid: false, reason: 'Sólo los equipos de cómputo pueden generar código QR.' };
-    }
-    const hostname = String(equipo?.hostname || '').trim().toUpperCase();
-    if (!QR_HOSTNAME_REGEX.test(hostname)) {
-      return {
-        valid: false,
-        reason: 'El Hostname debe tener 3 letras de empresa + 3 letras de ciudad + iniciales (ej. ITZCAMACHA).'
-      };
-    }
-    return { valid: true, hostname };
+    return Number.isSafeInteger(Number(equipo?.id)) && Number(equipo.id)>0
+      ? {valid:true} : {valid:false,reason:'Guarda el equipo antes de generar su QR.'};
   };
 
   const getQrUrlForEquipment = (equipo) => {
-    const hostname = String(equipo?.hostname || '').trim().toUpperCase();
-    return `${effectiveBaseUrl}/scan/${encodeURIComponent(hostname)}`;
+    return `${effectiveBaseUrl}/scan/${equipo.id}`;
   };
 
   const handleOpenQrModal = (equipo) => {
     const check = validateQrEligibility(equipo);
     if (!check.valid) {
-      dialog.alert(check.reason, { title: 'Hostname requerido para QR', variant: 'warning' });
+      dialog.alert(check.reason, { title: 'Equipo requerido para QR', variant: 'warning' });
       return;
     }
     setQrModalEquipo({ ...equipo, hostname: check.hostname });

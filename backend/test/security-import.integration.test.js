@@ -10,6 +10,7 @@ const bcrypt = require('bcryptjs');
 const { ensureDomainTables } = require('../src/services/equipment-domain.service');
 
 const databaseUrl = process.env.QR_TEST_DATABASE_URL;
+process.env.ENABLE_LEGACY_CLIENT_PIN = 'true'; // Explicit compatibility coverage; off in normal operation.
 test('seguridad e importación atómica con PostgreSQL local real', { skip: !databaseUrl && 'Configura QR_TEST_DATABASE_URL con una base desechable local sistema_qr_test' }, async t => {
   const parsed = new URL(databaseUrl);
   if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(parsed.hostname) || parsed.pathname !== '/sistema_qr_test') {

@@ -25,3 +25,10 @@ test('rechaza payloads inválidos o sin ID de equipo', () => {
   assert.equal(parseEquipmentQrPayload('/scan/abc'), null);
   assert.equal(parseEquipmentQrPayload('texto cualquiera'), null);
 });
+test('conserva etiquetas por hostname y acepta el identificador estable',()=>{
+  assert.equal(parseEquipmentQrPayload('https://soporte.invalid/scan/ITZCAMACHA'),'ITZCAMACHA');
+  assert.equal(parseEquipmentQrPayload('ITZCAMACHA'),'ITZCAMACHA');
+  assert.equal(parseEquipmentQrPayload('EQ:42'),'42');
+  assert.equal(parseEquipmentQrPayload('javascript://host/scan/42'),null);
+  assert.equal(parseEquipmentQrPayload('9007199254740993'),null);
+});

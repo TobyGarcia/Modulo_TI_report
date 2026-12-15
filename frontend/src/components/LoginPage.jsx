@@ -318,7 +318,7 @@ export default function LoginPage({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-neutral-950 dark:bg-neutral-950 hover:bg-neutral-800 dark:hover:bg-neutral-800 text-white dark:text-white text-xs font-bold shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c68a1d]"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-[#fec827]" aria-hidden="true" />
-                  <span>Mesa de Ayuda (PIN)</span>
+                  <span>Mesa de Ayuda con Microsoft</span>
                 </button>
               </div>
             )}

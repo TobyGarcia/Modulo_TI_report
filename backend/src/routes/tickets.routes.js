@@ -10,7 +10,30 @@ const { sendTransactionalEmail, getTicketEmailLogs } = require('../services/emai
 
 const router = express.Router();
 
+// New tickets have one transactional workflow. Legacy endpoints cannot bypass
+// QR validation, assignment rules, closure snapshots or optional surveys.
+router.use(async (req,res,next) => {
+  if (req.method === 'POST' && req.path === '/') return authenticateToken(req,res,()=>authorizeRoles('cliente')(req,res,()=>res.status(409).json({ error: 'Crea la solicitud mediante /api/mesa/tickets.' })));
+  if (!['POST','PUT','PATCH','DELETE'].includes(req.method)) return next();
+  const match = req.path.match(/^\/(?:cliente\/|reportes\/)?(\d+)\//);
+  if (!match || req.path.endsWith('/mensajes')) return next();
+  const guard = async () => {
+    if (req.user?.role === 'cliente' && !req.path.endsWith('/calificar')) return res.status(403).json({error:'No tienes permisos para realizar esta acción'});
+    if (/\/(aprobar-asignar|rechazar)$/.test(req.path) && !['admin','supervisor'].includes(req.user?.role)) return res.status(403).json({error:'No tienes permisos para realizar esta acción'});
+    if (/\/(reasignar|regenerar)$/.test(req.path) && req.user?.role !== 'admin') return res.status(403).json({error:'No tienes permisos para realizar esta acción'});
+    if (/^\/cliente\//.test(req.path) && req.user?.role !== 'cliente') return res.status(403).json({error:'No tienes permisos para realizar esta acción'});
+    try {
+      const result = await pool.query("SELECT to_jsonb(t)->>'workflow_version' AS workflow_version FROM tickets_mantenimiento t WHERE id=$1", [Number(match[1])]);
+      if (Number(result.rows[0]?.workflow_version) === 2) return res.status(409).json({ error: 'Usa el flujo actualizado de Mesa de tickets.' });
+      next();
+    } catch (error) { res.status(503).json({ error: 'No fue posible validar el flujo del ticket.' }); }
+  };
+  if (/^\/\d+\/calificar$/.test(req.path) && !req.headers.authorization) return guard();
+  return authenticateToken(req,res,guard);
+});
+
 async function saveRatedTicketReport(client, ticketId, replace = false) {
+  if (replace) throw Object.assign(new Error('Los PDF históricos se conservan sin sobrescribir.'), { status: 409 });
   const result = await client.query(`
     SELECT t.*, e.hostname AS equipo_hostname, e.marca AS equipo_marca,
       e.modelo AS equipo_modelo, e.serial AS equipo_serial, b.nombre AS base_nombre
@@ -77,7 +100,7 @@ router.post('/reportes/:id/regenerar', authenticateToken, authorizeRoles('admin'
   } catch (err) {
     if (client) await client.query('ROLLBACK');
     console.error('Error al regenerar reporte de ticket:', err);
-    res.status(500).json({ error: 'No fue posible actualizar el reporte' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'No fue posible actualizar el reporte' });
   } finally {
     if (client) client.release();
   }
@@ -643,7 +666,7 @@ router.get('/stats/resumen', authenticateToken, authorizeRoles('admin', 'supervi
         COUNT(*) FILTER (WHERE estado = 'resuelto') as resueltos,
         COUNT(*) FILTER (WHERE estado = 'cerrado') as cerrados,
         COUNT(*) FILTER (WHERE estado = 'rechazado') as rechazados,
-        COUNT(*) FILTER (WHERE prioridad = 'critica' AND estado NOT IN ('resuelto', 'cerrado', 'rechazado')) as criticos_pendientes,
+        COUNT(*) FILTER (WHERE prioridad IN ('critica','urgente') AND estado NOT IN ('resuelto', 'cerrado', 'rechazado')) as criticos_pendientes,
         ROUND(AVG(calificacion_servicio) FILTER (WHERE calificacion_servicio IS NOT NULL), 1) as promedio_satisfaccion
       FROM tickets_mantenimiento;
     `;
@@ -979,7 +1002,7 @@ router.get('/mensajes/avisos', authenticateToken, authorizeRoles('admin', 'super
   if (after !== null && (!Number.isSafeInteger(after) || after < 0)) return res.status(400).json({ error: 'Cursor inválido' });
   if (req.user.role === 'cliente' && !req.user.empleado_id) return res.status(403).json({ error: 'Cuenta sin empleado vinculado' });
   try {
-    const scope = "($1 <> 'cliente' OR t.empleado_id = $2)";
+    const scope = "($1 <> 'cliente' OR t.empleado_id = $2 OR to_jsonb(t)->'creador_snapshot'->>'empleado_id' = $2::int::text)";
     if (after === null) {
       const result = await pool.query(`SELECT COALESCE(MAX(m.id), 0) AS cursor FROM mensajes_tickets m JOIN tickets_mantenimiento t ON t.id = m.ticket_id WHERE ${scope}`, [req.user.role, req.user.empleado_id || null]);
       return res.json({ cursor: Number(result.rows[0].cursor), mensajes: [] });
@@ -999,8 +1022,8 @@ async function canAccessMessages(user, ticketId) {
   }
   const result = await pool.query(`SELECT t.id FROM tickets_mantenimiento t
     LEFT JOIN usuarios u ON u.id = $2 LEFT JOIN empleados emp ON emp.id = u.empleado_id
-    WHERE t.id = $1 AND (($3 = 'cliente' AND t.empleado_id = $4)
-      OR ($3 = 'tecnico' AND (t.tecnico_id = $2 OR (t.estado = 'nuevo' AND t.base_id IS NOT NULL AND t.base_id = emp.base_id))))`,
+    WHERE t.id = $1 AND (($3 = 'cliente' AND (t.empleado_id = $4 OR (to_jsonb(t)->>'creador_id' = $2::int::text AND to_jsonb(t)->'creador_snapshot'->>'empleado_id' = $4::int::text)))
+      OR ($3 = 'tecnico' AND (t.tecnico_id = $2 OR (t.estado = 'nuevo' AND ((to_jsonb(t)->>'workflow_version')::int=2 OR (t.base_id IS NOT NULL AND t.base_id = emp.base_id))))))`,
     [ticketId, user.id, user.role, user.empleado_id || null]);
   return result.rows.length > 0;
 }

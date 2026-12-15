@@ -270,7 +270,7 @@ export default function App() {
       .then((data) => {
         const targetPath = typeof data.returnTo === 'string' && data.returnTo.startsWith('/') ? data.returnTo : '/';
         if (data.user?.role === 'cliente') {
-          window.history.replaceState({}, '', targetPath === '/' ? '/aplicacion' : targetPath);
+          window.history.replaceState({}, '', '/aplicacion');
         } else {
           window.history.replaceState({}, '', targetPath);
           const lower = targetPath.toLowerCase();

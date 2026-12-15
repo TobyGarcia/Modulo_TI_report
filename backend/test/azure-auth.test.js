@@ -1,295 +1,45 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const express = require('express');
-const jwt = require('jsonwebtoken');
-
-const pool = require('../src/config/db');
-const { JWT_SECRET } = require('../src/middleware/auth.middleware');
-const {
-  buildAzureAuthorizeUrl,
-  createSignedOAuthState,
-  exchangeCodeForMicrosoftIdentity,
-  isAzureAuthConfigured,
-  resolveActiveUserByEmail,
-  sanitizeReturnTo,
-  verifySignedOAuthState
-} = require('../src/services/azure-auth.service');
-const authRoutes = require('../src/routes/auth.routes');
-const { buildEc2EnvLines, formatComposeEnvValue, syncEc2EnvFile } = require('../../scripts/sync-ec2-env.cjs');
-
-function makeUnsignedJwt(payload) {
-  const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
-  return `${header}.${body}.fakesig`;
-}
-
-function withAzureEnv(overrides, fn) {
-  const keys = ['AZURE_TENANT_ID', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET', 'AZURE_REDIRECT_URI', 'AZURE_TENANT_DOMAIN', 'AZURE_SCOPES'];
-  const prev = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
-  for (const k of keys) {
-    if (overrides[k] === undefined) delete process.env[k];
-    else process.env[k] = overrides[k];
-  }
-  return Promise.resolve()
-    .then(fn)
-    .finally(() => {
-      for (const k of keys) {
-        if (prev[k] === undefined) delete process.env[k];
-        else process.env[k] = prev[k];
-      }
-    });
-}
-
-test('sanitizeReturnTo bloquea redirecciones externas y /auth/callback', () => {
-  assert.equal(sanitizeReturnTo('/tecnico'), '/tecnico');
-  assert.equal(sanitizeReturnTo('/scan/15?action=scan'), '/scan/15?action=scan');
-  assert.equal(sanitizeReturnTo('//evil.example/phish'), '/');
-  assert.equal(sanitizeReturnTo('https://evil.example'), '/');
-  assert.equal(sanitizeReturnTo('/auth/callback?code=1'), '/');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const crypto=require('node:crypto');
+const jwt=require('jsonwebtoken');
+const {sanitizeReturnTo,isAzureAuthConfigured,beginMicrosoftLogin,verifyMicrosoftToken,exchangeCodeForMicrosoftIdentity}=require('../src/services/azure-auth.service');
+const {config}=require('../src/services/entra-directory.service');
+const tenant='11111111-1111-4111-8111-111111111111', client='client-test';
+process.env.AZURE_TENANT_ID=tenant;process.env.AZURE_CLIENT_ID=client;process.env.AZURE_CLIENT_SECRET='test-only';process.env.AZURE_REDIRECT_URI='https://test.invalid/auth/callback';
+test('callback sólo vuelve a una ruta local segura',()=>{
+  for(const value of ['https://external.invalid','//external.invalid','/\\external.invalid','/auth/callback?code=x',null])assert.equal(sanitizeReturnTo(value),'/aplicacion');
+  assert.equal(sanitizeReturnTo('/tecnico'),'/tecnico');
 });
-
-test('isAzureAuthConfigured y buildAzureAuthorizeUrl validan configuración y state firmado', async () => {
-  await withAzureEnv({}, async () => {
-    assert.equal(isAzureAuthConfigured(), false);
-    assert.throws(() => buildAzureAuthorizeUrl({ returnTo: '/tecnico' }), { status: 503 });
-  });
-
-  await withAzureEnv(
-    {
-      AZURE_TENANT_ID: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-      AZURE_CLIENT_ID: '1fff21f5-0000-0000-0000-000000000003',
-      AZURE_CLIENT_SECRET: 'super-secret-value',
-      AZURE_REDIRECT_URI: 'https://it.itzamna.mx/auth/callback'
-    },
-    async () => {
-      assert.equal(isAzureAuthConfigured(), true);
-      const url = new URL(buildAzureAuthorizeUrl({ returnTo: '/supervisor' }));
-      assert.equal(url.origin, 'https://login.microsoftonline.com');
-      assert.equal(url.pathname, '/5982731c-2eb6-4989-a0db-2a598ff16b3a/oauth2/v2.0/authorize');
-      assert.equal(url.searchParams.get('client_id'), '1fff21f5-0000-0000-0000-000000000003');
-      assert.equal(url.searchParams.get('redirect_uri'), 'https://it.itzamna.mx/auth/callback');
-      assert.equal(url.searchParams.get('scope'), 'openid profile email');
-      const verified = verifySignedOAuthState(url.searchParams.get('state'));
-      assert.equal(verified.returnTo, '/supervisor');
-    }
-  );
+test('tenant concreto obligatorio y proveedor simulado imposible en producción',()=>{
+  assert.equal(isAzureAuthConfigured(),true);
+  process.env.AZURE_TENANT_ID='common';assert.equal(isAzureAuthConfigured(),false);process.env.AZURE_TENANT_ID=tenant;
+  process.env.ENTRA_TEST_PROVIDER_URL='http://127.0.0.1:9000';process.env.NODE_ENV='production';
+  assert.throws(config);delete process.env.ENTRA_TEST_PROVIDER_URL;process.env.NODE_ENV='test';
 });
-
-test('exchangeCodeForMicrosoftIdentity valida id_token, aud, tid, dominio y rechaza tokens ajenos', async () => {
-  await withAzureEnv(
-    {
-      AZURE_TENANT_ID: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-      AZURE_CLIENT_ID: '1fff21f5-0000-0000-0000-000000000003',
-      AZURE_CLIENT_SECRET: 'super-secret-value',
-      AZURE_REDIRECT_URI: 'https://it.itzamna.mx/auth/callback',
-      AZURE_TENANT_DOMAIN: 'itzamna.mx'
-    },
-    async () => {
-      const state = createSignedOAuthState('/tecnico');
-      const validIdToken = makeUnsignedJwt({
-        aud: '1fff21f5-0000-0000-0000-000000000003',
-        tid: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-        exp: Math.floor(Date.now() / 1000) + 600,
-        email: 'Usuario.TI@Itzamna.mx',
-        name: 'Usuario TI'
-      });
-
-      const identity = await exchangeCodeForMicrosoftIdentity({
-        code: 'auth-code-123',
-        state,
-        fetchImpl: async () => ({
-          ok: true,
-          status: 200,
-          json: async () => ({ id_token: validIdToken, access_token: 'ms-access' })
-        })
-      });
-      assert.deepEqual(identity, {
-        email: 'usuario.ti@itzamna.mx',
-        nombre: 'Usuario TI',
-        returnTo: '/tecnico'
-      });
-
-      const wrongAudToken = makeUnsignedJwt({
-        aud: 'otro-client-id',
-        tid: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-        exp: Math.floor(Date.now() / 1000) + 600,
-        email: 'usuario.ti@itzamna.mx'
-      });
-      await assert.rejects(
-        () =>
-          exchangeCodeForMicrosoftIdentity({
-            code: 'auth-code-123',
-            state,
-            fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id_token: wrongAudToken }) })
-          }),
-        { status: 401 }
-      );
-
-      const wrongDomainToken = makeUnsignedJwt({
-        aud: '1fff21f5-0000-0000-0000-000000000003',
-        tid: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-        exp: Math.floor(Date.now() / 1000) + 600,
-        email: 'externo@gmail.com'
-      });
-      await assert.rejects(
-        () =>
-          exchangeCodeForMicrosoftIdentity({
-            code: 'auth-code-123',
-            state,
-            fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id_token: wrongDomainToken }) })
-          }),
-        { status: 403 }
-      );
-    }
-  );
+test('inicio OIDC usa nonce, PKCE y state opaco con vínculo privado al navegador',async()=>{
+  let parameters;
+  const db={query:async(sql,p)=>{if(sql.startsWith('INSERT'))parameters=p;return {rows:[]};}};
+  const start=await beginMicrosoftLogin('/aplicacion',db),url=new URL(start.url);
+  assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.ok(url.searchParams.get('nonce'));
+  assert.equal(parameters[0],crypto.createHash('sha256').update(url.searchParams.get('state')).digest('base64url'));
+  assert.notEqual(parameters[1],start.browser);assert.ok(!start.url.includes(process.env.AZURE_CLIENT_SECRET));
+  assert.equal(url.searchParams.get('code_challenge'),crypto.createHash('sha256').update(parameters[3]).digest('base64url'));
 });
-
-test('resolveActiveUserByEmail emite JWT para cuentas activas y aprovisiona cliente sin PIN previo', async () => {
-  const adminDb = {
-    async query() {
-      return {
-        rows: [
-          {
-            id: 7,
-            username: 'jtovar',
-            empleado_id: 14,
-            session_version: 2,
-            employee_role: 'admin',
-            employee_nombre: 'Josué Tovar',
-            employee_email: 'jtovar@itzamna.mx',
-            user_email: 'jtovar@itzamna.mx'
-          }
-        ]
-      };
-    }
-  };
-  const adminSession = await resolveActiveUserByEmail('jtovar@itzamna.mx', adminDb);
-  const decodedAdmin = jwt.verify(adminSession.token, JWT_SECRET, {
-    algorithms: ['HS256'],
-    issuer: 'sistema-qr',
-    audience: 'sistema-qr-web'
-  });
-  assert.equal(decodedAdmin.id, 7);
-  assert.equal(decodedAdmin.role, 'admin');
-  assert.equal(decodedAdmin.session_version, 2);
-
-  let insertedClient = false;
-  const clientDb = {
-    async query(sql) {
-      if (sql.includes('FROM usuarios u')) return { rows: [] };
-      if (sql.includes('FROM empleados')) {
-        return {
-          rows: [
-            {
-              id: 22,
-              nombre: 'Ana Empleada',
-              email: 'ana@itzamna.mx',
-              area: 'Operaciones',
-              empresa: 'ITZ OIL & GAS',
-              puesto: 'Analista',
-              role: 'cliente'
-            }
-          ]
-        };
-      }
-      if (sql.includes('WHERE empleado_id = $1')) return { rows: [] };
-      if (sql.includes('INSERT INTO usuarios')) {
-        insertedClient = true;
-        return {
-          rows: [{ id: 88, username: 'cliente_22', empleado_id: 22, session_version: 1, user_email: 'ana@itzamna.mx' }]
-        };
-      }
-      throw new Error(`Consulta inesperada: ${sql}`);
-    }
-  };
-  const clientSession = await resolveActiveUserByEmail('ana@itzamna.mx', clientDb);
-  assert.equal(insertedClient, true);
-  assert.equal(clientSession.user.role, 'cliente');
-  assert.equal(clientSession.user.empleado_id, 22);
-
-  const missingDb = { async query() { return { rows: [] }; } };
-  await assert.rejects(() => resolveActiveUserByEmail('nadie@itzamna.mx', missingDb), { status: 403 });
+test('verifica firma RS256, emisor, audiencia, tenant, exp, iat y nonce',async()=>{
+  const {privateKey,publicKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048});
+  const issuer=`https://login.microsoftonline.com/${tenant}/v2.0`,jwks=`https://login.microsoftonline.com/${tenant}/keys`;
+  const fetchImpl=async url=>({ok:true,json:async()=>String(url).includes('openid-configuration')?{issuer,jwks_uri:jwks}:{keys:[{...publicKey.export({format:'jwk'}),kid:'signed-unit',use:'sig'}]}});
+  const claims={tid:tenant,oid:'22222222-2222-4222-8222-222222222222',nonce:'expected',iss:issuer,aud:client};
+  const sign=(changes={},options={})=>jwt.sign({...claims,...changes},privateKey,{algorithm:'RS256',keyid:'signed-unit',expiresIn:300,...options});
+  assert.equal((await verifyMicrosoftToken(sign(),'expected',fetchImpl)).tenant_id,tenant);
+  for(const changes of [{tid:'99999999-9999-4999-8999-999999999999'},{aud:'another'},{iss:'https://evil.invalid'},{nonce:'wrong'},{oid:'not-a-guid'}])await assert.rejects(verifyMicrosoftToken(sign(changes),'expected',fetchImpl));
+  await assert.rejects(verifyMicrosoftToken(sign({}, {expiresIn:-3600}),'expected',fetchImpl));
+  await assert.rejects(verifyMicrosoftToken(jwt.sign(claims,'known',{algorithm:'HS256'}),'expected',fetchImpl));
+  const forged=sign().split('.');forged[1]=Buffer.from(JSON.stringify({...claims,name:'Forged'})).toString('base64url');
+  await assert.rejects(verifyMicrosoftToken(forged.join('.'),'expected',fetchImpl));
 });
-
-test('rutas /api/auth/microsoft/* responden acorde a configuración y validan state', async () => {
-  const app = express();
-  app.use(express.json());
-  app.use('/api/auth', authRoutes);
-  const server = app.listen(0);
-  const originalQuery = pool.query;
-  try {
-    const base = `http://127.0.0.1:${server.address().port}`;
-    await withAzureEnv({}, async () => {
-      const cfg = await fetch(`${base}/api/auth/microsoft/config`).then((r) => r.json());
-      assert.equal(cfg.enabled, false);
-      const loginRes = await fetch(`${base}/api/auth/microsoft/login`, { redirect: 'manual' });
-      assert.equal(loginRes.status, 503);
-    });
-
-    await withAzureEnv(
-      {
-        AZURE_TENANT_ID: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-        AZURE_CLIENT_ID: '1fff21f5-0000-0000-0000-000000000003',
-        AZURE_CLIENT_SECRET: 'super-secret-value',
-        AZURE_REDIRECT_URI: 'https://it.itzamna.mx/auth/callback'
-      },
-      async () => {
-        const cfg = await fetch(`${base}/api/auth/microsoft/config`).then((r) => r.json());
-        assert.equal(cfg.enabled, true);
-        const loginRes = await fetch(`${base}/api/auth/microsoft/login?returnTo=/tecnico`, { redirect: 'manual' });
-        assert.equal(loginRes.status, 302);
-        assert.match(loginRes.headers.get('location') || '', /^https:\/\/login\.microsoftonline\.com\//);
-
-        const badExchange = await fetch(`${base}/api/auth/microsoft/exchange`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: 'abc', state: 'invalid-state' })
-        });
-        assert.equal(badExchange.status, 400);
-      }
-    );
-  } finally {
-    pool.query = originalQuery;
-    await new Promise((resolve) => server.close(resolve));
-  }
-});
-
-test('sync-ec2-env genera .env.ec2 desde app-env.json escapando signos $', () => {
-  assert.equal(formatComposeEnvValue('postgresql://u:p$Itz@127.0.0.1:5435/db'), "'postgresql://u:p$Itz@127.0.0.1:5435/db'");
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sync-ec2-'));
-  try {
-    const jsonPath = path.join(tmpDir, 'app-env.json');
-    const outPath = path.join(tmpDir, '.env.ec2');
-    fs.writeFileSync(
-      jsonPath,
-      JSON.stringify({
-        DATABASE_URL: 'postgresql://user:pass$Itzamna@127.0.0.1:5435/db',
-        DB_SSL: 'false',
-        JWT_SECRET: 'secret-jwt-value',
-        CORS_ORIGINS: 'https://it.itzamna.mx,http://localhost',
-        PUBLIC_QR_BASE_URL: 'https://it.itzamna.mx',
-        EMAIL_PROVIDER: 'brevo',
-        BREVO_API_KEY: 'xkeysib-test',
-        EMAIL_FROM: 'soporte@itzamna.mx',
-        EMAIL_FROM_NAME: 'Mesa de Ayuda TI',
-        AZURE_TENANT_ID: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
-        AZURE_CLIENT_ID: '1fff21f5-0000-0000-0000-000000000003',
-        AZURE_CLIENT_SECRET: 'secret-azure',
-        AZURE_REDIRECT_URI: 'https://it.itzamna.mx/auth/callback'
-      }),
-      'utf8'
-    );
-    syncEc2EnvFile({ jsonPath, outPath });
-    const written = fs.readFileSync(outPath, 'utf8');
-    assert.match(written, /^SITE_DOMAIN=it\.itzamna\.mx$/m);
-    assert.match(written, /^DATABASE_URL='postgresql:\/\/user:pass\$Itzamna@127\.0\.0\.1:5435\/db'$/m);
-    assert.match(written, /^CORS_ORIGINS=http:\/\/localhost$/m);
-    assert.match(written, /^EMAIL_PROVIDER=brevo$/m);
-    assert.match(written, /^AZURE_REDIRECT_URI=https:\/\/it\.itzamna\.mx\/auth\/callback$/m);
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
+test('state ausente, usado o de otro navegador no consulta Microsoft',async()=>{
+  const fetchImpl=()=>{throw new Error('No debe contactar el proveedor');};
+  await assert.rejects(exchangeCodeForMicrosoftIdentity({code:'c',state:'s',browser:'wrong',fetchImpl,db:{query:async()=>({rows:[]})}}),e=>e.status===400);
+  await assert.rejects(exchangeCodeForMicrosoftIdentity({code:'c',state:'s',fetchImpl}),e=>e.status===400);
 });

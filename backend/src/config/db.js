@@ -3,7 +3,10 @@ if (dns.setDefaultResultOrder) {
   dns.setDefaultResultOrder('ipv4first');
 }
 
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
+// Historical SQL timestamps are stored as UTC. Parsing them in the Windows or
+// Linux host timezone shifted the displayed dates by six hours.
+types.setTypeParser(1114, value => new Date(value.replace(' ', 'T') + 'Z'));
 
 const isProduction = process.env.NODE_ENV === 'production';
 const rawDatabaseUrl = process.env.DATABASE_URL;
@@ -83,6 +86,7 @@ if (forceSSL || (!disableSSL && !isDockerServiceHost && (isProduction || isRemot
   }
 }
 
+connectionConfig.options = `${process.env.PGOPTIONS || ''} -c timezone=UTC`.trim();
 const pool = new Pool(connectionConfig);
 
 pool.on('connect', () => {

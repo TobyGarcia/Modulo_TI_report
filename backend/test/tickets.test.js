@@ -17,6 +17,7 @@ require.cache[dbPath] = { id: dbPath, filename: dbPath, loaded: true, exports: {
   async query(sql, params) {
     const auth = sessionFixture(sql, params, { 7: { role: 'tecnico' }, 8: { role: 'tecnico' }, 9: { role: 'cliente', empleado_id: 42 }, 10: { role: 'admin' } }); if (auth) return auth;
     const q = sql.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (q.startsWith('select to_jsonb(t)')) return {rows:[{workflow_version:1}]};
     if (q === 'begin') { snapshot = { ...ticket }; return { rows: [] }; }
     if (q === 'commit') { snapshot = null; return { rows: [] }; }
     if (q === 'rollback') { if (snapshot) ticket = snapshot; snapshot = null; return { rows: [] }; }
@@ -111,12 +112,14 @@ test('sólo TI autorizado consulta y descarga los reportes', async () => {
   assert.match(response.headers.get('content-type'), /application\/pdf/);
   assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
 });
-test('el administrador puede regenerar un reporte existente sin alterar la calificación', async () => {
+test('conserva el PDF histórico e impide sobrescribirlo', async () => {
   reset('cerrado');
   assert.equal((await request('/reportes/1/regenerar', 'POST', admin)).status, 404);
   assert.equal((await request('/cliente/1/calificar', 'POST', cliente, { calificacion: 4 })).status, 200);
   assert.equal((await request('/reportes/1/regenerar', 'POST', tecnico)).status, 403);
-  assert.equal((await request('/reportes/1/regenerar', 'POST', admin)).status, 200);
+  const historical = Buffer.from(report);
+  assert.equal((await request('/reportes/1/regenerar', 'POST', admin)).status, 409);
+  assert.deepEqual(report, historical);
   assert.equal(ticket.calificacion_servicio, 4);
   assert.equal(ticket.estado, 'cerrado');
   assert.equal(report.subarray(0, 5).toString(), '%PDF-');

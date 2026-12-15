@@ -36,7 +36,7 @@ async function create() {
   if (!server.listening) await new Promise(resolve => server.once('listening', resolve));
   return fetch(`http://127.0.0.1:${server.address().port}/api/tickets`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ solicitante_nombre: 'Empleado', descripcion_problema: 'Falla', fotos_evidencia: [] }) });
 }
-test('impide otro ticket mientras exista uno activo o pendiente de calificar', async () => {
+test('el endpoint antiguo deja de crear solicitudes; el nuevo flujo permite varias sin encuesta', async () => {
   for (const estado of ['nuevo', 'abierto', 'asignado', 'en_proceso']) {
     existing = { id: 1, folio: 'QA-1', estado, calificacion_pendiente: false };
     assert.equal((await create()).status, 409, estado);
@@ -45,9 +45,9 @@ test('impide otro ticket mientras exista uno activo o pendiente de calificar', a
   assert.equal((await create()).status, 409);
   assert.equal(inserts, 0);
 });
-test('permite crear otro ticket después de cerrar y calificar o rechazar', async () => {
+test('el endpoint antiguo tampoco crea solicitudes después de cerrar; remite al nuevo flujo', async () => {
   for (const estado of ['cerrado', 'rechazado']) {
     existing = { id: 1, folio: 'QA-1', estado, calificacion_pendiente: false };
-    assert.equal((await create()).status, 201, estado);
+    assert.equal((await create()).status, 409, estado);
   }
 });
