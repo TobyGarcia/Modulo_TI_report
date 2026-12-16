@@ -10,7 +10,11 @@ Sistema web integral para la administración, control de inventario de equipos d
 - **Generación y Escaneo de QR**: Generación de etiquetas con código QR por equipo y soporte para escaneo mediante cámara o lector de barras/QR.
 - **Mantenimientos y Bitácora SGI**: Programación de mantenimientos (preventivos y correctivos), captura de firmas digitales (técnico y responsable), evidencias e historial.
 - **Importación/Exportación**: Carga masiva de equipos mediante archivos Excel (`.xlsx`) y generación de reportes en PDF.
-- **Autenticación y Roles**: Sistema de login basado en JWT (JSON Web Tokens) con roles de usuario.
+- **Inicio de sesión con Microsoft Entra ID**: OAuth 2.0 / OpenID Connect con correo corporativo, validación del tenant y vinculación segura de la sesión.
+- **Acceso desde Microsoft Teams**: Login integrado con Teams SDK, además de autenticación compatible con navegador e iframe.
+- **Autenticación local y Roles**: Inicio de sesión local configurable y sesiones JWT con permisos por rol.
+- **Mesa de Ayuda con QR**: Consulta de tickets y acceso desde las pestañas de Supervisión TI y Mesa de Ayuda para empleados en Teams.
+- **Dominio productivo**: La aplicación y las pestañas de Teams están configuradas para `https://it.itzamna.mx`.
 - **Despliegue Contenedorizado**: Configuración completa con Docker y Docker Compose para levantar PostgreSQL, Backend, Frontend y Ngrok con un solo comando.
 
 ---
@@ -22,6 +26,7 @@ Sistema web integral para la administración, control de inventario de equipos d
 - **Tailwind CSS** (Estilos y diseño responsivo)
 - **Lucide React** (Iconografía)
 - **qrcode.react** & **html2canvas** / **jsPDF** (Generación de QR y documentos PDF)
+- **Microsoft Teams JavaScript SDK** (Autenticación integrada en Teams)
 
 ### **Backend**
 - **Node.js** + **Express**
@@ -76,36 +81,27 @@ Antes de comenzar, asegúrate de tener instalado:
 
 ---
 
+## 🔐 Inicio de sesión con Microsoft Entra ID
+
+El login de Microsoft se configura desde el registro de una aplicación en Microsoft Entra ID. Define en `.env` las variables `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` y `AZURE_REDIRECT_URI`. La URL de redirección debe coincidir exactamente con la URI registrada en Entra ID; para producción usa `https://it.itzamna.mx/auth/callback`. Opcionalmente, `AZURE_TENANT_DOMAIN` limita el acceso al dominio corporativo esperado y `AZURE_SCOPES` permite ajustar los scopes OIDC (por defecto: `openid profile email`).
+
+`AUTH_LOCAL_LOGIN_ENABLED=true` mantiene habilitado el acceso local con contraseña. Para deshabilitarlo en una instalación que use sólo Microsoft, configúralo en `false`. No guardes el secreto de Entra ID en el repositorio: configura los valores en el entorno de despliegue. `.env.example` contiene únicamente valores vacíos o de ejemplo.
+
+En navegador normal, el login vuelve a la aplicación mediante la ruta `/auth/callback`. Dentro de Microsoft Teams se usa la autenticación del Teams SDK; el manifiesto de la aplicación declara las pestañas `/supervisor` y `/aplicacion` en `https://it.itzamna.mx`. Consulta [teams-app/README.md](teams-app/README.md) para generar e instalar el paquete de Teams.
+
+---
+
 ## 🔑 Cuenta inicial
 
 En una instalación nueva no existen credenciales predeterminadas. Con `DATABASE_INIT_MODE=bootstrap`, el backend crea la primera cuenta administradora sólo si se proporcionan `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD` y el esquema está vacío. Después, utiliza `security-only` y administra las cuentas desde Personal. Reiniciar no debe convertir roles, fusionar homónimos ni reconstruir movimientos históricos.
 
 ---
 
-## 🌐 Despliegue en Render y Supabase
+## 🌐 Producción
 
-El proyecto está 100% preparado para ser desplegado en la nube utilizando **Render** (para la aplicación web) y **Supabase** (para la base de datos PostgreSQL).
+La aplicación está publicada en [`https://it.itzamna.mx`](https://it.itzamna.mx) y las pestañas de Microsoft Teams usan ese mismo dominio. El despliegue productivo se ejecuta con Docker Compose en EC2, Caddy proporciona HTTPS y PostgreSQL se configura mediante `DATABASE_URL`.
 
-### 1. Configuración de Base de Datos en Supabase
-1. Crea un nuevo proyecto en [Supabase](https://supabase.com/).
-2. Dirígete a **Project Settings > Database** y copia el **URI / Connection String** (Transaction Pooler en puerto `6543` o directo en `5432`).
-3. En un esquema nuevo y vacío, usa explícitamente `DATABASE_INIT_MODE=bootstrap` durante la instalación y después cambia a `security-only`. En una base existente, conserva `security-only`; no ejecutes el inicializador antiguo ni borres tablas para actualizar.
-
-### 2. Despliegue en Render
-- **Opción Blueprint (`render.yaml`)**:
-  1. Conecta tu repositorio de GitHub a [Render Dashboard](https://dashboard.render.com/).
-  2. Selecciona **New + > Blueprint** y selecciona el repositorio. Render leerá automáticamente la configuración de `render.yaml`.
-  3. Ingresa la variable `DATABASE_URL` (la URI de Supabase), `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD`.
-  4. Haz clic en **Apply**. Render compilará el frontend y servirá la API y el cliente web en un único servicio web HTTPS.
-
-- **Opción Web Service Manual**:
-  1. Selecciona **New + > Web Service**.
-  2. Configura:
-     - **Build Command:** `npm run build`
-     - **Start Command:** `npm start`
-  3. En **Environment Variables**, establece `NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET`, `BOOTSTRAP_ADMIN_USERNAME` y `BOOTSTRAP_ADMIN_PASSWORD`.
-
-Las conexiones PostgreSQL remotas y de producción usan TLS con validación del certificado por defecto. Si el proveedor utiliza una CA privada, configura `DB_SSL_CA` con el certificado PEM (puedes representar sus saltos de línea como `\n`). `DB_SSL=false` desactiva TLS y debe reservarse para redes locales de desarrollo. El backend no comienza a escuchar hasta completar la inicialización de la base de datos; si falla, termina con código de error.
+Para configurar el servidor, arrancar la aplicación o aplicar una actualización, sigue la [guía de despliegue EC2](deploy/ec2/README.md). Un cambio en GitHub no actualiza automáticamente el servidor; después de publicar una versión, hay que actualizar el repositorio en EC2 y reconstruir los contenedores según esa guía. Conserva el archivo `.env.ec2` y los volúmenes persistentes durante las actualizaciones.
 
 ---
 
@@ -131,6 +127,7 @@ Sistema_QR/
 │   └── init.sql           # Esquema e inserción inicial de datos
 ├── docker-compose.yml     # Orquestación de contenedores
 ├── .env.example           # Plantilla de variables de entorno
+├── teams-app/              # Manifiesto, iconos y guía del paquete Microsoft Teams
 ├── .gitignore             # Archivos excluidos de Git
 └── README.md              # Documentación del proyecto
 ```
