@@ -332,7 +332,7 @@ export default function ClientPortal({ onBackRole }) {
           </div>
         </label>
         <button disabled={loading} className="itz-btn-gold w-full !py-3 shadow-sm">{loading ? 'Validando…' : 'Entrar a Mesa de Ayuda'}</button>
-        <MicrosoftSignInButton returnTo="/aplicacion" disabled={loading} label="Entrar con Microsoft" forceLight />
+        <MicrosoftSignInButton returnTo="/aplicacion" disabled={loading} label="Entrar con Microsoft" forceLight onAuthError={setLoginError} onAuthSuccess={(tok, usr) => { const next = { token: tok, user: usr }; try { localStorage.setItem('cliente_pin_session', JSON.stringify(next)); } catch {} setSession(next); }} />
         {onBackRole && <button type="button" onClick={onBackRole} className="w-full text-xs font-semibold text-neutral-500 hover:text-black underline transition-colors">Volver a elegir acceso</button>}
       </form>
     </div>

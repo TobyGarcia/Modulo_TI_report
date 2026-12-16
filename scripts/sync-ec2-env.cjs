@@ -73,6 +73,8 @@ function buildEc2EnvLines(config, { siteDomain } = {}) {
     `AZURE_CLIENT_SECRET=${formatComposeEnvValue(config.AZURE_CLIENT_SECRET || '')}`,
     `AZURE_REDIRECT_URI=${formatComposeEnvValue(config.AZURE_REDIRECT_URI || `https://${domain}/auth/callback`)}`,
     `AZURE_TENANT_DOMAIN=${formatComposeEnvValue(config.AZURE_TENANT_DOMAIN || '')}`,
+    `AZURE_SCOPES=${formatComposeEnvValue(config.AZURE_SCOPES || '')}`,
+    `AUTH_LOCAL_LOGIN_ENABLED=${formatComposeEnvValue(config.AUTH_LOCAL_LOGIN_ENABLED ?? 'true')}`,
     ''
   ];
 

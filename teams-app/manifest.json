@@ -1,42 +1,42 @@
 {
   "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
   "manifestVersion": "1.19",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "id": "0f33964c-b463-4fa1-aa6f-c81ebf2f8d03",
   "developer": {
-    "name": "Sistema QR",
-    "websiteUrl": "https://sistema-qr-inventario.onrender.com",
-    "privacyUrl": "https://sistema-qr-inventario.onrender.com",
-    "termsOfUseUrl": "https://sistema-qr-inventario.onrender.com"
+    "name": "ITZ OIL & GAS — TI",
+    "websiteUrl": "https://it.itzamna.mx",
+    "privacyUrl": "https://it.itzamna.mx",
+    "termsOfUseUrl": "https://it.itzamna.mx"
   },
   "name": {
-    "short": "Sistema QR (demo)",
-    "full": "Sistema de Inventario y Etiquetas QR — Demo"
+    "short": "ITZ - Portal TI",
+    "full": "ITZ - Portal TI"
   },
   "description": {
-    "short": "Demo de conectividad del Sistema QR en Microsoft Teams.",
-    "full": "Pestaña de prueba que muestra el Sistema de Inventario y Etiquetas QR alojado en Render dentro de Microsoft Teams."
+    "short": "Portal de inventario, supervisión y mesa de ayuda TI en Microsoft Teams.",
+    "full": "Pestañas integradas de Supervisión TI y Mesa de Ayuda del Sistema QR alojado en https://it.itzamna.mx dentro de Microsoft Teams."
   },
   "icons": {
     "outline": "icon-outline.png",
     "color": "icon-color.png"
   },
-  "accentColor": "#1D4ED8",
+  "accentColor": "#0D9488",
   "staticTabs": [
     {
       "entityId": "sistema-qr-demo",
       "name": "Supervisión",
-      "contentUrl": "https://sistema-qr-inventario.onrender.com/supervisor",
-      "websiteUrl": "https://sistema-qr-inventario.onrender.com/supervisor",
+      "contentUrl": "https://it.itzamna.mx/supervisor",
+      "websiteUrl": "https://it.itzamna.mx/supervisor",
       "scopes": ["personal"]
     },
     {
       "entityId": "sistema-qr-empleado",
       "name": "Mesa de ayuda",
-      "contentUrl": "https://sistema-qr-inventario.onrender.com/aplicacion",
-      "websiteUrl": "https://sistema-qr-inventario.onrender.com/aplicacion",
+      "contentUrl": "https://it.itzamna.mx/aplicacion",
+      "websiteUrl": "https://it.itzamna.mx/aplicacion",
       "scopes": ["personal"]
     }
   ],
-  "validDomains": ["sistema-qr-inventario.onrender.com"]
+  "validDomains": ["it.itzamna.mx"]
 }

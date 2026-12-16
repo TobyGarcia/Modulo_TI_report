@@ -6,10 +6,34 @@ const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 
 const router = express.Router();
-const ACCESS_ROLES = ['cliente', 'tecnico', 'admin'];
+const ACCESS_ROLES = ['cliente', 'tecnico', 'supervisor', 'admin'];
 
 function accessRole(value) {
   return ACCESS_ROLES.includes(value) ? value : 'cliente';
+}
+
+function createBadRequestError(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
+async function validateEmployeeEmail(dbClient, email, excludeEmployeeId = null) {
+  const normalized = email ? String(email).trim().toLowerCase() : '';
+  if (!normalized) return null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    throw createBadRequestError('El formato del correo electrónico no es válido');
+  }
+  const dup = await dbClient.query(
+    `SELECT id FROM empleados
+     WHERE estado != 'inactivo'
+       AND LOWER(TRIM(COALESCE(email, ''))) = $1
+       AND id <> COALESCE($2, 0)
+     LIMIT 1`,
+    [normalized, excludeEmployeeId]
+  );
+  if (dup.rows.length) {
+    throw createBadRequestError('Ya existe otro empleado activo registrado con ese correo electrónico');
+  }
+  return normalized;
 }
 
 async function getProtectedEmployeeReason(dbClient, employeeId, currentUser) {
@@ -33,19 +57,29 @@ async function syncAccessAccount(client, employee, { username, password, role })
   const existingResult = await client.query('SELECT * FROM usuarios WHERE empleado_id = $1 LIMIT 1', [employee.id]);
   const existing = existingResult.rows[0];
 
-  // Los clientes entran con PIN; la cuenta se crea al asignar el PIN.
+  // Los clientes entran con PIN o correo corporativo; la cuenta se crea al asignar PIN o en el primer acceso Entra.
   if (selectedRole === 'cliente' && !existing) return;
 
-  if (!existing && (!username?.trim() || !password)) {
-    throw new Error('Usuario y contraseña son obligatorios para técnico o administrador');
+  const trimmedEmail = employee.email ? String(employee.email).trim().toLowerCase() : '';
+  const trimmedUsername = username ? String(username).trim() : '';
+
+  if (!existing && !trimmedEmail && (!trimmedUsername || !password)) {
+    throw createBadRequestError('Ingresa el correo corporativo (Entra ID) o usuario y contraseña para técnico o administrador');
   }
 
-  const finalUsername = username?.trim() || existing?.username;
-  if (!finalUsername) throw new Error('El usuario es obligatorio');
+  let finalUsername = trimmedUsername || existing?.username;
+  if (!finalUsername && trimmedEmail) {
+    const baseUser = trimmedEmail.split('@')[0].replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 35) || `ti_${employee.id}`;
+    const taken = await client.query('SELECT id FROM usuarios WHERE username = $1 LIMIT 1', [baseUser]);
+    finalUsername = taken.rows.length ? `${baseUser.slice(0, 35)}_${employee.id}` : baseUser;
+  }
+  if (!finalUsername) throw createBadRequestError('El usuario o correo corporativo es obligatorio');
   const duplicate = await client.query('SELECT id FROM usuarios WHERE username = $1 AND id <> COALESCE($2, 0)', [finalUsername, existing?.id || null]);
-  if (duplicate.rows.length) throw new Error('El nombre de usuario ya está registrado');
+  if (duplicate.rows.length) throw createBadRequestError('El nombre de usuario ya está registrado');
 
-  const passwordHash = password ? await bcrypt.hash(password, 10) : existing?.password_hash;
+  const passwordHash = password
+    ? await bcrypt.hash(password, 10)
+    : existing?.password_hash || await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
   if (existing) {
     await client.query(`UPDATE usuarios
       SET nombre = $1, username = $2, email = $3, role = $4, password_hash = $5
@@ -491,6 +525,7 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
       return res.status(400).json({ error: `Ya existe un empleado registrado con el nombre "${nombre.trim()}"` });
     }
 
+    const normalizedEmail = await validateEmployeeEmail(pool, email);
     const empresaNombre = await getCompanyForEmployee(empresa);
     const query = `
       INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, role, estado, base_id)
@@ -504,7 +539,7 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
       empresaNombre,
       no_empleado ? no_empleado.trim() : null,
       puesto ? puesto.trim() : null,
-      email ? email.trim() : null,
+      normalizedEmail,
       accessRole(role), base_id || null
     ];
 
@@ -521,7 +556,7 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
     } finally { client.release(); }
   } catch (err) {
     console.error('Error al crear empleado:', err);
-    res.status(500).json({ error: err.message || 'Error al guardar el empleado' });
+    res.status(err.status || 500).json({ error: err.message || 'Error al guardar el empleado' });
   }
 });
 
@@ -532,7 +567,11 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
     const protectedReason = await getProtectedEmployeeReason(pool, id, req.user);
     if (protectedReason) return res.status(403).json({ error: protectedReason });
     const { nombre, area, empresa, no_empleado, puesto, email, estado, role, username, password, base_id } = req.body;
+    if (!nombre || !nombre.trim()) {
+      return res.status(400).json({ error: 'El nombre del empleado es obligatorio' });
+    }
 
+    const normalizedEmail = await validateEmployeeEmail(pool, email, id);
     const empresaNombre = await getCompanyForEmployee(empresa);
     const query = `
       UPDATE empleados SET
@@ -543,13 +582,13 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
     `;
 
     const values = [
-      nombre ? nombre.trim() : '',
+      nombre.trim(),
       area ? area.trim() : 'General',
       empresaNombre,
       no_empleado ? no_empleado.trim() : null,
       puesto ? puesto.trim() : null,
-      email ? email.trim() : null,
-      accessRole(role),
+      normalizedEmail,
+      role ? accessRole(role) : null,
       estado || 'activo', id, base_id || null
     ];
 
@@ -583,7 +622,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
     res.json(result.rows[0]);
   } catch (err) {
     console.error('Error al actualizar empleado:', err);
-    res.status(500).json({ error: 'Error al actualizar información del empleado' });
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Error al actualizar información del empleado' });
   }
 });
 

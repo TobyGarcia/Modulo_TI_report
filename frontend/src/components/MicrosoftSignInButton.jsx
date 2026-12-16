@@ -1,16 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { toApiUrl } from '../utils/apiBaseUrl';
+import { sanitizeLocalPath, startMicrosoftLogin } from '../utils/microsoftOAuth';
 
 export default function MicrosoftSignInButton({
   returnTo = '/',
   disabled = false,
   label = 'Iniciar sesión con Microsoft',
   className = '',
-  forceLight = false
+  forceLight = false,
+  onAuthSuccess = null,
+  onAuthError = null
 }) {
   const [enabled, setEnabled] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  const cleanupRef = useRef(null);
   const isNative = (() => {
     try {
       return Capacitor.isNativePlatform();
@@ -18,6 +21,8 @@ export default function MicrosoftSignInButton({
       return false;
     }
   })();
+
+  useEffect(() => () => cleanupRef.current?.(), []);
 
   useEffect(() => {
     if (isNative) return undefined;
@@ -37,8 +42,28 @@ export default function MicrosoftSignInButton({
   const handleClick = () => {
     if (disabled || redirecting) return;
     setRedirecting(true);
-    const safeReturnTo = typeof returnTo === 'string' && returnTo.startsWith('/') ? returnTo : '/';
-    window.location.assign(toApiUrl(`/api/auth/microsoft/login?returnTo=${encodeURIComponent(safeReturnTo)}`));
+    cleanupRef.current?.();
+    cleanupRef.current = startMicrosoftLogin({
+      returnTo: sanitizeLocalPath(returnTo),
+      onSuccess: (payload) => {
+        setRedirecting(false);
+        if (onAuthSuccess) {
+          onAuthSuccess(payload.token, payload.user);
+        } else if (payload.user?.role === 'cliente') {
+          try {
+            localStorage.setItem('cliente_pin_session', JSON.stringify({ token: payload.token, user: payload.user }));
+          } catch {}
+          window.location.reload();
+        }
+      },
+      onError: (msg) => {
+        setRedirecting(false);
+        onAuthError?.(msg);
+      },
+      onCancel: () => {
+        setRedirecting(false);
+      }
+    });
   };
 
   const dividerBorderClass = forceLight

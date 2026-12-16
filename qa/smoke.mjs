@@ -52,13 +52,16 @@ await check('API protegida sin credenciales', async () => {
   if (response.status !== 401) throw new Error(`Se esperaba HTTP 401; se recibió ${response.status}`);
 });
 
-await check('Validación de credenciales vacías', async () => {
+await check('Validación de credenciales vacías o login local deshabilitado', async () => {
+  const cfgRes = await request('/api/auth/microsoft/config');
+  const cfg = cfgRes.ok ? await cfgRes.json().catch(() => ({})) : {};
   const response = await request('/api/auth/login', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{}',
   });
-  if (response.status !== 400) throw new Error(`Se esperaba HTTP 400; se recibió ${response.status}`);
+  const expected = cfg.localLoginEnabled === false ? 403 : 400;
+  if (response.status !== expected) throw new Error(`Se esperaba HTTP ${expected}; se recibió ${response.status}`);
 });
 
 const report = { target: base, timestamp: new Date().toISOString(), checks };

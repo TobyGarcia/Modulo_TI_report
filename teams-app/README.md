@@ -1,12 +1,13 @@
-# Demo para Microsoft Teams
+# Aplicación para Microsoft Teams
 
-Este directorio contiene el paquete de una pestaña personal de Teams que carga la
-instancia alojada en Render:
+Este directorio contiene el paquete de pestañas personales de Teams que carga la
+instancia productiva en:
 
-`https://sistema-qr-inventario.onrender.com/supervisor`
+`https://it.itzamna.mx/supervisor`
 
-El paquete incluye una pestaña de supervisión y otra de mesa de ayuda para
-empleados. El panel administrativo de escritorio se abre desde `/admin`.
+El paquete incluye una pestaña de supervisión (`/supervisor`) y otra de mesa de
+ayuda para empleados (`/aplicacion`). El panel administrativo de escritorio se
+abre desde `https://it.itzamna.mx/admin`.
 
 ## Crear el paquete
 

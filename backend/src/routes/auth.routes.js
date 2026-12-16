@@ -4,9 +4,12 @@ const pool = require('../config/db');
 const { authenticateToken, issueAccessToken } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 const {
+  OAUTH_BIND_COOKIE,
   buildAzureAuthorizeUrl,
   exchangeCodeForMicrosoftIdentity,
   isAzureAuthConfigured,
+  isLocalLoginEnabled,
+  parseCookies,
   resolveActiveUserByEmail
 } = require('../services/azure-auth.service');
 
@@ -19,8 +22,19 @@ const loginRateLimit = createRateLimiter({
   message: 'Demasiados intentos de inicio de sesión. Intenta nuevamente en unos minutos.'
 });
 
+const microsoftExchangeRateLimit = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: 'Demasiados intentos de inicio de sesión con Microsoft. Intenta nuevamente en unos minutos.'
+});
+
 router.post('/login', loginRateLimit, async (req, res) => {
   try {
+    if (!isLocalLoginEnabled()) {
+      return res.status(403).json({
+        error: 'El inicio de sesión con usuario y contraseña está deshabilitado. Inicia sesión con tu correo corporativo de Microsoft Entra ID.'
+      });
+    }
     const { username, password } = req.body;
 
     if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
@@ -107,13 +121,27 @@ router.post('/cliente-pin', loginRateLimit, async (req, res) => {
 
 // GET /api/auth/microsoft/config - Indica si SSO con Microsoft Entra ID está habilitado
 router.get('/microsoft/config', (req, res) => {
-  res.json({ enabled: isAzureAuthConfigured() });
+  res.json({
+    enabled: isAzureAuthConfigured(),
+    localLoginEnabled: isLocalLoginEnabled()
+  });
 });
 
 // GET /api/auth/microsoft/login - Inicia flujo OAuth2 hacia Microsoft Entra ID
 router.get('/microsoft/login', (req, res) => {
   try {
-    const url = buildAzureAuthorizeUrl({ returnTo: req.query?.returnTo });
+    const { url, bindToken } = buildAzureAuthorizeUrl({
+      returnTo: req.query?.returnTo,
+      loginHint: req.query?.loginHint || req.query?.email
+    });
+    const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+    res.cookie(OAUTH_BIND_COOKIE, bindToken, {
+      httpOnly: true,
+      sameSite: isSecure ? 'none' : 'lax',
+      secure: Boolean(isSecure),
+      maxAge: 10 * 60 * 1000,
+      path: '/api/auth/microsoft/exchange'
+    });
     if (req.query?.mode === 'json') {
       return res.json({ url });
     }
@@ -124,10 +152,19 @@ router.get('/microsoft/login', (req, res) => {
 });
 
 // POST /api/auth/microsoft/exchange - Intercambia code/state por sesión JWT del sistema
-router.post('/microsoft/exchange', loginRateLimit, async (req, res) => {
+router.post('/microsoft/exchange', microsoftExchangeRateLimit, async (req, res) => {
   try {
     const { code, state } = req.body || {};
-    const identity = await exchangeCodeForMicrosoftIdentity({ code, state });
+    const cookies = parseCookies(req.headers.cookie);
+    const browserToken = cookies[OAUTH_BIND_COOKIE];
+    const identity = await exchangeCodeForMicrosoftIdentity({ code, state, browserToken });
+    const isSecure = req.secure || req.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+    res.clearCookie(OAUTH_BIND_COOKIE, {
+      httpOnly: true,
+      sameSite: isSecure ? 'none' : 'lax',
+      secure: Boolean(isSecure),
+      path: '/api/auth/microsoft/exchange'
+    });
     const session = await resolveActiveUserByEmail(identity.email);
     return res.json({
       message: 'Inicio de sesión con Microsoft exitoso',

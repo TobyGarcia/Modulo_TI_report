@@ -331,10 +331,11 @@ export default function EmployeeManagement({ token, currentUser }) {
                       <td data-label="Rol / Acceso" className="px-3 py-3 whitespace-nowrap">
                         <div className={`w-fit px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border ${
                           emp.role === 'admin' ? 'bg-stone-100 text-stone-800 border-amber-200' :
+                          emp.role === 'supervisor' ? 'bg-teal-50 text-teal-800 border-teal-200' :
                           emp.role === 'tecnico' ? 'bg-amber-50 text-amber-800 border-amber-200' :
                           'bg-amber-50 text-amber-800 border-amber-200'
                         }`}>
-                          {emp.role === 'admin' ? 'Administrador' : emp.role === 'tecnico' ? 'Técnico' : 'Cliente'}
+                          {emp.role === 'admin' ? 'Administrador' : emp.role === 'supervisor' ? 'Supervisor' : emp.role === 'tecnico' ? 'Técnico' : 'Cliente'}
                         </div>
                         <p className="mt-1 text-[10px] text-gray-400">{emp.role === 'cliente' ? (emp.tiene_pin ? 'PIN activo' : 'Sin PIN') : (emp.username ? `@${emp.username}` : 'Sin acceso')}</p>
                       </td>
@@ -433,25 +434,40 @@ export default function EmployeeManagement({ token, currentUser }) {
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Correo Electrónico (M365 / Corporativo)</label>
-                <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="Ej. cmartinez@itz.com.mx" className="w-full bg-white border rounded-xl p-2.5 font-mono text-xs font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" />
+                <label className="font-bold text-gray-700 block mb-1">
+                  Correo Electrónico (Microsoft Entra ID / Corporativo){formData.role !== 'cliente' ? ' *' : ''}
+                </label>
+                <input
+                  type="email"
+                  required={formData.role !== 'cliente' && (!formData.username?.trim() || (!editingEmployee && !formData.password))}
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="Ej. cmartinez@itzamna.mx"
+                  className="w-full bg-white border rounded-xl p-2.5 font-mono text-xs font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
+                />
               </div>
 
               <div>
                 <label className="font-bold text-gray-700 block mb-1">Rol de acceso *</label>
                 <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]">
-                  <option value="cliente">Cliente — reporta y consulta sus tickets con PIN</option>
+                  <option value="cliente">Cliente — ingresa con Microsoft o PIN de 4 dígitos</option>
                   <option value="tecnico">Técnico — atiende tickets asignados</option>
+                  <option value="supervisor">Supervisor — aprueba y asigna tickets</option>
                   <option value="admin">Administrador — menú y control completo</option>
                 </select>
               </div>
 
               {formData.role === 'cliente' ? (
-                <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">El cliente ingresa a la PWA con un PIN de cuatro dígitos. Guárdalo desde la acción <strong>Asignar PIN</strong> después de crear el registro.</div>
+                <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">El cliente puede ingresar con su correo corporativo en Microsoft Entra ID o con un PIN de cuatro dígitos desde <strong>Asignar PIN</strong>.</div>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <div><label className="font-bold text-gray-700 block mb-1">Usuario *</label><input required={!editingEmployee} value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder="ej. j.tovar" /></div>
-                  <div><label className="font-bold text-gray-700 block mb-1">{editingEmployee ? 'Nueva contraseña' : 'Contraseña *'}</label><input type="password" required={!editingEmployee} value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder={editingEmployee ? 'Sin cambio' : 'Mínimo 8 caracteres'} /></div>
+                <div className="space-y-2">
+                  <div className="rounded-xl border border-amber-200 bg-[#FFF9E6] px-3 py-2 text-[11px] text-neutral-900">
+                    El acceso web utiliza el <strong>correo corporativo</strong> vía Microsoft Entra ID. Usuario y contraseña locales son opcionales (solo respaldo / APK).
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div><label className="font-bold text-gray-700 block mb-1">Usuario local (opcional)</label><input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder="ej. j.tovar" /></div>
+                    <div><label className="font-bold text-gray-700 block mb-1">{editingEmployee ? 'Nueva contraseña (opcional)' : 'Contraseña local (opcional)'}</label><input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder={editingEmployee ? 'Sin cambio' : 'Opcional con Entra ID'} /></div>
+                  </div>
                 </div>
               )}
 

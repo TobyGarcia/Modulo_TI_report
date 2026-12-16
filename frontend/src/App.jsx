@@ -28,6 +28,8 @@ import { Capacitor } from '@capacitor/core';
 import { useDialog } from './components/ui/DialogProvider';
 import useMessageAlerts from './hooks/useMessageAlerts';
 import { useTicketChats } from './components/pwa/TicketChatProvider';
+import * as microsoftTeams from '@microsoft/teams-js';
+import { OAUTH_CHANNEL_NAME, OAUTH_POPUP_NAME, OAUTH_RESULT_TYPE, tryInitializeTeamsSdk } from './utils/microsoftOAuth';
 import {
   getAuthToken,
   getAuthUser,
@@ -248,22 +250,68 @@ export default function App() {
     const code = params.get('code');
     const state = params.get('state');
 
+    const isOAuthPopup = (() => {
+      try {
+        return Boolean(window.opener && window.opener !== window) || window.name === OAUTH_POPUP_NAME;
+      } catch {
+        return false;
+      }
+    })();
+
+    const notifyPopupParent = async (payload) => {
+      const inTeamsPopup = await tryInitializeTeamsSdk(500);
+      if (inTeamsPopup) {
+        try {
+          if (payload?.error) {
+            microsoftTeams.authentication.notifyFailure(String(payload.error));
+          } else {
+            microsoftTeams.authentication.notifySuccess(JSON.stringify(payload));
+          }
+          return true;
+        } catch {}
+      }
+      if (!isOAuthPopup) return false;
+      try {
+        if (window.opener && window.opener !== window) {
+          window.opener.postMessage({ type: OAUTH_RESULT_TYPE, payload }, window.location.origin);
+        }
+      } catch {}
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          const channel = new BroadcastChannel(OAUTH_CHANNEL_NAME);
+          channel.postMessage({ type: OAUTH_RESULT_TYPE, payload });
+          channel.close();
+        }
+      } catch {}
+      try {
+        window.close();
+      } catch {}
+      return true;
+    };
+
     if (oauthError) {
-      window.history.replaceState({}, '', '/');
-      setMicrosoftAuthError(oauthErrorDesc || `Microsoft rechazó el inicio de sesión (${oauthError}).`);
-      setMicrosoftCallbackPending(false);
+      const msg = oauthErrorDesc || `Microsoft rechazó el inicio de sesión (${oauthError}).`;
+      void notifyPopupParent({ error: msg }).then((handled) => {
+        if (!handled) window.history.replaceState({}, '', '/');
+        setMicrosoftAuthError(msg);
+        setMicrosoftCallbackPending(false);
+      });
       return;
     }
 
     if (!code || !state) {
-      window.history.replaceState({}, '', '/');
-      setMicrosoftAuthError('Respuesta de autenticación de Microsoft incompleta.');
-      setMicrosoftCallbackPending(false);
+      const msg = 'Respuesta de autenticación de Microsoft incompleta.';
+      void notifyPopupParent({ error: msg }).then((handled) => {
+        if (!handled) window.history.replaceState({}, '', '/');
+        setMicrosoftAuthError(msg);
+        setMicrosoftCallbackPending(false);
+      });
       return;
     }
 
     fetch('/api/auth/microsoft/exchange', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ code, state })
     })
@@ -272,16 +320,33 @@ export default function App() {
         if (!res.ok) throw new Error(data.error || 'No se pudo validar el acceso con Microsoft');
         return data;
       })
-      .then((data) => {
-        const targetPath = typeof data.returnTo === 'string' && data.returnTo.startsWith('/') ? data.returnTo : '/';
+      .then(async (data) => {
+        if (await notifyPopupParent({ token: data.token, user: data.user, returnTo: data.returnTo })) {
+          return;
+        }
+        const rawReturn = typeof data.returnTo === 'string' ? data.returnTo : '/';
+        const safeReturn = (
+          rawReturn.startsWith('/') &&
+          !rawReturn.startsWith('//') &&
+          !rawReturn.includes('\\') &&
+          !rawReturn.toLowerCase().startsWith('/auth/callback')
+        ) ? rawReturn : '/';
+
         if (data.user?.role === 'cliente') {
-          window.history.replaceState({}, '', targetPath === '/' ? '/aplicacion' : targetPath);
+          window.history.replaceState({}, '', '/aplicacion');
         } else {
+          const lower = safeReturn.toLowerCase();
+          let targetPath = lower.startsWith('/aplicacion') ? '/' : safeReturn;
+          if (data.user?.role === 'tecnico' && !lower.startsWith('/scan/')) {
+            targetPath = '/tecnico';
+          } else if (['admin', 'supervisor'].includes(data.user?.role) && lower.startsWith('/tecnico')) {
+            targetPath = '/';
+          }
           window.history.replaceState({}, '', targetPath);
-          const lower = targetPath.toLowerCase();
-          if (lower.startsWith('/tecnico')) setStaffLoginRole('tecnico');
-          else if (lower.startsWith('/supervisor')) setStaffLoginRole('admin');
-          else if (lower.startsWith('/scan/')) {
+          const targetLower = targetPath.toLowerCase();
+          if (targetLower.startsWith('/tecnico')) setStaffLoginRole('tecnico');
+          else if (targetLower.startsWith('/supervisor')) setStaffLoginRole('admin');
+          else if (targetLower.startsWith('/scan/')) {
             const id = targetPath.replace(/^\/scan\//i, '').split('?')[0].replace(/\/+$/, '');
             if (id) {
               setScanId(id);
@@ -291,9 +356,14 @@ export default function App() {
         }
         handleLoginSuccess(data.token, data.user);
       })
-      .catch((err) => {
+      .catch(async (err) => {
+        const msg = err.message || 'No se pudo completar el inicio de sesión con Microsoft.';
+        if (await notifyPopupParent({ error: msg })) {
+          setMicrosoftAuthError(msg);
+          return;
+        }
         window.history.replaceState({}, '', '/');
-        setMicrosoftAuthError(err.message || 'No se pudo completar el inicio de sesión con Microsoft.');
+        setMicrosoftAuthError(msg);
       })
       .finally(() => {
         setMicrosoftCallbackPending(false);
@@ -308,7 +378,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || microsoftCallbackPending) return;
     const controller = new AbortController();
 
     const verifySession = () => {
@@ -350,7 +420,7 @@ export default function App() {
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', verifySession);
     };
-  }, [token]);
+  }, [token, microsoftCallbackPending]);
 
   useEffect(() => {
     const handleStorageChange = (event) => {
@@ -437,9 +507,10 @@ export default function App() {
 
   // Cliente puede entrar con PIN desde la pantalla común o desde un QR.
   if (showClientPortal) {
+    const canReturnToStaffLogin = isNativeApp || !window.location.pathname.toLowerCase().startsWith('/aplicacion');
     return <ClientPortal
       initialEquipmentId={scanId}
-      onBackRole={isNativeApp ? () => {
+      onBackRole={canReturnToStaffLogin ? () => {
         setShowClientPortal(false);
         setSelectedNativeRole(null);
       } : undefined}

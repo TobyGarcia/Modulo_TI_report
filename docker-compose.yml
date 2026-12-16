@@ -54,6 +54,8 @@ services:
       AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:-}
       AZURE_REDIRECT_URI: ${AZURE_REDIRECT_URI:-}
       AZURE_TENANT_DOMAIN: ${AZURE_TENANT_DOMAIN:-}
+      AZURE_SCOPES: ${AZURE_SCOPES:-}
+      AUTH_LOCAL_LOGIN_ENABLED: ${AUTH_LOCAL_LOGIN_ENABLED:-true}
     depends_on:
       postgres:
         condition: service_healthy
