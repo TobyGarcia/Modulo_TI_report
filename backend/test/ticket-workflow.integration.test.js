@@ -217,8 +217,9 @@ test('flujo completo de tickets con PostgreSQL y proveedor OIDC/Graph local', {s
       await action(direct.id,'asignar',admin.token,{responsable_id:admin.user.id});await action(direct.id,'iniciar',admin.token,{});
       await action(direct.id,'equipo',admin.token,{no_aplica:true,motivo:''},400);
       await action(direct.id,'equipo',admin.token,{no_aplica:true,motivo:'Solicitud de acceso sin equipo físico'});
-      await action(direct.id,'cerrar',admin.token,closing);
+      await action(direct.id,'cerrar',admin.token,{...closing,calificacion:4});
       const detail=await ok(`/api/mesa/tickets/${direct.id}`,ana.token);assert.equal(detail.cierre_snapshot.cerrado_por.id,admin.user.id);assert.equal(detail.cierre_snapshot.equipo,null);
+      assert.equal(detail.calificacion_servicio,4);assert.equal(detail.cierre_snapshot.calificacion_servicio,4);assert.ok(detail.eventos.some(e=>e.tipo==='encuesta_respondida_en_cierre'&&e.datos.calificacion===4));
       assert.ok(detail.eventos.some(e=>e.tipo==='cerrado'));
     });
     await t.test('fallo del generador no revierte el cierre; reintento usa el snapshot original',async()=>{

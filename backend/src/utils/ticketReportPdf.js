@@ -186,7 +186,7 @@ function createTicketReportPdf(ticket, options = {}) {
   const dateCells = () => [{ w: 0.08, label: 'Día: ', value: completed.day }, { w: 0.08, label: 'Mes: ', value: completed.month }, { w: 0.10, label: 'Año: ', value: completed.year }];
   row([{ w: 0.74, label: 'Diagnóstico: ', value: ticket.diagnostico_tecnico }, ...dateCells()], 10);
   row([{ w: 0.74, label: 'Solución: ', value: ticket.solucion_tecnico }, ...dateCells()], 10);
-  row([{ w: 1, label: 'Observaciones: ', value: [ticket.tecnico_nombre && `Técnico: ${ticket.tecnico_nombre}`, ticket.fecha_resolucion && `Finalizado: ${date(ticket.fecha_resolucion)}`].filter(Boolean).join(' · ') }], 6);
+  row([{ w: 1, label: 'Observaciones: ', value: ticket.observaciones_tecnico || '' }], 6);
   faces();
   row([{ w: 1, label: 'Observación o Sugerencia: ', value: ticket.comentarios_cierre }], 9);
   ensure(17);
