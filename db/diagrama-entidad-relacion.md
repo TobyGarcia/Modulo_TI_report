@@ -77,12 +77,13 @@ Convención: `PK` llave primaria, `FK` llave foránea. Se listan columnas de neg
 
 | Tabla | Columnas y claves |
 |---|---|
-| `empleados` | `id SERIAL PK`; `nombre VARCHAR(150) NOT NULL`, `no_empleado VARCHAR(50)`, `empresa VARCHAR(100)`, `area VARCHAR(100)`, `puesto VARCHAR(100)`, `email VARCHAR(100)`, `role VARCHAR(20) NOT NULL DEFAULT 'cliente'`, `estado VARCHAR(20) DEFAULT 'activo'`, `base_id INT FK → catalogos_bases.id ON DELETE RESTRICT`; timestamps. |
+| `empleados` | `id SERIAL PK`; `nombre VARCHAR(150) NOT NULL`, `no_empleado VARCHAR(50)`, `empresa_id INT FK → catalogos_empresas.id ON DELETE RESTRICT`, `empresa VARCHAR(100)` (compatibilidad temporal), `area VARCHAR(100)`, `puesto VARCHAR(100)`, `email VARCHAR(100)`, `role VARCHAR(20) NOT NULL DEFAULT 'cliente'`, `estado VARCHAR(20) DEFAULT 'activo'`, `base_id INT FK → catalogos_bases.id ON DELETE RESTRICT`; timestamps. |
 | `usuarios` | `id SERIAL PK`; `nombre VARCHAR(100) NOT NULL`, `username VARCHAR(50) UNIQUE NOT NULL`, `email VARCHAR(150)`, `password_hash VARCHAR(255) NOT NULL`, `role VARCHAR(20) DEFAULT 'admin'`, `empleado_id INT FK → empleados.id ON DELETE SET NULL`, `pin_hash VARCHAR(255)`; `created_at`. Índice único parcial de `empleado_id` para rol cliente. |
 | `estados_equipo` | `id SERIAL PK`; `nombre VARCHAR(50) UNIQUE NOT NULL`, `descripcion TEXT`. |
 | `tipos_equipo` | `id SERIAL PK`; `nombre VARCHAR(100) UNIQUE NOT NULL`, `descripcion TEXT`; `codigo_r1pti1 VARCHAR(10)`, `seccion VARCHAR(60)`, `frecuencia VARCHAR(40)`, `orden_programa INT`; `created_at`. |
 | `atributos_tipo_equipo` | `id SERIAL PK`; `tipo_equipo_id INT NOT NULL FK → tipos_equipo.id ON DELETE CASCADE`, `nombre VARCHAR(100) NOT NULL`, `clave VARCHAR(50) NOT NULL`, `tipo VARCHAR(20) NOT NULL DEFAULT 'texto'`, `requerido BOOLEAN NOT NULL DEFAULT FALSE`, `orden INT NOT NULL DEFAULT 0`; `UNIQUE(tipo_equipo_id, clave)`. |
-| `catalogos_empresas` | `id SERIAL PK`; `nombre VARCHAR(100) UNIQUE NOT NULL`, `acronimo VARCHAR(3) UNIQUE parcial, CHECK NULL o 3 letras mayúsculas`; `created_at`. |
+| `catalogos_empresas` | `id SERIAL PK`; `nombre VARCHAR(100) UNIQUE NOT NULL`, `acronimo VARCHAR(3) UNIQUE parcial, CHECK NULL o 3 letras mayúsculas`; `created_at`. Fuente canónica de empresas. |
+| `catalogos_empresas_alias` | `alias_key TEXT PK` (minúsculas y espacios normalizados), `alias TEXT`, `empresa_id INT FK → catalogos_empresas.id ON DELETE CASCADE`; resuelve acrónimos y variantes antiguas a una sola empresa. |
 | `catalogos_bases` | `id SERIAL PK`; `nombre VARCHAR(100) UNIQUE NOT NULL`; `created_at`. |
 | `catalogos_areas` | `id SERIAL PK`; `nombre VARCHAR(100) UNIQUE NOT NULL`; `created_at`. |
 
@@ -90,7 +91,7 @@ Convención: `PK` llave primaria, `FK` llave foránea. Se listan columnas de neg
 
 | Tabla | Columnas y claves |
 |---|---|
-| `equipos` | `id SERIAL PK`; `item INT`, `personal_asignado VARCHAR(150)`, `empleado_id INT FK → empleados.id SET NULL`, `estado_id INT FK → estados_equipo.id DEFAULT 1`, `tipo_equipo_id INT FK → tipos_equipo.id DEFAULT 1`; empresa/ciudad/área, hostname, marca, modelo, `serial VARCHAR(100) UNIQUE`, SO/CPU/RAM/disco/GPU/MAC; BitLocker (`bitlocker_habilitado`, `bitlocker_identificador`, `bitlocker_clave`); `especificaciones_extra JSONB`, `uuid_hardware VARCHAR(64)` con índice único parcial case-insensitive, uso/observaciones; timestamps. |
+| `equipos` | `id SERIAL PK`; `item INT`, `personal_asignado VARCHAR(150)`, `empleado_id INT FK → empleados.id SET NULL`, `estado_id INT FK → estados_equipo.id DEFAULT 1`, `tipo_equipo_id INT FK → tipos_equipo.id DEFAULT 1`; `empresa_id INT FK → catalogos_empresas.id ON DELETE RESTRICT`, `empresa VARCHAR(100)` (compatibilidad temporal; acrónimo); ciudad/área, hostname, marca, modelo, `serial VARCHAR(100) UNIQUE`, SO/CPU/RAM/disco/GPU/MAC; BitLocker (`bitlocker_habilitado`, `bitlocker_identificador`, `bitlocker_clave`); `especificaciones_extra JSONB`, `uuid_hardware VARCHAR(64)` con índice único parcial case-insensitive, uso/observaciones; timestamps. |
 | `equipos_computo` | `equipo_id INT PK/FK → equipos.id CASCADE`; `subtipo VARCHAR(50) DEFAULT 'Laptop'`; `estado_id INT FK → estados_equipo.id`; personal/empresa/ciudad/área, hostname, marca/modelo/serial, SO/CPU/RAM/disco/GPU/MAC, BitLocker, uso/observaciones; timestamps. |
 | `equipos_miscelaneos` | `equipo_id INT PK/FK → equipos.id CASCADE`; `tipo_equipo_id INT FK → tipos_equipo.id`; `subtipo VARCHAR(80) DEFAULT 'Misceláneo'`; `estado_id INT FK → estados_equipo.id`; personal/empresa/ciudad/área, hostname, marca/modelo/serial, estado físico/MAC, uso/observaciones, `especificaciones_extra JSONB`; timestamps. |
 | `equipos_categoria_<tipoId>` | `equipo_id INT PK/FK → equipos.id CASCADE`; columnas dinámicas derivadas de atributos del tipo (`TEXT`, `NUMERIC`, `DATE`, `BOOLEAN`); `created_at`, `updated_at`. La migración enumera categorías 1–8; el bootstrap actual crea una tabla para cada tipo existente, incluido el tipo 9. |
@@ -134,7 +135,7 @@ Convención: `PK` llave primaria, `FK` llave foránea. Se listan columnas de neg
 
 ## Notas de lectura y límites
 
-- El diagrama muestra relaciones SQL por FK. Las columnas de texto como `empresa`, `area`, `ciudad`, solicitantes y técnicos no están ligadas a sus catálogos mediante FK.
+- El diagrama muestra relaciones SQL por FK. `empleados.empresa_id` y `equipos.empresa_id` referencian el catálogo de empresas; sus campos de texto `empresa` se mantienen temporalmente por compatibilidad y se sincronizan con triggers. Otros textos como `area`, `ciudad`, solicitantes y técnicos siguen sin FK a catálogos.
 - `equipos` conserva IDs maestros porque otras tablas apuntan a él. Las tablas `equipos_computo` y `equipos_miscelaneos` son extensiones 1:1; no sustituyen el registro maestro.
 - La estructura de `equipos_categoria_<tipoId>` depende de `atributos_tipo_equipo` y puede variar entre instalaciones. Los campos compartidos/técnicos también se copian parcialmente en dominios nuevos de equipo durante la migración de separación.
 - `recetas_versiones.insumos`, `equipos.especificaciones_extra`, `salidas_equipos.equipos_json` y evidencias son JSON, no relaciones normalizadas.

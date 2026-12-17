@@ -10,7 +10,7 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 1 AND nombre IN ('ASPROMEX'))
      OR NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 2 AND nombre IN ('AQURIO TRANSPORTES ESPECIALIZADOS', 'AQUARIO TRANSPORTES ESPECIALIZADOS'))
-     OR NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 3 AND nombre IN ('MCCLICK OILFIELD SERVICIES', 'MCCLICK OILFIELD SERVICES'))
+     OR NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 3 AND nombre IN ('MCCLICK OILFIELD SERVICIES', 'MCCLICK OILFIELD SERVICES', 'MACCLICK OILFIELD SERVICES'))
      OR NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 4 AND nombre = 'AGROKOOL')
      OR NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 5 AND nombre IN ('ITZAMNA OIL & GAS', 'ITZ OIL & GAS'))
      OR NOT EXISTS (SELECT 1 FROM public.catalogos_empresas WHERE id = 6 AND nombre = 'BALAM INSPECCIONES')
@@ -32,13 +32,14 @@ SET empresa = CASE upper(regexp_replace(trim(empresa), '\s+', ' ', 'g'))
   WHEN 'ITZ' THEN 'ITZ OIL & GAS' WHEN 'ITZ OIL & GAS' THEN 'ITZ OIL & GAS'
   WHEN 'ITZAMNA' THEN 'ITZ OIL & GAS' WHEN 'ITZAMNA OIL & GAS' THEN 'ITZ OIL & GAS'
   WHEN 'MOS' THEN 'MCCLICK OILFIELD SERVICES'
+  WHEN 'MACCLICK OILFIELD SERVICES' THEN 'MCCLICK OILFIELD SERVICES'
   WHEN 'MCCLICK OILFIELD SERVICIES' THEN 'MCCLICK OILFIELD SERVICES'
   WHEN 'MCCLICK OILFIELD SERVICES' THEN 'MCCLICK OILFIELD SERVICES'
   ELSE empresa END
 WHERE upper(regexp_replace(trim(empresa), '\s+', ' ', 'g')) IN (
   'AGR','AGROKOOL','AQR','AQURIO TRANSPORTES ESPECIALIZADOS','AQUARIO TRANSPORTES ESPECIALIZADOS',
   'ASP','ASPROMEX','BAL','BLM','BALAM INSPECCIONES','ITZ','ITZ OIL & GAS','ITZAMNA','ITZAMNA OIL & GAS',
-  'MOS','MCCLICK OILFIELD SERVICIES','MCCLICK OILFIELD SERVICES'
+  'MOS','MACCLICK OILFIELD SERVICES','MCCLICK OILFIELD SERVICIES','MCCLICK OILFIELD SERVICES'
 );
 
 UPDATE public.equipos
@@ -48,16 +49,26 @@ SET empresa = CASE upper(regexp_replace(trim(empresa), '\s+', ' ', 'g'))
   WHEN 'ASP' THEN 'ASP' WHEN 'ASPROMEX' THEN 'ASP'
   WHEN 'BAL' THEN 'BLM' WHEN 'BLM' THEN 'BLM' WHEN 'BALAM INSPECCIONES' THEN 'BLM'
   WHEN 'ITZ' THEN 'ITZ' WHEN 'ITZ OIL & GAS' THEN 'ITZ' WHEN 'ITZAMNA' THEN 'ITZ' WHEN 'ITZAMNA OIL & GAS' THEN 'ITZ'
-  WHEN 'MOS' THEN 'MOS' WHEN 'MCCLICK OILFIELD SERVICIES' THEN 'MOS' WHEN 'MCCLICK OILFIELD SERVICES' THEN 'MOS'
+  WHEN 'MOS' THEN 'MOS' WHEN 'MACCLICK OILFIELD SERVICES' THEN 'MOS'
+  WHEN 'MCCLICK OILFIELD SERVICIES' THEN 'MOS' WHEN 'MCCLICK OILFIELD SERVICES' THEN 'MOS'
   ELSE empresa END
 WHERE upper(regexp_replace(trim(empresa), '\s+', ' ', 'g')) IN (
   'AGR','AGROKOOL','AQR','AQURIO TRANSPORTES ESPECIALIZADOS','AQUARIO TRANSPORTES ESPECIALIZADOS',
   'ASP','ASPROMEX','BAL','BLM','BALAM INSPECCIONES','ITZ','ITZ OIL & GAS','ITZAMNA','ITZAMNA OIL & GAS',
-  'MOS','MCCLICK OILFIELD SERVICIES','MCCLICK OILFIELD SERVICES'
+  'MOS','MACCLICK OILFIELD SERVICES','MCCLICK OILFIELD SERVICIES','MCCLICK OILFIELD SERVICES'
 );
 
 -- Las filas duplicadas no tienen FK entrante: empresa se guarda como texto.
-DELETE FROM public.catalogos_empresas WHERE id IN (272, 275, 278, 279, 280, 281, 314);
+-- Resolverlas por su etiqueta, porque los IDs seriales pueden diferir entre la
+-- copia local y Supabase. Los IDs canónicos del catálogo son 1–7 en ambas.
+WITH duplicate_labels(label, canonical_id) AS (VALUES
+  ('ITZ OIL & GAS',5),('ITZ',5),('ASP',1),('MOS',3),('AGR',4),('AQR',2),('BLM',6)
+)
+DELETE FROM public.catalogos_empresas dup
+USING duplicate_labels d
+WHERE upper(trim(dup.nombre)) = d.label
+  AND dup.acronimo IS NULL
+  AND dup.id <> d.canonical_id;
 
 UPDATE public.catalogos_empresas SET nombre = 'AQUARIO TRANSPORTES ESPECIALIZADOS', acronimo = 'AQR' WHERE id = 2;
 UPDATE public.catalogos_empresas SET nombre = 'MCCLICK OILFIELD SERVICES', acronimo = 'MOS' WHERE id = 3;
@@ -94,7 +105,7 @@ BEGIN
       ('agr',4),('agrokool',4),('aqr',2),('aqurio transportes especializados',2),('aquario transportes especializados',2),
       ('asp',1),('aspromex',1),('bal',6),('blm',6),('balam inspecciones',6),
       ('itz',5),('itz oil & gas',5),('itzamna',5),('itzamna oil & gas',5),
-      ('mos',3),('mcclick oilfield servicies',3),('mcclick oilfield services',3),('dht',7)
+      ('mos',3),('macclick oilfield services',3),('mcclick oilfield servicies',3),('mcclick oilfield services',3),('dht',7)
     ) AS expected(alias_key, empresa_id)
     JOIN public.catalogos_empresas_alias a USING (alias_key)
     WHERE a.empresa_id <> expected.empresa_id
@@ -107,7 +118,8 @@ INSERT INTO public.catalogos_empresas_alias (alias_key, alias, empresa_id) VALUE
   ('asp','ASP',1),('aspromex','ASPROMEX',1),
   ('bal','BAL',6),('blm','BLM',6),('balam inspecciones','BALAM INSPECCIONES',6),
   ('itz','ITZ',5),('itz oil & gas','ITZ OIL & GAS',5),('itzamna','ITZAMNA',5),('itzamna oil & gas','ITZAMNA OIL & GAS',5),
-  ('mos','MOS',3),('mcclick oilfield servicies','MCCLICK OILFIELD SERVICIES',3),('mcclick oilfield services','MCCLICK OILFIELD SERVICES',3),
+  ('mos','MOS',3),('macclick oilfield services','MACCLICK OILFIELD SERVICES',3),
+  ('mcclick oilfield servicies','MCCLICK OILFIELD SERVICIES',3),('mcclick oilfield services','MCCLICK OILFIELD SERVICES',3),
   ('dht','DHT',7)
 ON CONFLICT (alias_key) DO UPDATE SET alias = EXCLUDED.alias, empresa_id = EXCLUDED.empresa_id;
 

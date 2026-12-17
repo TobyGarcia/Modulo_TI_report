@@ -96,6 +96,38 @@ function buildInventoryWorkbook(categories) {
   return xlsx.write(workbook, { type: 'buffer', bookType: 'xlsx', compression: true });
 }
 
+function buildEmployeesWorkbook(employees) {
+  const columns = [
+    { label: 'ID', key: 'id' },
+    { label: 'Nombre', key: 'nombre' },
+    { label: 'No. de empleado', key: 'no_empleado' },
+    { label: 'Correo', key: 'email' },
+    { label: 'Empresa', key: 'empresa' },
+    { label: 'Área', key: 'area' },
+    { label: 'Puesto', key: 'puesto' },
+    { label: 'Base', key: 'base_nombre' },
+    { label: 'Rol', key: 'role' },
+    { label: 'Estado', key: 'estado' },
+    { label: 'Usuario', key: 'username' },
+    { label: 'Equipos asignados', key: 'equipos_asignados' },
+    { label: 'Fecha de alta', key: 'created_at' },
+    { label: 'Última actualización', key: 'updated_at' }
+  ];
+  const safeText = value => {
+    if (value === null || value === undefined) return '';
+    const text = value instanceof Date ? value.toISOString() : String(value);
+    return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  };
+  const rows = employees.map(employee => columns.map(column => {
+    const value = employee[column.key];
+    return typeof value === 'number' ? value : safeText(value);
+  }));
+  const worksheet = buildWorksheet(columns.map(column => column.label), rows);
+  const workbook = xlsx.utils.book_new();
+  xlsx.utils.book_append_sheet(workbook, worksheet, 'Empleados');
+  return xlsx.write(workbook, { type: 'buffer', bookType: 'xlsx', compression: true });
+}
+
 // Mapeo exacto de los encabezados en español recibidos del Excel/CSV a las columnas de la tabla de PostgreSQL
 const COLUMN_MAPPING = {
   'ID': 'id',
@@ -472,6 +504,7 @@ module.exports = {
   parseExcelBuffer,
   COLUMN_MAPPING,
   buildInventoryWorkbook,
+  buildEmployeesWorkbook,
   buildProgramaAnualWorkbook,
   normalizeSerialKey,
   normalizeMacKey,

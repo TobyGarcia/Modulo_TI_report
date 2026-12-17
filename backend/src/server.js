@@ -352,20 +352,134 @@ async function initDatabase() {
       await createDetailTable(pool, tipo.id, atributos.rows);
     }
 
-    // 4.5. Extraer catálogos únicos de empresas, bases y áreas a sus respectivas tablas
+    // Las empresas se cargan desde el catálogo canónico. No inferir altas de
+    // empresas desde valores libres de empleados/equipos: estos campos también
+    // contienen acrónimos y nombres históricos.
     await pool.query(`
-      INSERT INTO catalogos_empresas (nombre)
-      SELECT DISTINCT TRIM(empresa) FROM (
-        SELECT empresa FROM equipos WHERE empresa IS NOT NULL AND TRIM(empresa) != ''
-        UNION
-        SELECT empresa FROM empleados WHERE empresa IS NOT NULL AND TRIM(empresa) != ''
-      ) sub
-      ON CONFLICT (nombre) DO NOTHING;
+      CREATE TABLE IF NOT EXISTS catalogos_empresas_alias (
+        alias_key TEXT PRIMARY KEY,
+        alias TEXT NOT NULL,
+        empresa_id INT NOT NULL REFERENCES catalogos_empresas(id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+
+      INSERT INTO catalogos_empresas (nombre, acronimo)
+      SELECT v.nombre, v.acronimo
+      FROM (VALUES
+        ('AGROKOOL', 'AGR'),
+        ('AQUARIO TRANSPORTES ESPECIALIZADOS', 'AQR'),
+        ('ASPROMEX', 'ASP'),
+        ('BALAM INSPECCIONES', 'BLM'),
+        ('ITZ OIL & GAS', 'ITZ'),
+        ('MCCLICK OILFIELD SERVICES', 'MOS')
+      ) AS v(nombre, acronimo)
+      WHERE NOT EXISTS (
+        SELECT 1 FROM catalogos_empresas ce
+        WHERE lower(trim(ce.nombre)) = lower(trim(v.nombre))
+           OR upper(trim(COALESCE(ce.acronimo, ''))) = v.acronimo
+      )
+      ON CONFLICT DO NOTHING;
+
+      WITH aliases(alias_key, alias, acronimo, company_name) AS (VALUES
+        ('agr','AGR','AGR','AGROKOOL'),('agrokool','AGROKOOL','AGR','AGROKOOL'),
+        ('aqr','AQR','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
+        ('aqurio transportes especializados','AQURIO TRANSPORTES ESPECIALIZADOS','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
+        ('aquario transportes especializados','AQUARIO TRANSPORTES ESPECIALIZADOS','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
+        ('asp','ASP','ASP','ASPROMEX'),('aspromex','ASPROMEX','ASP','ASPROMEX'),
+        ('bal','BAL','BLM','BALAM INSPECCIONES'),('blm','BLM','BLM','BALAM INSPECCIONES'),
+        ('balam inspecciones','BALAM INSPECCIONES','BLM','BALAM INSPECCIONES'),
+        ('itz','ITZ','ITZ','ITZ OIL & GAS'),('itz oil & gas','ITZ OIL & GAS','ITZ','ITZ OIL & GAS'),
+        ('itzamna','ITZAMNA','ITZ','ITZ OIL & GAS'),('itzamna oil & gas','ITZAMNA OIL & GAS','ITZ','ITZ OIL & GAS'),
+        ('mos','MOS','MOS','MCCLICK OILFIELD SERVICES'),
+        ('macclick oilfield services','MACCLICK OILFIELD SERVICES','MOS','MCCLICK OILFIELD SERVICES'),
+        ('mcclick oilfield servicies','MCCLICK OILFIELD SERVICIES','MOS','MCCLICK OILFIELD SERVICES'),
+        ('mcclick oilfield services','MCCLICK OILFIELD SERVICES','MOS','MCCLICK OILFIELD SERVICES'),
+        ('dht','DHT',NULL,'DHT')
+      )
+      INSERT INTO catalogos_empresas_alias (alias_key, alias, empresa_id)
+      SELECT a.alias_key, a.alias, ce.id
+      FROM aliases a
+      JOIN catalogos_empresas ce
+        ON ce.acronimo = a.acronimo OR lower(trim(ce.nombre)) = lower(trim(a.company_name))
+      ON CONFLICT (alias_key) DO UPDATE SET alias = EXCLUDED.alias, empresa_id = EXCLUDED.empresa_id;
+
+      ALTER TABLE empleados ADD COLUMN IF NOT EXISTS empresa_id INT;
+      ALTER TABLE equipos ADD COLUMN IF NOT EXISTS empresa_id INT;
+
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'empleados'::regclass AND conname = 'empleados_empresa_id_fkey') THEN
+          ALTER TABLE empleados ADD CONSTRAINT empleados_empresa_id_fkey
+            FOREIGN KEY (empresa_id) REFERENCES catalogos_empresas(id) ON DELETE RESTRICT;
+        END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'equipos'::regclass AND conname = 'equipos_empresa_id_fkey') THEN
+          ALTER TABLE equipos ADD CONSTRAINT equipos_empresa_id_fkey
+            FOREIGN KEY (empresa_id) REFERENCES catalogos_empresas(id) ON DELETE RESTRICT;
+        END IF;
+      END $$;
+
+      UPDATE empleados e SET empresa_id = a.empresa_id
+      FROM catalogos_empresas_alias a
+      WHERE e.empresa_id IS NULL
+        AND nullif(trim(e.empresa),'') IS NOT NULL
+        AND a.alias_key = lower(regexp_replace(trim(e.empresa), '\\s+', ' ', 'g'));
+      UPDATE equipos q SET empresa_id = a.empresa_id
+      FROM catalogos_empresas_alias a
+      WHERE q.empresa_id IS NULL
+        AND nullif(trim(q.empresa),'') IS NOT NULL
+        AND a.alias_key = lower(regexp_replace(trim(q.empresa), '\\s+', ' ', 'g'));
+
+      CREATE INDEX IF NOT EXISTS idx_empleados_empresa_id ON empleados(empresa_id);
+      CREATE INDEX IF NOT EXISTS idx_equipos_empresa_id ON equipos(empresa_id);
+
+      CREATE OR REPLACE FUNCTION sync_empresa_texto_legacy() RETURNS trigger
+      LANGUAGE plpgsql AS $sync_empresa$
+      DECLARE
+        v_empresa_id INT;
+        v_nombre TEXT;
+        v_acronimo TEXT;
+        v_key TEXT;
+      BEGIN
+        v_key := lower(regexp_replace(trim(COALESCE(NEW.empresa,'')), '\\s+', ' ', 'g'));
+        IF NEW.empresa_id IS NULL AND v_key <> '' THEN
+          SELECT empresa_id INTO v_empresa_id FROM catalogos_empresas_alias WHERE alias_key = v_key;
+          IF v_empresa_id IS NULL THEN RAISE EXCEPTION 'Empresa no reconocida: %', NEW.empresa; END IF;
+          NEW.empresa_id := v_empresa_id;
+          SELECT nombre, acronimo INTO v_nombre, v_acronimo FROM catalogos_empresas WHERE id = v_empresa_id;
+          IF TG_TABLE_NAME = 'empleados' THEN NEW.empresa := v_nombre;
+          ELSE NEW.empresa := COALESCE(v_acronimo, v_nombre); END IF;
+        ELSIF NEW.empresa_id IS NOT NULL THEN
+          SELECT nombre, acronimo INTO v_nombre, v_acronimo FROM catalogos_empresas WHERE id = NEW.empresa_id;
+          IF v_nombre IS NULL THEN RAISE EXCEPTION 'empresa_id % no existe', NEW.empresa_id; END IF;
+          IF v_key <> '' THEN
+            SELECT empresa_id INTO v_empresa_id FROM catalogos_empresas_alias WHERE alias_key = v_key;
+            IF v_empresa_id IS NOT NULL AND v_empresa_id <> NEW.empresa_id THEN
+              RAISE EXCEPTION 'El texto de empresa y empresa_id indican compañías distintas';
+            ELSIF v_empresa_id IS NULL THEN
+              RAISE EXCEPTION 'Empresa no reconocida: %', NEW.empresa;
+            END IF;
+          END IF;
+          IF TG_TABLE_NAME = 'empleados' THEN NEW.empresa := v_nombre;
+          ELSE NEW.empresa := COALESCE(v_acronimo, v_nombre); END IF;
+        ELSE
+          NEW.empresa_id := NULL;
+          NEW.empresa := NULLIF(trim(NEW.empresa), '');
+        END IF;
+        RETURN NEW;
+      END $sync_empresa$;
+
+      DROP TRIGGER IF EXISTS trg_empleados_sync_empresa ON empleados;
+      CREATE TRIGGER trg_empleados_sync_empresa
+        BEFORE INSERT OR UPDATE OF empresa, empresa_id ON empleados
+        FOR EACH ROW EXECUTE FUNCTION sync_empresa_texto_legacy();
+      DROP TRIGGER IF EXISTS trg_equipos_sync_empresa ON equipos;
+      CREATE TRIGGER trg_equipos_sync_empresa
+        BEFORE INSERT OR UPDATE OF empresa, empresa_id ON equipos
+        FOR EACH ROW EXECUTE FUNCTION sync_empresa_texto_legacy();
 
       INSERT INTO catalogos_bases (nombre)
-      SELECT DISTINCT TRIM(ciudad) FROM (
-        SELECT ciudad FROM equipos WHERE ciudad IS NOT NULL AND TRIM(ciudad) != ''
-      ) sub
+      SELECT DISTINCT TRIM(ciudad) FROM equipos
+      WHERE ciudad IS NOT NULL AND TRIM(ciudad) != ''
       ON CONFLICT (nombre) DO NOTHING;
 
       INSERT INTO catalogos_areas (nombre)

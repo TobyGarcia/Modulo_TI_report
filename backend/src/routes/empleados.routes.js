@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
+const { buildEmployeesWorkbook } = require('../services/excel.service');
 
 const router = express.Router();
 const ACCESS_ROLES = ['cliente', 'tecnico', 'supervisor', 'admin'];
@@ -97,11 +98,23 @@ const uploadCsv = multer({
 
 async function getCompanyForEmployee(companyName) {
   const requestedName = (companyName || '').trim() || 'ITZ OIL & GAS';
+  const aliasKey = normalizePersonKey(requestedName);
   const result = await pool.query(
-    'SELECT nombre FROM catalogos_empresas WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1)) LIMIT 1',
-    [requestedName]
+    `SELECT DISTINCT ce.nombre
+     FROM catalogos_empresas ce
+     LEFT JOIN catalogos_empresas_alias ca ON ca.empresa_id = ce.id
+     WHERE lower(regexp_replace(trim(ce.nombre), '\\s+', ' ', 'g')) = $1
+        OR lower(trim(COALESCE(ce.acronimo, ''))) = $1
+        OR ca.alias_key = $1
+     ORDER BY ce.nombre
+     LIMIT 2`,
+    [aliasKey]
   );
-  return result.rows[0]?.nombre || requestedName;
+  if (result.rows.length === 1) return result.rows[0].nombre;
+  if (result.rows.length > 1) {
+    throw Object.assign(new Error(`La empresa "${requestedName}" coincide con más de un registro del catálogo`), { status: 409 });
+  }
+  throw Object.assign(new Error(`La empresa "${requestedName}" no está en el catálogo; regístrala o agrega su alias antes de importar`), { status: 400 });
 }
 
 function parseCsv(text) {
@@ -133,6 +146,20 @@ const normalizePersonKey = (value) =>
     .trim()
     .toLowerCase();
 const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+const preferredDirectoryName = (currentName, directoryName) => {
+  const current = String(currentName || '').replace(/\s+/g, ' ').trim();
+  const incoming = String(directoryName || '').replace(/\s+/g, ' ').trim();
+  if (!current) return incoming;
+  const currentParts = normalizePersonKey(current).split(' ').filter(Boolean).length;
+  const incomingParts = normalizePersonKey(incoming).split(' ').filter(Boolean).length;
+  return incomingParts >= currentParts ? incoming : current;
+};
+const compatibleDirectoryName = (left, right) => {
+  const leftParts = new Set(normalizePersonKey(left).split(' ').filter(Boolean));
+  const rightParts = new Set(normalizePersonKey(right).split(' ').filter(Boolean));
+  if (!leftParts.size || !rightParts.size) return false;
+  return [...leftParts].every(part => rightParts.has(part)) || [...rightParts].every(part => leftParts.has(part));
+};
 
 // Listar empleados (Protegido)
 // El personal técnico necesita consultar el directorio para asignar o reasignar
@@ -213,19 +240,75 @@ router.post('/:id/generar-pin', authenticateToken, authorizeRoles('admin'), asyn
   }
 });
 
-// Importar personal que ya cuenta con correo corporativo. El alta normal no admite correo.
+// Exportar el directorio activo a Excel. Se permite únicamente a administración
+// porque el archivo incluye correo, rol y nombre de usuario.
+router.get('/export', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  try {
+    const params = [];
+    let where = "e.estado != 'inactivo'";
+    const search = String(req.query.q || '').trim();
+    if (search) {
+      params.push(`%${search}%`);
+      where += ` AND (
+        e.nombre ILIKE $1 OR e.area ILIKE $1 OR e.empresa ILIKE $1 OR e.no_empleado ILIKE $1
+      )`;
+    }
+
+    const result = await pool.query(`
+      SELECT e.id, e.nombre, e.no_empleado, e.email, e.empresa, e.area, e.puesto,
+             e.role, e.estado, b.nombre AS base_nombre, access.username,
+             COALESCE(assignments.equipos_asignados, 0)::int AS equipos_asignados,
+             e.created_at, e.updated_at
+      FROM empleados e
+      LEFT JOIN catalogos_bases b ON b.id = e.base_id
+      LEFT JOIN LATERAL (
+        SELECT string_agg(u.username, ', ' ORDER BY u.username) AS username
+        FROM usuarios u WHERE u.empleado_id = e.id
+      ) access ON TRUE
+      LEFT JOIN LATERAL (
+        SELECT count(*)::int AS equipos_asignados
+        FROM equipos q WHERE q.empleado_id = e.id
+      ) assignments ON TRUE
+      WHERE ${where}
+      ORDER BY e.nombre ASC, e.id ASC
+    `, params);
+
+    const file = buildEmployeesWorkbook(result.rows);
+    const date = new Date().toISOString().slice(0, 10);
+    res.set({
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="empleados-${date}.xlsx"`,
+      'Content-Length': file.length
+    });
+    res.send(file);
+  } catch (err) {
+    console.error('Error al exportar empleados a Excel:', err);
+    res.status(500).json({ error: 'No fue posible generar el archivo de empleados' });
+  }
+});
+
+// Importar personal con correo; también acepta la exportación del tenant.
 // Soporta mode='preview' (analiza sin guardar) y mode='commit' (aplica cambios).
-// Si la persona ya existe, evita duplicados y actualiza únicamente su correo.
+// La exportación del tenant nunca crea empleados y no decide entre varias cuentas Member.
 router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Adjunta un archivo CSV' });
-  const mode = req.body?.mode === 'preview' ? 'preview' : 'commit';
+  const requestedMode = req.body?.mode;
   const rows = parseCsv(req.file.buffer.toString('utf8').replace(/^\uFEFF/, ''));
   if (rows.length < 2) return res.status(400).json({ error: 'El CSV debe incluir encabezados y al menos un empleado' });
 
   const headers = rows[0].map(normalizeHeader);
   const column = (...names) => headers.findIndex(header => names.includes(header));
-  const nombreIndex = column('nombre', 'nombre completo');
-  const emailIndex = column('email', 'correo', 'correo electronico', 'correo corporativo');
+  const displayNameIndex = column('displayname', 'display name');
+  const userPrincipalNameIndex = column('userprincipalname', 'user principal name');
+  const userTypeIndex = column('usertype', 'user type');
+  const tenantCsv = displayNameIndex >= 0 && userPrincipalNameIndex >= 0 && userTypeIndex >= 0;
+  const mode = requestedMode === 'preview'
+    ? 'preview'
+    : (tenantCsv && requestedMode !== 'commit' ? 'preview' : 'commit');
+  const nombreHeaderIndex = column('nombre', 'nombre completo');
+  const emailHeaderIndex = column('email', 'correo', 'correo electronico', 'correo corporativo');
+  const nombreIndex = nombreHeaderIndex >= 0 ? nombreHeaderIndex : displayNameIndex;
+  const emailIndex = emailHeaderIndex >= 0 ? emailHeaderIndex : userPrincipalNameIndex;
   if (nombreIndex < 0 || emailIndex < 0) return res.status(400).json({ error: 'El CSV requiere las columnas Nombre y Correo o Email' });
 
   const areaIndex = column('area', 'departamento', 'area/departamento');
@@ -249,10 +332,28 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
     const byNoEmpleado = new Map();
     const byName = new Map();
     const byEmail = new Map();
+    const ambiguousNoEmpleado = new Set();
+    const ambiguousEmails = new Set();
+    const tenantAccountsByName = new Map();
+
+    if (tenantCsv) {
+      for (let line = 1; line < rows.length; line += 1) {
+        const userType = (rows[line][userTypeIndex] || '').trim().toLowerCase();
+        const displayName = rows[line][displayNameIndex] || '';
+        const account = (rows[line][userPrincipalNameIndex] || '').trim().toLowerCase();
+        if (userType !== 'member' || !displayName || !account) continue;
+        const key = normalizePersonKey(displayName);
+        if (!tenantAccountsByName.has(key)) tenantAccountsByName.set(key, new Set());
+        tenantAccountsByName.get(key).add(account);
+      }
+    }
 
     for (const emp of existingResult.rows) {
       const noEmpKey = emp.no_empleado ? emp.no_empleado.trim().toLowerCase() : '';
-      if (noEmpKey && !byNoEmpleado.has(noEmpKey)) byNoEmpleado.set(noEmpKey, emp);
+      if (noEmpKey) {
+        if (byNoEmpleado.has(noEmpKey)) ambiguousNoEmpleado.add(noEmpKey);
+        else byNoEmpleado.set(noEmpKey, emp);
+      }
 
       const nameKey = normalizePersonKey(emp.nombre);
       if (nameKey) {
@@ -261,13 +362,17 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
       }
 
       const mailKey = emp.email ? emp.email.trim().toLowerCase() : '';
-      if (mailKey && !byEmail.has(mailKey)) byEmail.set(mailKey, emp);
+      if (mailKey) {
+        if (byEmail.has(mailKey)) ambiguousEmails.add(mailKey);
+        else byEmail.set(mailKey, emp);
+      }
     }
 
     const seenInCsv = new Set();
 
     for (let line = 1; line < rows.length; line += 1) {
       const get = (index) => (index >= 0 ? (rows[line][index] || '').trim() : '');
+      if (tenantCsv && get(userTypeIndex).toLowerCase() !== 'member') continue;
       const nombre = get(nombreIndex);
       const email = get(emailIndex);
       const noEmpleado = get(noEmpleadoIndex);
@@ -291,7 +396,7 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
       const nameKey = normalizePersonKey(nombre);
       const noEmpKey = noEmpleado ? noEmpleado.toLowerCase() : '';
       const mailKey = email.toLowerCase();
-      const csvIdentityKey = noEmpKey ? `no:${noEmpKey}` : `name:${nameKey}`;
+      const csvIdentityKey = tenantCsv ? `upn:${mailKey}` : (noEmpKey ? `no:${noEmpKey}` : `name:${nameKey}`);
 
       if (seenInCsv.has(csvIdentityKey)) {
         skipped += 1;
@@ -308,8 +413,45 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
       }
       seenInCsv.add(csvIdentityKey);
 
+      const tenantAccounts = tenantCsv ? tenantAccountsByName.get(nameKey) : null;
+      if (tenantCsv && tenantAccounts?.size > 1) {
+        const linkedCandidate = byEmail.get(mailKey);
+        if (!linkedCandidate || !tenantAccounts.has(mailKey) || linkedCandidate.email?.trim().toLowerCase() !== mailKey ||
+            !compatibleDirectoryName(linkedCandidate.nombre, nombre)) {
+          skipped += 1;
+          registros.push({
+            linea: line + 1, nombre, email, email_anterior: null, no_empleado: null,
+            accion: 'cuentas_multiples',
+            detalle: 'El tenant muestra varias cuentas Member para este nombre; se requiere decidir cuál es la cuenta principal'
+          });
+          continue;
+        }
+      }
+
+      if (ambiguousEmails.has(mailKey)) {
+        skipped += 1;
+        registros.push({
+          linea: line + 1, nombre, email, email_anterior: null, no_empleado: null,
+          accion: 'correo_duplicado_en_directorio',
+          detalle: 'El correo ya aparece en más de un empleado; resolver la duplicidad antes de importar'
+        });
+        continue;
+      }
+
       let matched = noEmpKey ? byNoEmpleado.get(noEmpKey) : null;
-      let ambiguous = false;
+      let ambiguous = Boolean(noEmpKey && ambiguousNoEmpleado.has(noEmpKey));
+
+      if (!matched && tenantCsv) matched = byEmail.get(mailKey) || null;
+
+      if (tenantCsv && matched && !compatibleDirectoryName(matched.nombre, nombre)) {
+        skipped += 1;
+        registros.push({
+          linea: line + 1, nombre, email, email_anterior: matched.email || null, no_empleado: null,
+          accion: 'conflicto_identidad',
+          detalle: 'El correo del tenant apunta a un registro con un nombre incompatible; requiere revisión manual'
+        });
+        continue;
+      }
 
       if (!matched && nameKey) {
         const candidates = byName.get(nameKey) || [];
@@ -341,6 +483,7 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
 
       if (matched) {
         const previousEmail = matched.email || null;
+        const canonicalName = tenantCsv ? preferredDirectoryName(matched.nombre, nombre) : matched.nombre;
         const emailOwner = byEmail.get(mailKey);
         if (emailOwner && emailOwner.id !== matched.id) {
           skipped += 1;
@@ -357,7 +500,8 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
         }
 
         const sameEmail = (previousEmail || '').trim().toLowerCase() === mailKey;
-        if (sameEmail && matched.estado !== 'inactivo') {
+        const sameName = matched.nombre === canonicalName;
+        if (sameEmail && sameName && matched.estado !== 'inactivo') {
           unchanged += 1;
           registros.push({
             linea: line + 1,
@@ -374,25 +518,36 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
         if (mode === 'commit') {
           await client.query(
             `UPDATE empleados
-             SET email = $1, estado = 'activo', updated_at = CURRENT_TIMESTAMP
-             WHERE id = $2`,
-            [email, matched.id]
+             SET nombre = $1, email = $2, estado = 'activo', updated_at = CURRENT_TIMESTAMP
+             WHERE id = $3`,
+            [canonicalName, email, matched.id]
           );
           await client.query(
-            `UPDATE usuarios SET email = $1 WHERE empleado_id = $2`,
-            [email, matched.id]
+            `UPDATE usuarios SET nombre = $1, email = $2 WHERE empleado_id = $3`,
+            [canonicalName, email, matched.id]
+          );
+          await client.query(
+            'UPDATE equipos SET personal_asignado = $1 WHERE empleado_id = $2',
+            [canonicalName, matched.id]
           );
         }
 
         if (previousEmail) byEmail.delete(previousEmail.trim().toLowerCase());
+        const oldNameKey = normalizePersonKey(matched.nombre);
+        const previousNameCandidates = byName.get(oldNameKey) || [];
+        byName.set(oldNameKey, previousNameCandidates.filter(candidate => candidate.id !== matched.id));
+        matched.nombre = canonicalName;
         matched.email = email;
         matched.estado = 'activo';
         byEmail.set(mailKey, matched);
+        const canonicalNameKey = normalizePersonKey(canonicalName);
+        if (!byName.has(canonicalNameKey)) byName.set(canonicalNameKey, []);
+        byName.get(canonicalNameKey).push(matched);
 
         updated += 1;
         registros.push({
           linea: line + 1,
-          nombre: matched.nombre,
+          nombre: canonicalName,
           email,
           email_anterior: previousEmail,
           no_empleado: matched.no_empleado || noEmpleado || null,
@@ -402,6 +557,16 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
             : `Correo asignado (${email})`
         });
       } else {
+        if (tenantCsv) {
+          skipped += 1;
+          registros.push({
+            linea: line + 1, nombre, email, email_anterior: null, no_empleado: null,
+            accion: 'sin_registro_local',
+            detalle: 'El usuario existe en el tenant pero no tiene una coincidencia local única; no se creó un empleado automáticamente'
+          });
+          continue;
+        }
+
         const emailOwner = byEmail.get(mailKey);
         if (emailOwner) {
           skipped += 1;

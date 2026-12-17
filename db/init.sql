@@ -98,6 +98,50 @@ CREATE TABLE IF NOT EXISTS catalogos_empresas (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS catalogos_empresas_alias (
+    alias_key TEXT PRIMARY KEY,
+    alias TEXT NOT NULL,
+    empresa_id INT NOT NULL REFERENCES catalogos_empresas(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO catalogos_empresas (nombre, acronimo)
+SELECT v.nombre, v.acronimo
+FROM (VALUES
+    ('AGROKOOL', 'AGR'),
+    ('AQUARIO TRANSPORTES ESPECIALIZADOS', 'AQR'),
+    ('ASPROMEX', 'ASP'),
+    ('BALAM INSPECCIONES', 'BLM'),
+    ('ITZ OIL & GAS', 'ITZ'),
+    ('MCCLICK OILFIELD SERVICES', 'MOS')
+) AS v(nombre, acronimo)
+WHERE NOT EXISTS (
+    SELECT 1 FROM catalogos_empresas ce
+    WHERE LOWER(TRIM(ce.nombre)) = LOWER(TRIM(v.nombre))
+       OR UPPER(TRIM(COALESCE(ce.acronimo, ''))) = v.acronimo
+)
+ON CONFLICT DO NOTHING;
+
+WITH aliases(alias_key, alias, acronimo) AS (VALUES
+    ('agr','AGR','AGR'), ('agrokool','AGROKOOL','AGR'),
+    ('aqr','AQR','AQR'), ('aqurio transportes especializados','AQURIO TRANSPORTES ESPECIALIZADOS','AQR'),
+    ('aquario transportes especializados','AQUARIO TRANSPORTES ESPECIALIZADOS','AQR'),
+    ('asp','ASP','ASP'), ('aspromex','ASPROMEX','ASP'),
+    ('bal','BAL','BLM'), ('blm','BLM','BLM'), ('balam inspecciones','BALAM INSPECCIONES','BLM'),
+    ('itz','ITZ','ITZ'), ('itz oil & gas','ITZ OIL & GAS','ITZ'),
+    ('itzamna','ITZAMNA','ITZ'), ('itzamna oil & gas','ITZAMNA OIL & GAS','ITZ'),
+    ('mos','MOS','MOS'), ('macclick oilfield services','MACCLICK OILFIELD SERVICES','MOS'),
+    ('mcclick oilfield servicies','MCCLICK OILFIELD SERVICIES','MOS'),
+    ('mcclick oilfield services','MCCLICK OILFIELD SERVICES','MOS')
+)
+INSERT INTO catalogos_empresas_alias (alias_key, alias, empresa_id)
+SELECT a.alias_key, a.alias, ce.id
+FROM aliases a JOIN catalogos_empresas ce ON ce.acronimo = a.acronimo
+ON CONFLICT (alias_key) DO NOTHING;
+
+ALTER TABLE empleados ADD COLUMN IF NOT EXISTS empresa_id INT
+    REFERENCES catalogos_empresas(id) ON DELETE RESTRICT;
+
 CREATE TABLE IF NOT EXISTS catalogos_bases (
     id SERIAL PRIMARY KEY,
     nombre VARCHAR(100) UNIQUE NOT NULL,
@@ -119,6 +163,7 @@ CREATE TABLE IF NOT EXISTS equipos (
     estado_id INT REFERENCES estados_equipo(id) DEFAULT 1,
     tipo_equipo_id INT REFERENCES tipos_equipo(id) DEFAULT 1,
     empresa VARCHAR(100),
+    empresa_id INT REFERENCES catalogos_empresas(id) ON DELETE RESTRICT,
     ciudad VARCHAR(100),
     area VARCHAR(100),
     hostname VARCHAR(100),

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy, Lock } from 'lucide-react';
+import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy, Lock, Download } from 'lucide-react';
 import Pagination from './Pagination';
 import EmployeeImportModal from './EmployeeImportModal';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
@@ -36,6 +36,8 @@ export default function EmployeeManagement({ token, currentUser }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
   const hasLoaded = useRef(false);
 
   const fetchEmployees = async (query = '') => {
@@ -55,6 +57,35 @@ export default function EmployeeManagement({ token, currentUser }) {
       console.error('Error al obtener empleados:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleExportEmployees = async () => {
+    setExporting(true);
+    setExportError('');
+    try {
+      const query = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
+      const response = await fetch(`/api/empleados/export${query}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'No fue posible exportar los empleados');
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `empleados-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportError(err.message || 'No fue posible exportar los empleados');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -220,6 +251,15 @@ export default function EmployeeManagement({ token, currentUser }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {currentUser?.role === 'admin' && <button
+            onClick={handleExportEmployees}
+            disabled={exporting}
+            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 disabled:opacity-60 rounded-xl border border-emerald-200 dark:border-emerald-800 transition"
+            title="Descargar el directorio de empleados en Excel"
+          >
+            <Download className={`w-4 h-4 ${exporting ? 'animate-pulse' : ''}`} />
+            <span>{exporting ? 'Exportando…' : 'Exportar Excel'}</span>
+          </button>}
           <button
             onClick={() => setIsImportModalOpen(true)}
             className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-xl border border-amber-200 dark:border-amber-800 transition"
@@ -259,6 +299,7 @@ export default function EmployeeManagement({ token, currentUser }) {
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
+      {exportError && <p role="alert" className="text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg px-3 py-2">{exportError}</p>}
 
       {/* Tabla Principal */}
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">

@@ -4,6 +4,26 @@ const { authenticateToken, authorizeRoles } = require('../middleware/auth.middle
 const { validateAttributes, createDetailTable, quoteIdentifier, tableName } = require('../services/category-schema.service');
 
 const router = express.Router();
+const normalizeCompanyAlias = value => String(value || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/\s+/g, ' ').trim().toLowerCase();
+
+async function saveCompanyAliases(client, companyId, values) {
+  const aliases = [...new Set(values.map(value => String(value || '').trim()).filter(Boolean))];
+  for (const alias of aliases) {
+    const aliasKey = normalizeCompanyAlias(alias);
+    const current = await client.query('SELECT empresa_id FROM catalogos_empresas_alias WHERE alias_key = $1', [aliasKey]);
+    if (current.rows.length && Number(current.rows[0].empresa_id) !== Number(companyId)) {
+      throw Object.assign(new Error(`El alias "${alias}" ya pertenece a otra empresa`), { code: '23505' });
+    }
+    await client.query(
+      `INSERT INTO catalogos_empresas_alias (alias_key, alias, empresa_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (alias_key) DO UPDATE SET alias = EXCLUDED.alias, empresa_id = EXCLUDED.empresa_id`,
+      [aliasKey, alias, companyId]
+    );
+  }
+}
 
 // Todas las rutas de catálogos requieren autenticación previa
 router.use(authenticateToken);
@@ -156,6 +176,7 @@ router.delete('/tipos-equipo/:id', async (req, res) => {
 // --- CRUD EMPRESAS ---
 
 router.post('/empresas', async (req, res) => {
+  const client = await pool.connect();
   try {
     const { nombre, acronimo } = req.body;
     if (!nombre || !nombre.trim()) {
@@ -166,18 +187,24 @@ router.post('/empresas', async (req, res) => {
       return res.status(400).json({ error: 'El acrónimo debe tener exactamente 3 letras' });
     }
 
-    const result = await pool.query(
+    await client.query('BEGIN');
+    const result = await client.query(
       'INSERT INTO catalogos_empresas (nombre, acronimo) VALUES ($1, $2) RETURNING *',
       [nombre.trim(), acronym]
     );
+    await saveCompanyAliases(client, result.rows[0].id, [nombre, acronym]);
+    await client.query('COMMIT');
 
     res.status(201).json(result.rows[0]);
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error('Error al crear empresa:', err);
     if (err.code === '23505') {
       return res.status(400).json({ error: 'La empresa ya está registrada' });
     }
     res.status(500).json({ error: 'Error al registrar empresa' });
+  } finally {
+    client.release();
   }
 });
 
@@ -199,6 +226,7 @@ router.put('/empresas/:id', async (req, res) => {
       return res.status(404).json({ error: 'Empresa no encontrada' });
     }
     const old = previous.rows[0];
+    await saveCompanyAliases(client, id, [old.nombre, old.acronimo, fullName, acronym]);
     const result = await client.query(
       'UPDATE catalogos_empresas SET nombre = $1, acronimo = $2 WHERE id = $3 RETURNING *',
       [fullName, acronym, id]
@@ -221,6 +249,20 @@ router.put('/empresas/:id', async (req, res) => {
 router.delete('/empresas/:id', async (req, res) => {
   try {
     const { id } = req.params;
+    const company = await pool.query('SELECT id, nombre, acronimo FROM catalogos_empresas WHERE id = $1', [id]);
+    if (!company.rows.length) return res.status(404).json({ error: 'Empresa no encontrada' });
+    const used = await pool.query(`
+      SELECT
+        (SELECT count(*) FROM empleados e WHERE e.empresa_id = $1 OR lower(trim(COALESCE(e.empresa,''))) IN (
+          SELECT alias_key FROM catalogos_empresas_alias WHERE empresa_id = $1
+        ) OR lower(trim(COALESCE(e.empresa,''))) IN (lower(trim($2)), lower(trim($3)))) AS empleados,
+        (SELECT count(*) FROM equipos q WHERE q.empresa_id = $1 OR lower(trim(COALESCE(q.empresa,''))) IN (
+          SELECT alias_key FROM catalogos_empresas_alias WHERE empresa_id = $1
+        ) OR lower(trim(COALESCE(q.empresa,''))) IN (lower(trim($2)), lower(trim($3)))) AS equipos
+    `, [id, company.rows[0].nombre, company.rows[0].acronimo || '']);
+    if (Number(used.rows[0].empleados) + Number(used.rows[0].equipos) > 0) {
+      return res.status(409).json({ error: 'No se puede borrar una empresa que aún tiene empleados o equipos asociados' });
+    }
     const result = await pool.query('DELETE FROM catalogos_empresas WHERE id = $1 RETURNING *', [id]);
 
     if (result.rows.length === 0) {
