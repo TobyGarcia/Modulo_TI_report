@@ -31,7 +31,8 @@ function authenticateToken(req, res, next) {
     }
     try {
       const { rows } = await pool.query(`/* auth:active-account */
-        SELECT u.id, u.username, u.empleado_id, u.session_version, e.role, e.nombre, e.estado
+        SELECT u.id, u.username, u.empleado_id, u.session_version, e.role, e.nombre, e.estado,
+          to_jsonb(e)->>'base_id' AS base_id
         FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
         WHERE u.id = $1
       `, [Number(user.id)]);
@@ -40,6 +41,16 @@ function authenticateToken(req, res, next) {
           current.session_version !== user.session_version ||
           (user.empleado_id != null && Number(current.empleado_id) !== Number(user.empleado_id))) {
         return res.status(401).json({ error: 'Sesión inválida o permisos modificados. Inicia sesión nuevamente.' });
+      }
+      if (user.auth_provider === 'entra' && user.object_id && user.tenant_id) {
+        try { await require('../services/entra-directory.service').assertEntraSessionActive(user,current,pool); }
+        catch (identityError) {
+          if ([403,404].includes(identityError.status)) {
+            await pool.query('UPDATE usuarios SET session_version=session_version+1 WHERE id=$1 AND session_version=$2', [current.id,current.session_version]);
+            return res.status(401).json({error:'La cuenta Microsoft está desactivada o su vínculo cambió. Inicia sesión nuevamente.'});
+          }
+          return res.status(503).json({error:'No fue posible validar la cuenta Microsoft.'});
+        }
       }
       req.user = { ...user, ...current };
       next();

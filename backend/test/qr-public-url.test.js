@@ -27,14 +27,14 @@ test('el endpoint QR utiliza el origen público configurado y conserva compatibi
     let response = await fetch(endpoint, { headers: { ...headers, Host: 'host-no-confiable.example', 'X-Forwarded-Host': 'host-no-confiable.example' } });
     assert.equal(response.status, 200);
     let body = await response.json();
-    assert.equal(body.targetUrl, 'https://inventario.ejemplo.com/scan/ITZCAMACHA');
+    assert.equal(body.targetUrl, 'https://inventario.ejemplo.com/scan/42');
     assert.match(body.qrDataUrl, /^data:image\/png;base64,/);
 
     delete process.env.PUBLIC_QR_BASE_URL;
     response = await fetch(endpoint, { headers });
     assert.equal(response.status, 200);
     body = await response.json();
-    assert.equal(body.targetUrl, 'https://pruebas.onrender.com/scan/ITZCAMACHA');
+    assert.equal(body.targetUrl, 'https://pruebas.onrender.com/scan/42');
 
     process.env.PUBLIC_QR_BASE_URL = 'http://inseguro.example';
     assert.equal((await fetch(endpoint, { headers })).status, 503);
@@ -44,7 +44,7 @@ test('el endpoint QR utiliza el origen público configurado y conserva compatibi
 
     process.env.NODE_ENV = 'development';
     response = await fetch(`http://127.0.0.1:${server.address().port}/api/equipos/42/qr?host=192.168.1.20`, { headers });
-    assert.equal((await response.json()).targetUrl, 'http://192.168.1.20:5173/scan/ITZCAMACHA');
+    assert.equal((await response.json()).targetUrl, 'http://192.168.1.20:5173/scan/42');
   } finally {
     pool.query = originalQuery;
     for (const [key, value] of Object.entries(previous)) {

@@ -510,7 +510,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
           </div>
         )}
         {actionError && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 flex justify-between gap-3"><span>{actionError}</span><button onClick={() => setActionError('')} aria-label="Cerrar aviso">×</button></div>}
-        {activeTab === 'tablero' && <TicketsManagementView token={token} currentUser={currentUser} />}
+        {(activeTab === 'tablero' || activeTab === 'aprobaciones' || (activeTab === 'gestion' && gestionTab === 'tickets')) && <TicketsManagementView token={token} currentUser={currentUser} />}
         {activeTab === 'gestion' && (
           <div className="flex rounded-2xl border border-[#E5E5E2] bg-white p-1.5 shadow-xs">
             <button onClick={() => setGestionTab('tickets')} className={`flex-1 rounded-xl px-3 py-2 text-xs font-bold transition ${gestionTab === 'tickets' ? 'bg-black text-[#FEC926] shadow-sm' : 'text-neutral-600 hover:bg-neutral-100'}`}>
@@ -523,7 +523,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         )}
 
         {/* ================= TAB 1: BANDEJA DE APROBACIONES ================= */}
-        {activeTab === 'aprobaciones' && (
+        {false && activeTab === 'aprobaciones' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-slate-800 text-sm">
@@ -647,7 +647,7 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
         )}
 
         {/* ================= TAB 3: SEGUIMIENTO DE TICKETS ================= */}
-        {activeTab === 'gestion' && gestionTab === 'tickets' && (
+        {false && activeTab === 'gestion' && gestionTab === 'tickets' && (
           <div className="space-y-3">
             <h3 className="font-bold text-slate-800 text-sm flex items-center gap-1.5">
               <CheckSquare className="w-4 h-4 text-amber-800" />

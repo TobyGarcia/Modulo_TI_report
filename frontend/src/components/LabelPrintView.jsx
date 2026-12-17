@@ -111,10 +111,10 @@ export default function LabelPrintView({ selectedEquipments, networkIp, onBack }
       {/* Grilla de Etiquetas Modernas con Degradados (Optimizado para Impresión) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 print:grid-cols-4 print:gap-3">
         {selectedEquipments
-          .filter((eq) => /^[A-Z]{6}[A-Z0-9]{2,12}$/.test(String(eq.hostname || '').trim().toUpperCase()))
+          .filter((eq) => Number.isSafeInteger(Number(eq.id)) && Number(eq.id)>0)
           .map((equipo) => {
-          const hostname = String(equipo.hostname || '').trim().toUpperCase();
-          const qrUrl = `${baseUrl}/scan/${encodeURIComponent(hostname)}`;
+          const hostname = String(equipo.hostname || equipo.serial || `EQ-${equipo.id}`).trim().toUpperCase();
+          const qrUrl = `${baseUrl}/scan/${equipo.id}`;
           const empresaKey = (equipo.empresa || 'ITZ').trim().toUpperCase();
           const logoSrc = logoMap[empresaKey] || logoMap.ITZ;
           const colors = empresaColors[empresaKey] || empresaColors.ITZ;

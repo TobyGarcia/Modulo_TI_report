@@ -21,6 +21,7 @@ const loginRateLimit = createRateLimiter({
   max: 10,
   message: 'Demasiados intentos de inicio de sesión. Intenta nuevamente en unos minutos.'
 });
+const microsoftRateLimit = createRateLimiter({ windowMs: 60000, max: 120, message: 'Demasiados intentos de acceso Microsoft. Espera un minuto.' });
 
 const microsoftExchangeRateLimit = createRateLimiter({
   windowMs: 15 * 60 * 1000,
@@ -57,6 +58,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
     if (!validPassword) {
       return res.status(401).json({ error: 'Credenciales inválidas' });
     }
+    if (user.employee_role === 'cliente' && process.env.ENABLE_LEGACY_CLIENT_PASSWORD !== 'true') return res.status(403).json({error:'Los solicitantes ingresan con su cuenta corporativa de Microsoft.'});
 
     // La versión queda ligada a las credenciales usadas para iniciar sesión.
     const payload = { id: user.id, username: user.username, role: user.employee_role, nombre: user.employee_nombre, empleado_id: user.empleado_id };
@@ -76,6 +78,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
 // POST /api/auth/cliente-pin - acceso de empleado desde la PWA de cliente.
 // El PIN nunca se guarda ni se devuelve: sólo se compara con su hash bcrypt.
 router.post('/cliente-pin', loginRateLimit, async (req, res) => {
+  if (process.env.ENABLE_LEGACY_CLIENT_PIN === 'false') return res.status(410).json({error:'Ingresa al portal con tu cuenta corporativa de Microsoft.'});
   try {
     const pin = String(req.body?.pin || '').trim();
     if (!/^\d{4}$/.test(pin)) {
@@ -128,7 +131,7 @@ router.get('/microsoft/config', (req, res) => {
 });
 
 // GET /api/auth/microsoft/login - Inicia flujo OAuth2 hacia Microsoft Entra ID
-router.get('/microsoft/login', (req, res) => {
+router.get('/microsoft/login', microsoftRateLimit, (req, res) => {
   try {
     const { url, bindToken } = buildAzureAuthorizeUrl({
       returnTo: req.query?.returnTo,

@@ -1,0 +1,189 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { toApiUrl } from '../utils/apiBaseUrl';
+import QrScannerModal from './pwa/QrScannerModal';
+import MaintenanceReportModal from './MaintenanceReportModal';
+import ClosedTicketStatsModal from './ClosedTicketStatsModal';
+
+const field = 'w-full rounded-lg border border-slate-300 bg-white text-slate-900 p-2 dark:bg-neutral-900 dark:text-white dark:border-neutral-600';
+const button = 'rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-black disabled:opacity-50 hover:bg-amber-300';
+const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-neutral-800';
+const stamp = date => date ? new Date(date).toLocaleString('es-MX') : 'Pendiente';
+const stateLabels = { nuevo:'Nuevo',asignado:'Asignado',abierto:'Abierto',en_proceso:'En proceso',cerrado:'Cerrado',rechazado:'Rechazado' };
+const newForm = () => ({ para:'self',titulo:'',descripcion:'',prioridad:'media',departamento_id:'',beneficiario_oid:'' });
+export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false }) {
+  const isStaff = ['admin','supervisor','tecnico'].includes(currentUser?.role);
+  const isManager = ['admin','supervisor'].includes(currentUser?.role);
+  const [tickets,setTickets] = useState([]), [departments,setDepartments] = useState([]), [operators,setOperators] = useState([]);
+  const [profile,setProfile] = useState(null), [error,setError] = useState(''), [notice,setNotice] = useState(''), [busy,setBusy] = useState(false);
+  const [creating,setCreating] = useState(false), [form,setForm] = useState(newForm), [query,setQuery] = useState(''), [results,setResults] = useState([]), [selected,setSelected] = useState(null);
+  const [ticket,setTicket] = useState(null), [filter,setFilter] = useState('activos'), [search,setSearch] = useState('');
+  const [pages,setPages] = useState(1), [hasMore,setHasMore] = useState(false);
+  const refreshGeneration = useRef(0);
+  const [assignee,setAssignee] = useState(''), [reason,setReason] = useState(''), [qr,setQr] = useState(''), [scanner,setScanner] = useState(false);
+  const [confirmation,setConfirmation] = useState(null), [justification,setJustification] = useState(''), [noEquipment,setNoEquipment] = useState(false), [noEquipmentReason,setNoEquipmentReason] = useState('');
+  const [closure,setClosure] = useState({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'' }), [message,setMessage] = useState(''), [rating,setRating] = useState('5');
+  const [maintenanceEquipment,setMaintenanceEquipment] = useState(null);
+  const [showStats,setShowStats] = useState(false);
+  const idempotency = useRef(null), active = useRef(null);
+  const api = useCallback(async (path, options = {}) => {
+    const response = await fetch(toApiUrl(`/api/mesa${path}`), { ...options, headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json', ...options.headers }, cache:'no-store' });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw Object.assign(new Error(data.error || `Error ${response.status}`),data,{ status:response.status });
+    }
+    return options.pdf ? response : response.json();
+  },[token]);
+  const refresh = useCallback(async () => {
+    const generation=++refreshGeneration.current;
+    const params=new URLSearchParams({q:search,estado:filter,mios:onlyAssigned?'true':'false'});
+    const list=[];let last=[];
+    for(let page=0;page<pages;page++){
+      if(list.length)params.set('before',String(list[list.length-1].id));
+      last=await api(`/tickets?${params}`);list.push(...last);if(last.length<100)break;
+    }
+    const [dept,who] = await Promise.all([api('/departamentos'),api('/perfil')]);
+    if(generation!==refreshGeneration.current)return;
+    setTickets(list); setDepartments(dept); setProfile(who);
+    setHasMore(last.length===100);
+    if (isStaff) setOperators(await api('/responsables'));
+    if (active.current) setTicket(await api(`/tickets/${active.current}`));
+  },[api,isStaff,pages,search,filter,onlyAssigned]);
+  useEffect(() => {
+    const first=setTimeout(()=>refresh().catch(e=>setError(e.message)),300);
+    const timer = setInterval(()=>refresh().catch(()=>{}),15000); return ()=>{clearTimeout(first);clearInterval(timer);};
+  },[refresh]);
+  useEffect(()=>{
+    if (!creating || form.para !== 'other' || selected || query.trim().length < 2) { setResults([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(()=>api(`/personas?q=${encodeURIComponent(query)}`,{ signal:controller.signal }).then(setResults).catch(e=>{ if(e.name!=='AbortError') setError(e.message); }),350);
+    return ()=>{ clearTimeout(timer); controller.abort(); };
+  },[query,form.para,creating,selected,api]);
+  async function run(fn) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await fn(); await refresh(); } catch(e) { setError(e.message); } finally { setBusy(false); }
+  }
+  async function open(id) {
+    setError(''); setNotice(''); setConfirmation(null); setQr(''); setJustification(''); setNoEquipment(false); setNoEquipmentReason('');
+    setClosure({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'' }); setAssignee(''); setReason('');
+    try { active.current = id; setTicket(await api(`/tickets/${id}`)); } catch(e) { active.current=null; setError(e.message); }
+  }
+  function update(key,value) { setForm(f=>({...f,[key]:value})); idempotency.current=null; }
+  async function submit(event) {
+    event.preventDefault();
+    await run(async()=>{
+      idempotency.current ||= crypto.randomUUID();
+      const result = await api('/tickets',{ method:'POST',headers:{ 'Idempotency-Key':idempotency.current },body:JSON.stringify(form) });
+      setCreating(false); setForm(newForm()); setSelected(null); setQuery(''); idempotency.current=null;
+      setFilter('activos');setSearch('');setPages(1);
+      await open(result.ticket.id);
+      setNotice(result.posibles_duplicados ? `Solicitud ${result.ticket.folio} registrada. Hay una solicitud similar en tu seguimiento; revisa si corresponden al mismo incidente.` : `Solicitud ${result.ticket.folio} registrada.`);
+    });
+  }
+  const action = (name,body={}) => api(`/tickets/${ticket.id}/${name}`,{ method:'POST',body:JSON.stringify(body) });
+  async function associate() {
+    await run(async()=>{
+      try {
+        await action('equipo', noEquipment ? { no_aplica:true,motivo:noEquipmentReason } : { qr,confirmar:!!confirmation,justificacion:justification });
+        setConfirmation(null); setNotice('Asociación registrada. La asignación del inventario se conserva.');
+      } catch(e) {
+        if(e.confirmationRequired) { setConfirmation(e.equipment); setNotice(e.message); } else throw e;
+      }
+    });
+  }
+  async function download() {
+    await run(async()=>{
+      const response = await api(`/tickets/${ticket.id}/pdf`,{ pdf:true });
+      const blob = await response.blob(), url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href=url; link.download=`${ticket.folio}.pdf`; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000); setNotice('PDF descargado. Puedes abrirlo e imprimirlo.');
+    });
+  }
+  const visible = tickets.filter(t=>(filter==='todos' || (filter==='cerrados' ? ['cerrado','rechazado'].includes(t.estado) : !['cerrado','rechazado'].includes(t.estado))) &&
+    `${t.folio} ${t.titulo || t.categoria_falla} ${t.solicitante_nombre}`.toLowerCase().includes(search.toLowerCase()));
+  const work = ticket && isStaff && (isManager || Number(ticket.tecnico_id)===Number(currentUser.id));
+  const closed = ticket?.estado==='cerrado';
+  const participant = ticket && (Number(ticket.creador_id)===Number(currentUser.id) || Number(ticket.empleado_id)===Number(currentUser.empleado_id));
+  return <div className="p-4 md:p-6 space-y-5 text-slate-900 dark:text-neutral-100">
+    <header className="flex flex-wrap justify-between items-center gap-3"><div><h1 className="text-2xl font-bold">{isStaff?'Mesa de trabajo':'Mis solicitudes'}</h1><p className="text-sm text-slate-500">Solicitudes, atención y documentos de cierre</p></div>
+      <div className="flex gap-2"><button className={secondary} onClick={()=>run(refresh)} disabled={busy}>Actualizar</button><button className={button} onClick={()=>{setCreating(true);setError('');setNotice('');}}>Nueva solicitud</button></div>
+    </header>
+    {error && <div role="alert" className="rounded-xl bg-red-50 text-red-800 border border-red-200 p-3">{error}</div>}
+    {notice && <div role="status" className="rounded-xl bg-amber-50 text-amber-900 border border-amber-200 p-3">{notice}</div>}
+    {creating && <form onSubmit={submit} className="rounded-2xl border p-5 space-y-4 bg-white dark:bg-neutral-950">
+      <h2 className="text-xl font-bold">Crear solicitud</h2><div className="flex gap-4">
+        <label><input type="radio" name="para" checked={form.para==='self'} onChange={()=>{update('para','self');update('beneficiario_oid','');setSelected(null);}}/> Para mí</label>
+        <label><input type="radio" name="para" checked={form.para==='other'} onChange={()=>update('para','other')}/> Para otra persona</label></div>
+      {form.para==='other' && <div className="space-y-2"><label className="block">Buscar persona por nombre o correo<input className={field} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);update('beneficiario_oid','');}} maxLength={100}/></label>
+        {!!results.length && <ul className="rounded-lg border divide-y" aria-label="Personas del directorio">{results.map(p=><li key={p.object_id}><button type="button" className="text-left w-full p-3 hover:bg-amber-50 dark:hover:bg-neutral-800" onClick={()=>{setSelected(p);setQuery(p.nombre);update('beneficiario_oid',p.object_id);setResults([]);}}>{p.nombre} · {p.email}</button></li>)}</ul>}
+        {!selected && query.length>=2 && !results.length && <p className="text-sm">Selecciona una persona del directorio. Si no aparece, verifica el nombre o correo.</p>}</div>}
+      <div className="rounded-lg bg-slate-100 dark:bg-neutral-800 p-3 text-sm"><b>Persona atendida: </b>{(form.para==='self'?profile:selected)?.nombre || 'Pendiente de seleccionar'}<br/>
+        {(form.para==='self'?profile:selected)?.email || 'Sin correo disponible'} · Departamento personal: {(form.para==='self'?profile:selected)?.area || 'Sin dato'}<br/>
+        Puesto: {(form.para==='self'?profile:selected)?.puesto || 'Sin dato'} · Empresa: {(form.para==='self'?profile:selected)?.empresa || 'Sin dato'}</div>
+      <label className="block">Título<input required minLength={3} maxLength={180} className={field} value={form.titulo} onChange={e=>update('titulo',e.target.value)}/></label>
+      <label className="block">Descripción<textarea required minLength={10} maxLength={12000} rows={4} className={field} value={form.descripcion} onChange={e=>update('descripcion',e.target.value)}/></label>
+      <div className="grid md:grid-cols-2 gap-3"><label>Prioridad<select className={field} value={form.prioridad} onChange={e=>update('prioridad',e.target.value)}>{['baja','media','alta','urgente'].map(p=><option key={p}>{p}</option>)}</select></label>
+        <label>Departamento afectado<select required className={field} value={form.departamento_id} onChange={e=>update('departamento_id',e.target.value)}><option value="">Selecciona</option>{departments.map(d=><option key={d.id} value={d.id}>{d.nombre}</option>)}</select></label></div>
+      <p className="text-sm text-slate-500">El técnico asociará el equipo al escanear su QR durante la atención.</p>
+      <div className="flex gap-2"><button className={button} disabled={busy || (form.para==='other'&&!selected)}>Enviar solicitud</button><button type="button" className={secondary} onClick={()=>setCreating(false)}>Cancelar</button></div>
+    </form>}
+    <div className="flex flex-wrap gap-3"><label className="flex-1 min-w-48">Buscar solicitudes<input maxLength={100} className={field} value={search} onChange={e=>{setSearch(e.target.value);setPages(1);}}/></label><label>Mostrar<select aria-label="Mostrar" className={field} value={filter} onChange={e=>{setFilter(e.target.value);setPages(1);}}><option value="activos">Activos</option><option value="cerrados">Cerrados</option><option value="todos">Todos</option></select></label><button className={secondary} onClick={()=>{setFilter('cerrados');setPages(1);}}>Ver tickets cerrados</button></div>
+    <div className="grid xl:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)] gap-5">
+      <div className="space-y-2 max-h-[80vh] overflow-y-auto">{visible.map(t=><button key={t.id} className={`w-full text-left rounded-xl border p-4 space-y-1 ${ticket?.id===t.id?'border-amber-500 bg-amber-50 dark:bg-neutral-800':'bg-white dark:bg-neutral-950'}`} onClick={()=>open(t.id)}>
+        <div className="flex justify-between gap-2 text-xs"><b>{t.folio}</b><span>{stateLabels[t.estado]||t.estado}</span></div><h2 className="font-bold">{t.titulo||t.categoria_falla}</h2><p className="text-sm">{t.solicitante_nombre} · {t.prioridad}</p><p className="text-xs text-slate-500">{t.area_afectada} · {t.tecnico_nombre||'Sin asignar'}</p></button>)}{!visible.length&&<p className="p-4">No hay solicitudes en esta vista.</p>}{hasMore&&<button disabled={busy} className={secondary} onClick={()=>setPages(n=>n+1)}>Cargar más solicitudes</button>}</div>
+      {ticket && <article className="rounded-2xl border p-5 bg-white dark:bg-neutral-950 space-y-5 min-w-0">
+        <header><p className="font-mono text-amber-700">{ticket.folio} · {stateLabels[ticket.estado]||ticket.estado}</p><h2 className="text-xl font-bold">{ticket.titulo||ticket.categoria_falla}</h2><p className="whitespace-pre-wrap break-words">{ticket.descripcion_problema}</p></header>
+        <dl className="grid md:grid-cols-2 gap-2 text-sm"><div><dt className="text-slate-500">Registró</dt><dd>{ticket.creador_snapshot?.nombre||'Registro histórico'}</dd></div><div><dt className="text-slate-500">Persona atendida</dt><dd>{ticket.solicitante_nombre} · {ticket.solicitante_email}</dd></div><div><dt className="text-slate-500">Departamento afectado</dt><dd>{ticket.area_afectada}</dd></div><div><dt className="text-slate-500">Responsable TI</dt><dd>{ticket.tecnico_nombre||'Sin asignar'}</dd></div><div><dt className="text-slate-500">Registrado</dt><dd>{stamp(ticket.created_at)}</dd></div><div><dt className="text-slate-500">Cierre</dt><dd>{stamp(ticket.fecha_resolucion)}</dd></div></dl>
+        {isStaff&&!closed&&!['rechazado','cancelado'].includes(ticket.estado)&&<section className="border-t pt-4 space-y-3"><h3 className="font-bold">Asignación y atención</h3>
+          {isManager?<><label className="block">Responsable<select className={field} value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Selecciona un responsable</option>{operators.map(o=><option key={o.id} value={o.id}>{o.nombre} ({o.role})</option>)}</select></label>
+            {!!ticket.tecnico_id&&<label className="block">Motivo de reasignación<input className={field} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
+            <button className={secondary} disabled={busy||!assignee} onClick={()=>run(()=>action('asignar',{responsable_id:Number(assignee),motivo:reason}))}>Asignar responsable</button></>:
+            ticket.estado==='nuevo'&&<button className={button} disabled={busy} onClick={()=>run(()=>action('asignar',{responsable_id:currentUser.id}))}>Tomar ticket</button>}
+          {isManager&&!ticket.tecnico_id&&<button className={button} disabled={busy} onClick={()=>run(async()=>{await action('asignar',{responsable_id:currentUser.id});await action('iniciar');})}>Resolver directamente</button>}
+          {Number(ticket.tecnico_id)===Number(currentUser.id)&&['asignado','abierto'].includes(ticket.estado)&&<button className={button} disabled={busy} onClick={()=>run(()=>action('iniciar'))}>Iniciar atención</button>}
+        </section>}
+        {work&&ticket.estado==='en_proceso'&&<section className="border-t pt-4 space-y-3"><h3 className="font-bold">Equipo y cierre</h3>
+          <p className="text-sm">{ticket.equipo_id?`Equipo vinculado: ${ticket.equipo_id} · QR ${ticket.equipo_qr||'pendiente de escanear'}`:ticket.sin_equipo_motivo?`No aplica equipo: ${ticket.sin_equipo_motivo}`:'Pendiente de asociar equipo o justificar que no aplica.'}</p>
+          <label className="block"><input type="checkbox" checked={noEquipment} onChange={e=>{setNoEquipment(e.target.checked);setConfirmation(null);}}/> No aplica equipo</label>
+          {noEquipment?<label className="block">Motivo obligatorio<textarea className={field} value={noEquipmentReason} onChange={e=>setNoEquipmentReason(e.target.value)} minLength={5} maxLength={1000}/></label>:<>
+            <label className="block">QR del equipo (lector o cámara)<input className={field} value={qr} onChange={e=>{setQr(e.target.value);setConfirmation(null);}} placeholder="Escanea la etiqueta del equipo"/></label>
+            <button className={secondary} onClick={()=>setScanner(true)}>Escanear con cámara</button>
+            {confirmation&&<div className="p-3 rounded-lg bg-amber-50 text-amber-900"><b>Confirma el equipo: {confirmation.hostname} · {confirmation.serial}</b><p>Está compartido o asignado a otra persona.</p><label>Justificación obligatoria<textarea className={field} value={justification} onChange={e=>setJustification(e.target.value)} minLength={5} maxLength={1000}/></label></div>}
+          </>}
+          <button className={secondary} disabled={busy} onClick={associate}>{confirmation?'Confirmar equipo y justificación':'Registrar asociación'}</button>
+          {ticket.equipo_id&&ticket.equipo_qr&&!ticket.mantenimiento_id&&<button className={secondary} disabled={busy} onClick={()=>run(async()=>{
+            const response=await fetch(toApiUrl(`/api/equipos/${ticket.equipo_id}`),{headers:{Authorization:`Bearer ${token}`}});
+            if(!response.ok)throw new Error('No fue posible cargar el equipo para su mantenimiento.');
+            setMaintenanceEquipment(await response.json());
+          })}>Registrar mantenimiento, evidencias y firmas</button>}
+          {ticket.mantenimiento_id&&<p className="text-sm">Mantenimiento vinculado: {ticket.mantenimiento_id}</p>}
+          <form className="space-y-3" onSubmit={e=>{e.preventDefault();run(async()=>{const result=await action('cerrar',closure);setNotice(result.documento_estado==='listo'?'Ticket cerrado. El PDF está listo para descargar.':'Ticket cerrado e historial conservado. La generación del PDF falló; usa Descargar PDF para reintentarlo.');});}}>
+            <label className="block">Diagnóstico<textarea required minLength={5} maxLength={12000} className={field} value={closure.diagnostico} onChange={e=>setClosure(c=>({...c,diagnostico:e.target.value}))}/></label>
+            <label className="block">Solución<textarea required minLength={5} maxLength={12000} className={field} value={closure.solucion} onChange={e=>setClosure(c=>({...c,solucion:e.target.value}))}/></label>
+            <label className="block">Observaciones<textarea maxLength={12000} className={field} value={closure.observaciones} onChange={e=>setClosure(c=>({...c,observaciones:e.target.value}))}/></label>
+            <label className="block">ID de mantenimiento completado (opcional)<input type="number" min="1" className={field} value={closure.mantenimiento_id} onChange={e=>setClosure(c=>({...c,mantenimiento_id:e.target.value}))}/></label>
+            <p className="text-xs text-slate-500">Las evidencias, firmas y materiales del mantenimiento vinculado quedarán en la captura de cierre.</p>
+            <button className={button} disabled={busy}>Cerrar ticket y generar PDF</button>
+          </form>
+        </section>}
+        {closed&&<section className="border-t pt-4 space-y-3"><h3 className="font-bold">Documento de cierre</h3><p className="whitespace-pre-wrap">Diagnóstico: {ticket.cierre_snapshot?.diagnostico_tecnico||ticket.diagnostico_tecnico}</p><p className="whitespace-pre-wrap">Solución: {ticket.cierre_snapshot?.solucion_tecnico||ticket.solucion_tecnico}</p>
+          <p>{ticket.cierre_snapshot?.equipo?`Equipo: ${ticket.cierre_snapshot.equipo.hostname} · ${ticket.cierre_snapshot.equipo.serial}`:ticket.sin_equipo_motivo?`No aplica equipo: ${ticket.sin_equipo_motivo}`:''}</p>
+          {(ticket.tiene_pdf||ticket.cierre_snapshot)&&<button className={button} disabled={busy} onClick={download}>Descargar PDF</button>}
+          {isStaff&&<button className={secondary} onClick={()=>setShowStats(true)}>Estadísticas del ticket</button>}
+          {!ticket.tiene_pdf&&!ticket.cierre_snapshot&&<p>Este registro histórico no tiene PDF guardado. Su historial se conserva.</p>}
+          {participant&&!ticket.calificacion_servicio&&<div className="flex flex-wrap items-end gap-2"><label>Encuesta opcional<select className={field} value={rating} onChange={e=>setRating(e.target.value)}>{[5,4,3,2,1].map(r=><option key={r} value={r}>{r} de 5</option>)}</select></label><button className={secondary} disabled={busy} onClick={()=>run(()=>action('calificar',{calificacion:Number(rating)}))}>Enviar calificación</button><p className="text-xs">Puedes descargar el PDF y crear otra solicitud sin responder.</p></div>}
+        </section>}
+        <section className="border-t pt-4 space-y-3"><h3 className="font-bold">Conversación</h3><div className="max-h-64 overflow-y-auto space-y-2">{ticket.mensajes.map(m=><div key={m.id} className="rounded-lg bg-slate-100 dark:bg-neutral-800 p-3 text-sm"><b>{m.autor_nombre}</b><span className="text-xs text-slate-500"> · {stamp(m.created_at)}</span><p className="whitespace-pre-wrap break-words">{m.contenido}</p></div>)}</div>
+          <form className="flex gap-2" onSubmit={e=>{e.preventDefault();run(async()=>{await action('mensajes',{contenido:message});setMessage('');});}}><label className="flex-1">Mensaje<textarea required maxLength={4000} className={field} value={message} onChange={e=>setMessage(e.target.value)}/></label><button className={secondary} disabled={busy||!message.trim()}>Enviar mensaje</button></form></section>
+        <section className="border-t pt-4"><h3 className="font-bold mb-2">Historial</h3>{!ticket.eventos.length&&<p className="text-sm">Registro anterior al nuevo flujo. Se conservan sus datos y mensajes.</p>}<ol className="space-y-2 text-sm">{ticket.eventos.map(e=><li key={e.id}><b>{e.tipo.replaceAll('_',' ')}</b> · {e.actor_nombre} · {stamp(e.created_at)}{e.datos.motivo&&<p>{e.datos.motivo}</p>}{e.datos.justificacion&&<p>{e.datos.justificacion}</p>}</li>)}</ol></section>
+      </article>}
+    </div>
+    <QrScannerModal isOpen={scanner} onClose={()=>setScanner(false)} rawPayload onScanSuccess={value=>{setQr(String(value));setScanner(false);setConfirmation(null);}}/>
+    {showStats&&ticket&&<ClosedTicketStatsModal ticket={ticket} isPinned onClose={()=>setShowStats(false)}/>}
+    {maintenanceEquipment&&<MaintenanceReportModal isOpen saveLabel="Guardar reporte y volver al ticket" equipment={maintenanceEquipment} currentUser={currentUser} onClose={()=>setMaintenanceEquipment(null)} onSave={data=>run(async()=>{
+      const response=await fetch(toApiUrl('/api/mantenimientos/reporte'),{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({...data,ticket_id:ticket.id})});
+      const result=await response.json();if(!response.ok)throw new Error(result.error||'No fue posible guardar el mantenimiento.');
+      setClosure(c=>({...c,mantenimiento_id:result.reporte.id}));setMaintenanceEquipment(null);setNotice('Mantenimiento vinculado al ticket. Ya puedes completar el cierre.');
+    })}/>}
+  </div>;
+}

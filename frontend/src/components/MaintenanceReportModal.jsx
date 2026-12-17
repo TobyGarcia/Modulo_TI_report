@@ -113,7 +113,8 @@ export default function MaintenanceReportModal({
   equipment,
   equiposList = [],
   currentUser,
-  existingMaintenance = null
+  existingMaintenance = null,
+  saveLabel = 'Guardar Reporte y Finalizar'
 }) {
   const dialog = useDialog();
   const cameraInputRef = useRef(null);
@@ -207,8 +208,8 @@ export default function MaintenanceReportModal({
         tipo_mantenimiento: existingMaintenance?.tipo_mantenimiento || 'preventivo',
         receta_version_id: existingMaintenance?.receta_version_id || null,
         turno: existingMaintenance?.turno || 'Matutino',
-        empleado_responsable: existingMaintenance?.empleado_responsable || activeEq.personal_asignado || '',
-        area_responsable: existingMaintenance?.area_responsable || activeEq.area || '',
+        empleado_responsable: existingMaintenance?.empleado_responsable || activeEq.personal_asignado || activeEq.empleado_nombre || '',
+        area_responsable: existingMaintenance?.area_responsable || activeEq.area || activeEq.empleado_area || '',
         tecnico_nombre: existingMaintenance?.tecnico_nombre || currentUser?.nombre || '',
         tecnico_no_empleado: existingMaintenance?.tecnico_no_empleado || '',
         obs_procesador: existingMaintenance?.obs_procesador || 'Operativo',
@@ -747,7 +748,7 @@ export default function MaintenanceReportModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-gray-600">
                     <div><span className="font-semibold text-gray-800">Marca/Modelo:</span> {selectedEq.marca} {selectedEq.modelo}</div>
                     <div><span className="font-semibold text-gray-800">SO:</span> {selectedEq.so || 'N/A'}</div>
-                    <div><span className="font-semibold text-gray-800">Responsable:</span> {selectedEq.personal_asignado || 'No asignado'}</div>
+                    <div><span className="font-semibold text-gray-800">Responsable:</span> {selectedEq.personal_asignado || selectedEq.empleado_nombre || 'No asignado'}</div>
                     <div><span className="font-semibold text-gray-800">Área:</span> {selectedEq.area || 'N/A'}</div>
                   </div>
                 </div>
@@ -1331,7 +1332,7 @@ export default function MaintenanceReportModal({
                 className="px-5 py-2 text-xs font-semibold text-white bg-black hover:bg-neutral-800 disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shadow-md flex items-center space-x-1.5 transition-colors"
               >
                 <Check className="w-4 h-4" />
-                <span>{uploadingImage ? 'Procesando imagen...' : 'Guardar Reporte y Finalizar'}</span>
+                <span>{uploadingImage ? 'Procesando imagen...' : saveLabel}</span>
               </button>
             )}
           </div>

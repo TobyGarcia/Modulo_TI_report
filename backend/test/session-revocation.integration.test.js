@@ -10,6 +10,8 @@ const jwt = require('jsonwebtoken');
 const { initializeDatabaseForStartup } = require('../src/services/startup-database.service');
 
 const databaseUrl = process.env.QR_TEST_DATABASE_URL;
+process.env.ENABLE_LEGACY_CLIENT_PIN = 'true'; // Revocation remains covered for installations in transition.
+process.env.ENABLE_LEGACY_CLIENT_PASSWORD = 'true';
 test('revocación de sesiones: credenciales y API reales con PostgreSQL local', {
   skip: !databaseUrl && 'Requiere una base desechable local sistema_qr_test'
 }, async t => {

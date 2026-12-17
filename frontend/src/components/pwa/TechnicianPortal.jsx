@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import HelpdeskBoard from '../HelpdeskBoard';
 import { AlertTriangle, ArrowLeft, Bell, BellRing, Calendar, CheckCircle, ChevronRight, Clock, Laptop, List, LogOut, MapPin, Menu, Moon, Play, QrCode, RefreshCw, Search, Sun, Ticket, UserRound, Wrench, X } from 'lucide-react';
 import ItzLogo from '../ui/ItzLogo';
 import ScanResultView from '../ScanResultView';
@@ -124,8 +125,8 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
 }
 
 export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQrScanner, isNativeApp = false }) {
-  const [pool, setPool] = useState([]);
-  const [mine, setMine] = useState([]);
+  const [ticketCounts, setTicketCounts] = useState({activos:0,mios:0});
+
   const [tab, setTab] = useState('pool');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -201,12 +202,8 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     if (!silent) setLoading(true);
     try {
       const authHeaders = { Authorization: `Bearer ${token}` };
-      const [poolRes, mineRes] = await Promise.all([
-        fetch('/api/tickets/tecnico/pool', { headers: authHeaders }),
-        fetch('/api/tickets/tecnico/mis-tickets', { headers: authHeaders }),
-      ]);
-      if (poolRes.ok) setPool(await poolRes.json());
-      if (mineRes.ok) setMine(await mineRes.json());
+      const countsRes = await fetch('/api/mesa/resumen', {headers:authHeaders});
+      if(countsRes.ok)setTicketCounts(await countsRes.json());
     } finally {
       if (!silent) setLoading(false);
     }
@@ -378,11 +375,11 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   });
 
   const activeSectionMeta = {
-    pool: { label: 'Pool de Tickets', count: pool.length, icon: Ticket },
-    mine: { label: 'Mis tickets', count: mine.length, icon: Wrench },
+    pool: { label: 'Mesa de trabajo', count: ticketCounts.activos, icon: Ticket },
+    mine: { label: 'Mis tickets', count: ticketCounts.mios, icon: Wrench },
     equipos: { label: 'Equipos de Cómputo', count: baseEquipos.length, icon: Laptop },
     mantenimientos: { label: 'Mantenimientos Programados', count: scheduledMantenimientos.length, icon: Calendar },
-  }[tab] || { label: 'Pool de Tickets', count: pool.length, icon: Ticket };
+  }[tab] || { label: 'Mesa de trabajo', count: ticketCounts.activos, icon: Ticket };
 
   const handleOpenEquipmentQr = () => {
     setQrNotice('');
@@ -443,8 +440,8 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
                   tab === 'pool' ? 'bg-[#e6b520] text-black' : 'text-neutral-300 hover:bg-neutral-800'
                 }`}
               >
-                <span className="flex items-center gap-2.5"><Ticket className="w-4 h-4" />Pool de Tickets</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{pool.length}</span>
+                <span className="flex items-center gap-2.5"><Ticket className="w-4 h-4" />Mesa de trabajo</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{ticketCounts.activos}</span>
               </button>
 
               <button
@@ -455,7 +452,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
                 }`}
               >
                 <span className="flex items-center gap-2.5"><Wrench className="w-4 h-4" />Mis tickets</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{mine.length}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{ticketCounts.mios}</span>
               </button>
 
               <button
@@ -764,10 +761,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
           )}
         </div>
       ) : (
-        <>
-          {loading ? <p className="text-sm text-neutral-500">Cargando…</p> : (tab === 'pool' ? pool : mine).map((ticket) => <Card key={ticket.id} ticket={ticket} token={token} isPool={tab === 'pool'} onTake={take} onStart={start} onOpenEquipment={isNativeApp ? undefined : setEquipmentTicket} onFinish={(t) => { if (isNativeApp) setFinishReminder(t); else { setFinish(t); setConfirming(false); } }} />)}
-          {!loading && !(tab === 'pool' ? pool : mine).length && <p className="itz-card p-8 text-center text-sm text-neutral-500">No hay tickets en esta bandeja.</p>}
-        </>
+        <HelpdeskBoard key={tab} token={token} currentUser={currentUser} onlyAssigned={tab === 'mine'} />
       )}
     </main>
     {onOpenQrScanner && (

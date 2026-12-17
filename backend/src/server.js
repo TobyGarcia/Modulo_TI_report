@@ -43,16 +43,17 @@ const allowedOrigins = [...new Set([...configuredOrigins, ...developmentOrigins]
 // Middlewares
 app.disable('x-powered-by');
 app.use(securityHeaders);
-app.use(cors({
+app.use((req,res,next) => cors({
   origin(origin, callback) {
     // Las peticiones same-origin, apps móviles y herramientas locales no incluyen Origin.
-    if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) return callback(null, true);
+    const sameOrigin = origin === `${req.protocol}://${req.get('host')}`;
+    if (!origin || sameOrigin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) return callback(null, true);
     return callback(new Error('Origen no autorizado por CORS'));
   },
   credentials: false,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
+})(req,res,next));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -71,6 +72,7 @@ app.use('/api/catalogos', catalogosRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/insumos', insumosRoutes);
 app.use('/api/tickets', ticketsRoutes);
+app.use('/api/mesa', require('./routes/mesa.routes'));
 app.use('/api/remote', remoteRoutes);
 
 // Ruta de comprobación de salud del servidor
@@ -744,6 +746,7 @@ async function initDatabase() {
 
 async function start() {
   await initializeDatabaseForStartup(pool, initDatabase);
+  await require('./services/ticket-workflow-migration.service').applyTicketWorkflowMigration(pool);
   const server = http.createServer(app);
   attachRemoteAgentWebSocket(server);
   server.listen(PORT, process.env.HOST || '0.0.0.0', () => {

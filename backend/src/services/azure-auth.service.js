@@ -277,7 +277,8 @@ function buildAppUserPayload(row) {
       email: row.employee_email || row.user_email || null,
       area: row.area,
       empresa: row.empresa,
-      puesto: row.puesto
+      puesto: row.puesto,
+      auth_provider: 'entra'
     };
   }
   return {
@@ -285,7 +286,8 @@ function buildAppUserPayload(row) {
     username: row.username,
     role: row.employee_role,
     nombre: row.employee_nombre,
-    empleado_id: row.empleado_id
+    empleado_id: row.empleado_id,
+    auth_provider: 'entra'
   };
 }
 
