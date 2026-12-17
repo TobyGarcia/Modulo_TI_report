@@ -47,11 +47,98 @@ async function directoryPerson(objectId, fetchImpl = fetch) {
 }
 async function searchDirectory(query, fetchImpl = fetch) {
   if (typeof query !== 'string' || query.trim().length < 2 || query.trim().length > 100) throw fail(400, 'Escribe de 2 a 100 caracteres.');
-  const text = query.trim().replace(/'/g, "''"), url = new URL(`${config().graph}/users`);
-  url.searchParams.set('$select', fields); url.searchParams.set('$top', '10');
-  url.searchParams.set('$filter', `accountEnabled eq true and (startswith(displayName,'${text}') or startswith(mail,'${text}') or startswith(userPrincipalName,'${text}'))`);
-  const data = await requestJson(url, { headers: { Authorization: `Bearer ${await graphToken(fetchImpl)}` } }, fetchImpl);
-  return (data.value || []).slice(0, 10).filter(p => p.accountEnabled === true).map(publicProfile);
+  const clean = query.trim();
+  const token = await graphToken(fetchImpl);
+  const searchClean = clean.replace(/"/g, '').replace(/\\/g, '');
+  const searchUrl = new URL(`${config().graph}/users`);
+  searchUrl.searchParams.set('$select', fields);
+  searchUrl.searchParams.set('$top', '15');
+  searchUrl.searchParams.set('$count', 'true');
+  searchUrl.searchParams.set('$filter', 'accountEnabled eq true');
+  searchUrl.searchParams.set('$search', `"displayName:${searchClean}" OR "mail:${searchClean}" OR "userPrincipalName:${searchClean}"`);
+  try {
+    const data = await requestJson(searchUrl, {
+      headers: { Authorization: `Bearer ${token}`, ConsistencyLevel: 'eventual' }
+    }, fetchImpl);
+    return (data.value || []).slice(0, 15).filter(p => p.accountEnabled === true).map(publicProfile);
+  } catch (err) {
+    if (err.status === 503) throw err;
+    const text = clean.replace(/'/g, "''");
+    const fallbackUrl = new URL(`${config().graph}/users`);
+    fallbackUrl.searchParams.set('$select', fields);
+    fallbackUrl.searchParams.set('$top', '15');
+    fallbackUrl.searchParams.set('$filter', `accountEnabled eq true and (startswith(displayName,'${text}') or startswith(mail,'${text}') or startswith(userPrincipalName,'${text}'))`);
+    const data = await requestJson(fallbackUrl, { headers: { Authorization: `Bearer ${token}` } }, fetchImpl);
+    return (data.value || []).slice(0, 15).filter(p => p.accountEnabled === true).map(publicProfile);
+  }
+}
+
+async function searchPeopleDirectory(query, db = pool, fetchImpl = fetch) {
+  if (typeof query !== 'string' || query.trim().length < 2 || query.trim().length > 100) {
+    throw fail(400, 'Escribe de 2 a 100 caracteres.');
+  }
+  const clean = query.trim();
+  const likePattern = `%${clean}%`;
+
+  const { rows: localRows } = await db.query(
+    `SELECT e.id AS empleado_id, e.nombre, COALESCE(e.email, '') AS email,
+            COALESCE(e.area, '') AS area, COALESCE(e.puesto, '') AS puesto,
+            COALESCE(e.empresa, '') AS empresa, i.tenant_id, i.object_id
+     FROM empleados e
+     LEFT JOIN entra_identidades i ON i.empleado_id = e.id
+     WHERE e.estado = 'activo'
+       AND (e.nombre ILIKE $1 OR COALESCE(e.email, '') ILIKE $1)
+     ORDER BY e.nombre ASC
+     LIMIT 15`,
+    [likePattern]
+  );
+
+  let entraMatches = [];
+  try {
+    entraMatches = await searchDirectory(clean, fetchImpl);
+  } catch {
+    // Si User.Read.All aún no está concedido en Entra ID, se respalda con empleados locales.
+    entraMatches = [];
+  }
+
+  const merged = [];
+  const seenByEmail = new Set();
+  const seenByOid = new Set();
+  const localByEmail = new Map(
+    localRows.filter((r) => r.email).map((r) => [r.email.trim().toLowerCase(), r])
+  );
+
+  for (const person of entraMatches) {
+    const emailKey = String(person.email || '').trim().toLowerCase();
+    const localMatch = emailKey ? localByEmail.get(emailKey) : null;
+    merged.push({
+      ...person,
+      empleado_id: localMatch?.empleado_id || null,
+      source: 'entra'
+    });
+    if (emailKey) seenByEmail.add(emailKey);
+    if (person.object_id) seenByOid.add(person.object_id);
+  }
+
+  for (const row of localRows) {
+    const emailKey = String(row.email || '').trim().toLowerCase();
+    if ((emailKey && seenByEmail.has(emailKey)) || (row.object_id && seenByOid.has(row.object_id))) {
+      continue;
+    }
+    merged.push({
+      empleado_id: row.empleado_id,
+      object_id: row.object_id || null,
+      tenant_id: row.tenant_id || null,
+      nombre: row.nombre,
+      email: row.email,
+      area: row.area,
+      puesto: row.puesto,
+      empresa: row.empresa,
+      source: 'local'
+    });
+  }
+
+  return merged.slice(0, 15);
 }
 // Never bind by mutable name/email, nor grant a TI role from directory attributes.
 async function provisionPerson(profile, db, { login = false } = {}) {
@@ -98,4 +185,4 @@ async function assertEntraSessionActive(user, account, db = pool) {
   if(sessionChecks.size>5000)sessionChecks.clear();
   sessionChecks.set(key,Date.now()+ttl);
 }
-module.exports = { config, fail, UUID, requestJson, directoryPerson, searchDirectory, provisionPerson, resolveEntraSession, assertEntraSessionActive };
+module.exports = { config, fail, UUID, requestJson, directoryPerson, searchDirectory, searchPeopleDirectory, provisionPerson, resolveEntraSession, assertEntraSessionActive };

@@ -16,7 +16,7 @@ const wrap = fn => async (req, res) => {
   }
 };
 router.get('/perfil', wrap(async (req,res) => {
-  if(req.user.auth_provider==='entra')return res.json(await directory.directoryPerson(req.user.object_id));
+  if(req.user.auth_provider==='entra' && req.user.object_id)return res.json(await directory.directoryPerson(req.user.object_id));
   const { rows } = await pool.query(`SELECT e.nombre,e.email,e.area,e.puesto,e.empresa,i.tenant_id,i.object_id
     FROM empleados e LEFT JOIN entra_identidades i ON i.empleado_id=e.id WHERE e.id=$1`, [req.user.empleado_id]);
   res.json(rows[0]);
@@ -25,7 +25,7 @@ router.get('/departamentos', wrap(async (_req,res) => res.json((await pool.query
 router.get('/personas', createRateLimiter({ windowMs: 60000, max: 60, keyGenerator:req=>String(req.user.id), message: 'Espera un momento antes de buscar nuevamente.' }),
   wrap(async (req,res) => {
     if(req.user.role==='cliente'&&req.user.auth_provider!=='entra')throw directory.fail(403,'Ingresa con Microsoft para consultar el directorio.');
-    res.json(await directory.searchDirectory(req.query.q));
+    res.json(await directory.searchPeopleDirectory(req.query.q));
   }));
 router.get('/responsables', staff, wrap(async (_req,res) => res.json((await pool.query(`SELECT u.id,e.nombre,e.role FROM usuarios u
   JOIN empleados e ON e.id=u.empleado_id WHERE e.estado='activo' AND e.role IN ('admin','supervisor','tecnico') ORDER BY e.nombre`)).rows)));

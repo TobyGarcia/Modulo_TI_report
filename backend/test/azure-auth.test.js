@@ -21,6 +21,7 @@ const {
   verifySignedOAuthState
 } = require('../src/services/azure-auth.service');
 const authRoutes = require('../src/routes/auth.routes');
+const { searchPeopleDirectory } = require('../src/services/entra-directory.service');
 const { formatComposeEnvValue, syncEc2EnvFile } = require('../../scripts/sync-ec2-env.cjs');
 
 function makeUnsignedJwt(payload) {
@@ -352,4 +353,34 @@ test('sync-ec2-env genera .env.ec2 desde app-env.json escapando signos $', () =>
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('searchPeopleDirectory busca por nombre o correo y respalda con empleados locales si Entra no tiene User.Read.All', async () => {
+  const fakeDb = {
+    async query(sql, params) {
+      assert.match(sql, /nombre ILIKE \$1 OR COALESCE\(e\.email, ''\) ILIKE \$1/);
+      assert.equal(params[0], '%alejandro%');
+      return {
+        rows: [
+          {
+            empleado_id: 31,
+            nombre: 'Luis Alejandro Pérez',
+            email: 'alejandro.perez@itzamna.mx',
+            area: 'TI',
+            puesto: 'Soporte',
+            empresa: 'ITZ OIL & GAS',
+            tenant_id: null,
+            object_id: null
+          }
+        ]
+      };
+    }
+  };
+  await withAzureEnv({}, async () => {
+    const results = await searchPeopleDirectory('alejandro', fakeDb);
+    assert.equal(results.length, 1);
+    assert.equal(results[0].empleado_id, 31);
+    assert.equal(results[0].email, 'alejandro.perez@itzamna.mx');
+    assert.equal(results[0].source, 'local');
+  });
 });

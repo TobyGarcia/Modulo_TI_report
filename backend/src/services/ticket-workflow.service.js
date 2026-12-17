@@ -47,9 +47,19 @@ async function createTicket(user, input, key, dbPool = pool) {
   const priority = input.prioridad;
   if (!['baja', 'media', 'alta', 'urgente'].includes(priority) || !positive(input.departamento_id)) throw fail(400, 'Prioridad o departamento inválido.');
   if (!['self', 'other'].includes(input.para)) throw fail(400, 'Selecciona para quién es la solicitud.');
-  if (input.para === 'self' && input.beneficiario_oid) throw fail(400, 'La solicitud personal usa tu identidad autenticada.');
-  const normalized = { titulo: title, descripcion: description, prioridad: priority, departamento_id: Number(input.departamento_id), para: input.para,
-    beneficiario_oid: input.para === 'other' ? text(input.beneficiario_oid, 'Persona', 36, 36).toLowerCase() : null };
+  if (input.para === 'self' && (input.beneficiario_oid || input.beneficiario_empleado_id)) throw fail(400, 'La solicitud personal usa tu identidad autenticada.');
+  const hasOid = input.para === 'other' && Boolean(String(input.beneficiario_oid || '').trim());
+  const hasEmpId = input.para === 'other' && !hasOid && positive(input.beneficiario_empleado_id);
+  if (input.para === 'other' && !hasOid && !hasEmpId) throw fail(400, 'Selecciona una persona del directorio.');
+  const normalized = {
+    titulo: title,
+    descripcion: description,
+    prioridad: priority,
+    departamento_id: Number(input.departamento_id),
+    para: input.para,
+    beneficiario_oid: hasOid ? text(input.beneficiario_oid, 'Persona', 36, 36).toLowerCase() : null,
+    beneficiario_empleado_id: hasEmpId ? Number(input.beneficiario_empleado_id) : null
+  };
   const fingerprint = crypto.createHash('sha256').update(JSON.stringify({...normalized,actor_employee_id:user.empleado_id})).digest('hex');
   // Fast replay does not depend on Microsoft availability after a committed creation.
   const previous = await dbPool.query('SELECT * FROM ticket_solicitudes WHERE actor_id=$1 AND clave=$2', [user.id, key]);
@@ -57,8 +67,8 @@ async function createTicket(user, input, key, dbPool = pool) {
     if (previous.rows[0].huella !== fingerprint) throw fail(409, 'La clave de envío ya se usó para otro contenido.');
     return { ticket: await load(dbPool, previous.rows[0].ticket_id), repetido: true, posibles_duplicados: 0 };
   }
-  const selected = input.para === 'other' ? await directoryPerson(normalized.beneficiario_oid) : null;
-  const actorProfile = user.auth_provider === 'entra' ? await directoryPerson(user.object_id) : null;
+  const selected = hasOid ? await directoryPerson(normalized.beneficiario_oid) : null;
+  const actorProfile = user.auth_provider === 'entra' && user.object_id ? await directoryPerson(user.object_id) : null;
   return transaction(dbPool, async db => {
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`ticket-request:${user.id}:${key}`]);
     const again = await db.query('SELECT * FROM ticket_solicitudes WHERE actor_id=$1 AND clave=$2', [user.id, key]);
@@ -67,9 +77,16 @@ async function createTicket(user, input, key, dbPool = pool) {
       return { ticket: await load(db, again.rows[0].ticket_id), repetido: true, posibles_duplicados: 0 };
     }
     let creator = await person(db, user);
-    if (user.role === 'cliente' && (!creator.object_id || user.auth_provider !== 'entra' || user.object_id !== creator.object_id || user.tenant_id !== creator.tenant_id)) throw fail(403, 'Ingresa con tu cuenta de Microsoft para crear solicitudes.');
+    if (user.role === 'cliente' && (user.auth_provider !== 'entra' || (creator.object_id && user.object_id && (user.object_id !== creator.object_id || user.tenant_id !== creator.tenant_id)))) {
+      throw fail(403, 'Ingresa con tu cuenta de Microsoft para crear solicitudes.');
+    }
     if (actorProfile) creator = await provisionPerson(actorProfile, db);
-    const beneficiary = selected ? await provisionPerson(selected, db) : creator;
+    let beneficiary = creator;
+    if (selected) {
+      beneficiary = await provisionPerson(selected, db);
+    } else if (hasEmpId) {
+      beneficiary = await person(db, { empleado_id: normalized.beneficiario_empleado_id });
+    }
     const dept = (await db.query('SELECT nombre FROM catalogos_areas WHERE id=$1', [normalized.departamento_id])).rows[0];
     if (!dept) throw fail(400, 'Departamento inexistente.');
     const duplicate = await db.query(`SELECT count(*)::int AS total FROM tickets_mantenimiento WHERE empleado_id=$1

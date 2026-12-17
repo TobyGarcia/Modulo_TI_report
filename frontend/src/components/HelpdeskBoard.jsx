@@ -9,13 +9,14 @@ const button = 'rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-black d
 const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-neutral-800';
 const stamp = date => date ? new Date(date).toLocaleString('es-MX') : 'Pendiente';
 const stateLabels = { nuevo:'Nuevo',asignado:'Asignado',abierto:'Abierto',en_proceso:'En proceso',cerrado:'Cerrado',rechazado:'Rechazado' };
-const newForm = () => ({ para:'self',titulo:'',descripcion:'',prioridad:'media',departamento_id:'',beneficiario_oid:'' });
+const newForm = () => ({ para:'self',titulo:'',descripcion:'',prioridad:'media',departamento_id:'',beneficiario_oid:'',beneficiario_empleado_id:'' });
 export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false }) {
   const isStaff = ['admin','supervisor','tecnico'].includes(currentUser?.role);
   const isManager = ['admin','supervisor'].includes(currentUser?.role);
   const [tickets,setTickets] = useState([]), [departments,setDepartments] = useState([]), [operators,setOperators] = useState([]);
   const [profile,setProfile] = useState(null), [error,setError] = useState(''), [notice,setNotice] = useState(''), [busy,setBusy] = useState(false);
   const [creating,setCreating] = useState(false), [form,setForm] = useState(newForm), [query,setQuery] = useState(''), [results,setResults] = useState([]), [selected,setSelected] = useState(null);
+  const [searchingPeople,setSearchingPeople] = useState(false), [peopleError,setPeopleError] = useState('');
   const [ticket,setTicket] = useState(null), [filter,setFilter] = useState('activos'), [search,setSearch] = useState('');
   const [pages,setPages] = useState(1), [hasMore,setHasMore] = useState(false);
   const refreshGeneration = useRef(0);
@@ -53,9 +54,14 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
     const timer = setInterval(()=>refresh().catch(()=>{}),15000); return ()=>{clearTimeout(first);clearInterval(timer);};
   },[refresh]);
   useEffect(()=>{
-    if (!creating || form.para !== 'other' || selected || query.trim().length < 2) { setResults([]); return; }
+    if (!creating || form.para !== 'other' || selected || query.trim().length < 2) { setResults([]); setSearchingPeople(false); setPeopleError(''); return; }
     const controller = new AbortController();
-    const timer = setTimeout(()=>api(`/personas?q=${encodeURIComponent(query)}`,{ signal:controller.signal }).then(setResults).catch(e=>{ if(e.name!=='AbortError') setError(e.message); }),350);
+    setSearchingPeople(true);
+    setPeopleError('');
+    const timer = setTimeout(()=>api(`/personas?q=${encodeURIComponent(query)}`,{ signal:controller.signal })
+      .then((rows) => { setResults(Array.isArray(rows) ? rows : []); })
+      .catch(e=>{ if(e.name!=='AbortError') { setResults([]); setPeopleError(e.message); } })
+      .finally(()=>{ if(!controller.signal.aborted) setSearchingPeople(false); }),300);
     return ()=>{ clearTimeout(timer); controller.abort(); };
   },[query,form.para,creating,selected,api]);
   async function run(fn) {
@@ -112,11 +118,13 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
     {notice && <div role="status" className="rounded-xl bg-amber-50 text-amber-900 border border-amber-200 p-3">{notice}</div>}
     {creating && <form onSubmit={submit} className="rounded-2xl border p-5 space-y-4 bg-white dark:bg-neutral-950">
       <h2 className="text-xl font-bold">Crear solicitud</h2><div className="flex gap-4">
-        <label><input type="radio" name="para" checked={form.para==='self'} onChange={()=>{update('para','self');update('beneficiario_oid','');setSelected(null);}}/> Para mí</label>
+        <label><input type="radio" name="para" checked={form.para==='self'} onChange={()=>{update('para','self');update('beneficiario_oid','');update('beneficiario_empleado_id','');setSelected(null);}}/> Para mí</label>
         <label><input type="radio" name="para" checked={form.para==='other'} onChange={()=>update('para','other')}/> Para otra persona</label></div>
-      {form.para==='other' && <div className="space-y-2"><label className="block">Buscar persona por nombre o correo<input className={field} value={query} onChange={e=>{setQuery(e.target.value);setSelected(null);update('beneficiario_oid','');}} maxLength={100}/></label>
-        {!!results.length && <ul className="rounded-lg border divide-y" aria-label="Personas del directorio">{results.map(p=><li key={p.object_id}><button type="button" className="text-left w-full p-3 hover:bg-amber-50 dark:hover:bg-neutral-800" onClick={()=>{setSelected(p);setQuery(p.nombre);update('beneficiario_oid',p.object_id);setResults([]);}}>{p.nombre} · {p.email}</button></li>)}</ul>}
-        {!selected && query.length>=2 && !results.length && <p className="text-sm">Selecciona una persona del directorio. Si no aparece, verifica el nombre o correo.</p>}</div>}
+      {form.para==='other' && <div className="space-y-2"><label className="block">Buscar persona por nombre o correo<input className={field} value={query} placeholder="Ej. alejandro o alejandro@itzamna.mx" onChange={e=>{setQuery(e.target.value);setSelected(null);update('beneficiario_oid','');update('beneficiario_empleado_id','');}} maxLength={100}/></label>
+        {searchingPeople && <p className="text-xs text-slate-500">Buscando en el directorio…</p>}
+        {peopleError && <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">{peopleError}</p>}
+        {!!results.length && <ul className="rounded-lg border divide-y max-h-60 overflow-y-auto" aria-label="Personas del directorio">{results.map(p=><li key={p.object_id || `emp-${p.empleado_id}`}><button type="button" className="text-left w-full p-3 hover:bg-amber-50 dark:hover:bg-neutral-800" onClick={()=>{setSelected(p);setQuery(p.nombre);update('beneficiario_oid',p.object_id || '');update('beneficiario_empleado_id',p.empleado_id || '');setResults([]);}}><div className="font-semibold text-sm">{p.nombre}</div><div className="text-xs text-slate-500">{p.email || 'Sin correo'}{p.area ? ` · ${p.area}` : ''}{p.puesto ? ` · ${p.puesto}` : ''}</div></button></li>)}</ul>}
+        {!searchingPeople && !peopleError && !selected && query.trim().length>=2 && !results.length && <p className="text-sm">Selecciona una persona del directorio. Si no aparece, verifica el nombre o correo.</p>}</div>}
       <div className="rounded-lg bg-slate-100 dark:bg-neutral-800 p-3 text-sm"><b>Persona atendida: </b>{(form.para==='self'?profile:selected)?.nombre || 'Pendiente de seleccionar'}<br/>
         {(form.para==='self'?profile:selected)?.email || 'Sin correo disponible'} · Departamento personal: {(form.para==='self'?profile:selected)?.area || 'Sin dato'}<br/>
         Puesto: {(form.para==='self'?profile:selected)?.puesto || 'Sin dato'} · Empresa: {(form.para==='self'?profile:selected)?.empresa || 'Sin dato'}</div>
