@@ -10,8 +10,25 @@ const button = 'rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-black d
 const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-neutral-800';
 const stamp = date => date ? new Date(date).toLocaleString('es-MX') : 'Pendiente';
 const stateLabels = { nuevo:'Nuevo',asignado:'Asignado',abierto:'Abierto',en_proceso:'En proceso',cerrado:'Cerrado',rechazado:'Rechazado' };
-const newForm = () => ({ para:'self',motivo_grupo:'',motivo_opcion:'',motivo_otro:'',observaciones:'',descripcion:'',prioridad:'media',beneficiario_oid:'' });
+const newForm = () => ({ para:'self',motivo_grupo:'',motivo_opcion:'',motivo_otro:'',observaciones:'',descripcion:'',prioridad:'baja',beneficiario_oid:'' });
 const motiveLabel = ticket => ticket?.motivo_otro ? `${ticket.motivo_opcion || 'Otros'}: ${ticket.motivo_otro}` : ticket?.motivo_opcion || ticket?.titulo || ticket?.categoria_falla || 'Solicitud de servicio';
+const ratingOptions = [
+  { value:1, face:'☹️', label:'Muy insatisfecho' },
+  { value:2, face:'🙁', label:'Insatisfecho' },
+  { value:3, face:'😐', label:'Neutral' },
+  { value:4, face:'🙂', label:'Satisfecho' },
+  { value:5, face:'😀', label:'Muy satisfecho' }
+];
+function RatingFaces({ value, onChange, legend }) {
+  return <fieldset className="space-y-2">
+    <legend className="font-semibold">{legend}</legend>
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={legend}>
+      {ratingOptions.map(option=><button key={option.value} type="button" role="radio" aria-checked={String(value)===String(option.value)} aria-label={`${option.value} de 5: ${option.label}`} className={`min-w-[88px] rounded-lg border px-2 py-2 text-center transition ${String(value)===String(option.value)?'border-amber-500 bg-amber-100 dark:bg-amber-950':'border-slate-300 hover:border-amber-400 dark:border-neutral-600'}`} onClick={()=>onChange(String(option.value))}>
+        <span className="block text-3xl leading-none" aria-hidden="true">{option.face}</span><span className="mt-1 block text-xs">{option.label}</span>
+      </button>)}
+    </div>
+  </fieldset>;
+}
 export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false }) {
   const isStaff = ['admin','supervisor','tecnico'].includes(currentUser?.role);
   const isManager = ['admin','supervisor'].includes(currentUser?.role);
@@ -23,7 +40,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   const refreshGeneration = useRef(0);
   const [assignee,setAssignee] = useState(''), [reason,setReason] = useState(''), [qr,setQr] = useState(''), [scanner,setScanner] = useState(false);
   const [confirmation,setConfirmation] = useState(null), [justification,setJustification] = useState(''), [noEquipment,setNoEquipment] = useState(false), [noEquipmentReason,setNoEquipmentReason] = useState('');
-  const [closure,setClosure] = useState({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'' }), [message,setMessage] = useState(''), [rating,setRating] = useState('5');
+  const [closure,setClosure] = useState({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }), [message,setMessage] = useState(''), [rating,setRating] = useState('');
   const [maintenanceEquipment,setMaintenanceEquipment] = useState(null);
   const [showStats,setShowStats] = useState(false);
   const idempotency = useRef(null), active = useRef(null);
@@ -68,7 +85,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   }
   async function open(id) {
     setError(''); setNotice(''); setConfirmation(null); setQr(''); setJustification(''); setNoEquipment(false); setNoEquipmentReason('');
-    setClosure({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'' }); setAssignee(''); setReason('');
+    setClosure({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }); setRating(''); setAssignee(''); setReason('');
     try { active.current = id; setTicket(await api(`/tickets/${id}`)); } catch(e) { active.current=null; setError(e.message); }
   }
   function update(key,value) { setForm(f=>({...f,[key]:value})); idempotency.current=null; }
@@ -167,6 +184,8 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
             <label className="block">Solución<textarea required minLength={5} maxLength={12000} className={field} value={closure.solucion} onChange={e=>setClosure(c=>({...c,solucion:e.target.value}))}/></label>
             <label className="block">Observaciones<textarea maxLength={12000} className={field} value={closure.observaciones} onChange={e=>setClosure(c=>({...c,observaciones:e.target.value}))}/></label>
             <label className="block">ID de mantenimiento completado (opcional)<input type="number" min="1" className={field} value={closure.mantenimiento_id} onChange={e=>setClosure(c=>({...c,mantenimiento_id:e.target.value}))}/></label>
+            <RatingFaces value={closure.calificacion} onChange={value=>setClosure(c=>({...c,calificacion:value}))} legend="Calificación del cliente (opcional, si está presente)" />
+            <p className="text-xs text-slate-500">La calificación se registra junto con el cierre. Si el cliente no está presente, podrá responder después.</p>
             <p className="text-xs text-slate-500">Las evidencias, firmas y materiales del mantenimiento vinculado quedarán en la captura de cierre.</p>
             <button className={button} disabled={busy}>Cerrar ticket y generar PDF</button>
           </form>
@@ -176,7 +195,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
           {(ticket.tiene_pdf||ticket.cierre_snapshot)&&<button className={button} disabled={busy} onClick={download}>Descargar PDF</button>}
           {isStaff&&<button className={secondary} onClick={()=>setShowStats(true)}>Estadísticas del ticket</button>}
           {!ticket.tiene_pdf&&!ticket.cierre_snapshot&&<p>Este registro histórico no tiene PDF guardado. Su historial se conserva.</p>}
-          {participant&&!ticket.calificacion_servicio&&<div className="flex flex-wrap items-end gap-2"><label>Encuesta opcional<select className={field} value={rating} onChange={e=>setRating(e.target.value)}>{[5,4,3,2,1].map(r=><option key={r} value={r}>{r} de 5</option>)}</select></label><button className={secondary} disabled={busy} onClick={()=>run(()=>action('calificar',{calificacion:Number(rating)}))}>Enviar calificación</button><p className="text-xs">Puedes descargar el PDF y crear otra solicitud sin responder.</p></div>}
+          {participant&&!ticket.calificacion_servicio&&<div className="space-y-2"><RatingFaces value={rating} onChange={setRating} legend="Encuesta de satisfacción opcional" /><div className="flex flex-wrap items-center gap-2"><button className={secondary} disabled={busy||!rating} onClick={()=>run(()=>action('calificar',{calificacion:Number(rating)}))}>Enviar calificación</button><p className="text-xs">Puedes descargar el PDF y crear otra solicitud sin responder.</p></div></div>}
         </section>}
         <section className="border-t pt-4 space-y-3"><h3 className="font-bold">Conversación</h3><div className="max-h-64 overflow-y-auto space-y-2">{ticket.mensajes.map(m=><div key={m.id} className="rounded-lg bg-slate-100 dark:bg-neutral-800 p-3 text-sm"><b>{m.autor_nombre}</b><span className="text-xs text-slate-500"> · {stamp(m.created_at)}</span><p className="whitespace-pre-wrap break-words">{m.contenido}</p></div>)}</div>
           <form className="flex gap-2" onSubmit={e=>{e.preventDefault();run(async()=>{await action('mensajes',{contenido:message});setMessage('');});}}><label className="flex-1">Mensaje<textarea required maxLength={4000} className={field} value={message} onChange={e=>setMessage(e.target.value)}/></label><button className={secondary} disabled={busy||!message.trim()}>Enviar mensaje</button></form></section>

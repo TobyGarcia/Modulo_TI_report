@@ -15,6 +15,13 @@ function text(value, name, min = 1, max = 12000) {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max) throw fail(400, `${name}: usa de ${min} a ${max} caracteres.`);
   return value.trim();
 }
+function closingRating(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const validInput = (typeof value === 'number' && Number.isInteger(value)) || (typeof value === 'string' && /^[1-5]$/.test(value.trim()));
+  const rating = Number(value);
+  if (!validInput || !Number.isInteger(rating) || rating < 1 || rating > 5) throw fail(400, 'Calificación inválida. Usa una opción de 1 a 5.');
+  return rating;
+}
 function canRead(user, ticket) {
   return manager(user) || isCreator(user,ticket) || Number(ticket.empleado_id) === Number(user.empleado_id) ||
     (staff(user) && (Number(ticket.tecnico_id) === Number(user.id) || (ticket.estado === 'nuevo' &&
@@ -231,20 +238,22 @@ function printableTicket(snapshot) {
     ...snapshot,
     // The description cell must contain exactly what the requester wrote.
     descripcion_problema: snapshot.descripcion_problema,
-    solucion_tecnico: [snapshot.solucion_tecnico,snapshot.observaciones_tecnico && `Observaciones: ${snapshot.observaciones_tecnico}`,
-      snapshot.mantenimiento && `Mantenimiento vinculado: ${snapshot.mantenimiento.id}. ${snapshot.mantenimiento.trabajo_realizado || ''}`,
-      snapshot.mantenimiento?.material_utilizado && `Materiales: ${snapshot.mantenimiento.material_utilizado}`,
-      snapshot.cerrado_por?.nombre && `Cerrado por: ${snapshot.cerrado_por.nombre}`].filter(Boolean).join('\n')
+    // Keep the original R4PTI1 cells clean: maintenance/evidence metadata
+    // remains in the immutable snapshot and history, not in the PDF text.
+    solucion_tecnico: snapshot.solucion_tecnico,
+    observaciones_tecnico: snapshot.observaciones_tecnico || ''
   };
 }
 async function closeTicket(user, id, input, dbPool = pool, renderer = createTicketReportPdf) {
   const diagnosis = text(input.diagnostico, 'Diagnóstico', 5), solution = text(input.solucion, 'Solución', 5);
   const observations = input.observaciones ? text(input.observaciones, 'Observaciones', 1) : '';
+  const rating = closingRating(input.calificacion);
   const result = await transaction(dbPool, async db => {
     const t = await load(db, id, true);
     if (!canWork(user, t)) throw fail(403, 'No puedes cerrar este ticket.');
     if (t.cierre_snapshot) {
-      if (t.cierre_snapshot.diagnostico_tecnico !== diagnosis || t.cierre_snapshot.solucion_tecnico !== solution || (t.cierre_snapshot.observaciones_tecnico || '') !== observations) throw fail(409,'El ticket ya fue cerrado. Su diagnóstico y solución se conservan sin cambios.');
+      const savedRating = t.cierre_snapshot.calificacion_servicio == null ? null : Number(t.cierre_snapshot.calificacion_servicio);
+      if (t.cierre_snapshot.diagnostico_tecnico !== diagnosis || t.cierre_snapshot.solucion_tecnico !== solution || (t.cierre_snapshot.observaciones_tecnico || '') !== observations || (rating !== null && savedRating !== rating)) throw fail(409,'El ticket ya fue cerrado. Su diagnóstico, solución y calificación se conservan sin cambios.');
       return { ticket: t, repetido: true };
     }
     editable(t);
@@ -262,15 +271,19 @@ async function closeTicket(user, id, input, dbPool = pool, renderer = createTick
     }
     const actor = await person(db, user), ended = new Date().toISOString();
     const events = (await db.query('SELECT tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id',[id])).rows;
+    const snapshotRating = rating ?? t.calificacion_servicio ?? null;
     const snapshot = { ...t, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis,
-      solucion_tecnico: solution, observaciones_tecnico: observations, fecha_resolucion: ended,
+      solucion_tecnico: solution, observaciones_tecnico: observations, fecha_resolucion: ended, calificacion_servicio: snapshotRating,
+      fecha_calificacion: rating === null ? t.fecha_calificacion : ended,
       cerrado_por: { id: user.id, ...actor }, equipo: equipment, mantenimiento: maintenance,
-      eventos: [...events,{tipo:'cerrado',actor_nombre:user.nombre,created_at:ended,datos:{}}],
+      eventos: [...events,{tipo:'cerrado',actor_nombre:user.nombre,created_at:ended,datos:{}}, ...(rating === null ? [] : [{tipo:'encuesta_respondida_en_cierre',actor_nombre:user.nombre,created_at:ended,datos:{calificacion:rating,origen:'cliente_presente'}}])],
       equipo_hostname: equipment?.hostname, equipo_serial: equipment?.serial, equipo_marca: equipment?.marca, equipo_modelo: equipment?.modelo };
     await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,
-      fecha_resolucion=$5,calificacion_pendiente=false,cierre_snapshot=$6,documento_estado='pendiente',
-      mantenimiento_id=COALESCE($7,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, ended, snapshot, maintenance?.id || null]);
+      fecha_resolucion=$5,calificacion_servicio=$6,fecha_calificacion=CASE WHEN $6::int IS NULL THEN fecha_calificacion ELSE $5 END,
+      calificacion_pendiente=false,cierre_snapshot=$7,documento_estado='pendiente',
+      mantenimiento_id=COALESCE($8,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, ended, rating, snapshot, maintenance?.id || null]);
     await event(db, id, user, 'cerrado', { equipo_id: t.equipo_id, sin_equipo_motivo: t.sin_equipo_motivo });
+    if (rating !== null) await event(db, id, user, 'encuesta_respondida_en_cierre', { calificacion: rating, origen: 'cliente_presente' });
     return { ticket: await load(db, id), repetido: false };
   });
   try { await buildDocument(id, dbPool, renderer); result.documento_estado = 'listo'; }
@@ -289,4 +302,4 @@ async function rate(user, id, rating, comment, dbPool = pool) {
   });
 }
 module.exports = { createTicket, listTickets, summary, detail, assign, startAttention, associate, closeTicket, buildDocument, rate, load,
-  canRead, canWork, staff, manager, parseQr, equipmentByQr, event, text, transaction, printableTicket };
+  canRead, canWork, staff, manager, parseQr, equipmentByQr, event, text, closingRating, transaction, printableTicket };

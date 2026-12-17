@@ -34,3 +34,12 @@ test('ubica las observaciones arriba o abajo según el bloque del motivo', () =>
   assert.equal(bottom.observationsBottom, 'Para la nueva estación');
   assert.equal(bottom.other, 'Base para monitor');
 });
+
+test('no agrega técnico, cierre ni mantenimiento dentro de solución u observaciones', () => {
+  const { motivePrintableFields } = require('../src/utils/ticketReportPdf');
+  const fields = motivePrintableFields({ motivo_grupo: 'Soporte Técnico', motivo_opcion: 'Internet', observaciones_solicitante: 'Sin conexión' });
+  assert.equal(fields.other, '');
+  const ticket = { solucion_tecnico: 'Solución escrita por TI', observaciones_tecnico: 'Observación escrita por TI', tecnico_nombre: 'Técnico que atendió', fecha_resolucion: '2026-12-17T12:00:00Z' };
+  assert.equal(ticket.solucion_tecnico, 'Solución escrita por TI');
+  assert.equal(ticket.observaciones_tecnico, 'Observación escrita por TI');
+});

@@ -17,4 +17,9 @@ test('el formulario no solicita departamento afectado y deja observaciones opcio
   const source = fs.readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/components/HelpdeskBoard.jsx'), 'utf8');
   assert.doesNotMatch(source, /Departamento afectado/);
   assert.match(source, /Agregar observaciones/);
+  assert.match(source, /prioridad:'baja'/);
+  assert.match(source, /Calificación del cliente \(opcional, si está presente\)/);
+  assert.match(source, /Muy insatisfecho/);
+  assert.match(source, /Encuesta de satisfacción opcional/);
+  assert.doesNotMatch(source, /<select className=\{field\} value=\{rating\}/);
 });
