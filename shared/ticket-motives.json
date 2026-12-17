@@ -1,0 +1,89 @@
+[
+  {
+    "id": "soporte_tecnico",
+    "label": "Soporte Técnico",
+    "position": "top",
+    "options": [
+      { "id": "no_prende", "label": "No prende / No inicia" },
+      { "id": "se_reinicia", "label": "Se reinicia" },
+      { "id": "malware", "label": "Malware (virus)" },
+      { "id": "archivos_perdidos", "label": "Archivos perdidos" },
+      { "id": "internet", "label": "Internet" },
+      { "id": "contrasenas", "label": "Contraseñas" },
+      { "id": "bloqueo_lentitud", "label": "Bloqueo / lentitud" },
+      { "id": "mensaje_error", "label": "Mensaje de error" },
+      { "id": "conexion_red", "label": "Conexión de red" },
+      { "id": "config_impresora_escaner", "label": "Configuración de impresora / escáner" },
+      { "id": "otros", "label": "Otros", "requiresDetail": true }
+    ]
+  },
+  {
+    "id": "revision_mantenimiento",
+    "label": "Revisión y Mantenimiento",
+    "position": "top",
+    "options": [
+      { "id": "impresora", "label": "Impresora" },
+      { "id": "teclado_mouse", "label": "Teclado / mouse" },
+      { "id": "pantalla", "label": "Pantalla" },
+      { "id": "regulador", "label": "Regulador" },
+      { "id": "interno", "label": "Interno" },
+      { "id": "sonido", "label": "Sonido" },
+      { "id": "escaner", "label": "Escáner" },
+      { "id": "otros", "label": "Otros", "requiresDetail": true }
+    ]
+  },
+  {
+    "id": "instalar_programas",
+    "label": "Instalar / reinstalar programas",
+    "position": "top",
+    "options": [
+      { "id": "todos_completa", "label": "Todos (completa)" },
+      { "id": "antivirus", "label": "Antivirus" },
+      { "id": "office_365", "label": "Office 365" },
+      { "id": "cliente_correo", "label": "Cliente de correo" },
+      { "id": "lector_pdf", "label": "Lector PDF" },
+      { "id": "teams", "label": "Teams" },
+      { "id": "otros", "label": "Otros", "requiresDetail": true }
+    ]
+  },
+  {
+    "id": "copia_seguridad",
+    "label": "Copia de seguridad",
+    "position": "bottom",
+    "options": [
+      { "id": "mis_documentos", "label": "Mis documentos" },
+      { "id": "mis_imagenes", "label": "Mis imágenes" },
+      { "id": "favoritos", "label": "Favoritos" },
+      { "id": "descargas", "label": "Descargas" },
+      { "id": "correo_electronico", "label": "Correo electrónico" },
+      { "id": "escritorio", "label": "Escritorio" },
+      { "id": "nube_personal", "label": "Nube personal" },
+      { "id": "otro", "label": "Otro", "requiresDetail": true }
+    ]
+  },
+  {
+    "id": "solicitud_equipo",
+    "label": "Solicitud de equipo de informática",
+    "position": "bottom",
+    "options": [
+      { "id": "laptop", "label": "Laptop" },
+      { "id": "impresora_multifuncional", "label": "Impresora multifuncional" },
+      { "id": "teclado", "label": "Teclado" },
+      { "id": "escaner_lector", "label": "Escáner o lector" },
+      { "id": "mouse", "label": "Mouse" },
+      { "id": "otro", "label": "Otro", "requiresDetail": true }
+    ]
+  },
+  {
+    "id": "correo_institucional",
+    "label": "Correo institucional",
+    "position": "bottom",
+    "options": [
+      { "id": "alta", "label": "Alta" },
+      { "id": "baja", "label": "Baja" },
+      { "id": "modificacion", "label": "Modificación" },
+      { "id": "suspension", "label": "Suspensión" },
+      { "id": "config_cliente_correo", "label": "Configuración cliente de correo" }
+    ]
+  }
+]

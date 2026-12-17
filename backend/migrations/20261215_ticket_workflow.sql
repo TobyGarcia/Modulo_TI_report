@@ -13,6 +13,11 @@ CREATE TABLE IF NOT EXISTS entra_oauth_flows (
 CREATE SEQUENCE IF NOT EXISTS ticket_workflow_folio_seq;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS workflow_version INT NOT NULL DEFAULT 1;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS titulo VARCHAR(180);
+ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_grupo VARCHAR(120);
+ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_opcion VARCHAR(180);
+ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_otro TEXT;
+ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS observaciones_solicitante TEXT;
+ALTER TABLE tickets_mantenimiento ALTER COLUMN categoria_falla TYPE VARCHAR(240);
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS creador_id INT REFERENCES usuarios(id) ON DELETE RESTRICT;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS creador_snapshot JSONB;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS beneficiario_snapshot JSONB;
@@ -44,6 +49,10 @@ BEGIN
      NEW.estado IS DISTINCT FROM OLD.estado OR NEW.equipo_id IS DISTINCT FROM OLD.equipo_id OR
      NEW.empleado_id IS DISTINCT FROM OLD.empleado_id OR NEW.creador_id IS DISTINCT FROM OLD.creador_id OR
      NEW.tecnico_id IS DISTINCT FROM OLD.tecnico_id OR
+      NEW.titulo IS DISTINCT FROM OLD.titulo OR NEW.motivo_grupo IS DISTINCT FROM OLD.motivo_grupo OR
+      NEW.motivo_opcion IS DISTINCT FROM OLD.motivo_opcion OR NEW.motivo_otro IS DISTINCT FROM OLD.motivo_otro OR
+      NEW.observaciones_solicitante IS DISTINCT FROM OLD.observaciones_solicitante OR
+      NEW.descripcion_problema IS DISTINCT FROM OLD.descripcion_problema OR
      NEW.diagnostico_tecnico IS DISTINCT FROM OLD.diagnostico_tecnico OR
      NEW.solucion_tecnico IS DISTINCT FROM OLD.solucion_tecnico OR
      NEW.fecha_resolucion IS DISTINCT FROM OLD.fecha_resolucion) THEN
