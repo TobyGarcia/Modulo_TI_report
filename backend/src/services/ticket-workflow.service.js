@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const pool = require('../config/db');
 const { fail, UUID, directoryPerson, provisionPerson } = require('./entra-directory.service');
 const { createTicketReportPdf } = require('../utils/ticketReportPdf');
+const { validateTicketMotive } = require('../utils/ticketMotives');
 const staff = u => ['admin', 'supervisor', 'tecnico'].includes(u.role);
 const manager = u => ['admin', 'supervisor'].includes(u.role);
 const isCreator = (user,ticket) => Number(ticket.creador_id) === Number(user.id) &&
@@ -43,12 +44,14 @@ async function person(db, user) {
 async function createTicket(user, input, key, dbPool = pool) {
   if (!UUID.test(key || '')) throw fail(400, 'Se requiere una clave de idempotencia UUID.');
   if (input.equipo_id != null) throw fail(400, 'El equipo se vincula por QR durante la atención.');
-  const title = text(input.titulo, 'Título', 3, 180), description = text(input.descripcion, 'Descripción', 10);
+  const motive = validateTicketMotive(input, text), title = motive.title, description = text(input.descripcion, 'Descripción', 10);
   const priority = input.prioridad;
-  if (!['baja', 'media', 'alta', 'urgente'].includes(priority) || !positive(input.departamento_id)) throw fail(400, 'Prioridad o departamento inválido.');
+  const legacyDepartmentId = input.departamento_id == null || input.departamento_id === '' ? null : Number(input.departamento_id);
+  if (!['baja', 'media', 'alta', 'urgente'].includes(priority) || (!motive.structured && !positive(legacyDepartmentId))) throw fail(400, 'Prioridad inválida.');
   if (!['self', 'other'].includes(input.para)) throw fail(400, 'Selecciona para quién es la solicitud.');
   if (input.para === 'self' && input.beneficiario_oid) throw fail(400, 'La solicitud personal usa tu identidad autenticada.');
-  const normalized = { titulo: title, descripcion: description, prioridad: priority, departamento_id: Number(input.departamento_id), para: input.para,
+  const normalized = { titulo: title, motivo_grupo: motive.group, motivo_opcion: motive.option, motivo_otro: motive.other, observaciones: motive.observations,
+    descripcion: description, prioridad: priority, departamento_id: motive.structured ? null : legacyDepartmentId, para: input.para,
     beneficiario_oid: input.para === 'other' ? text(input.beneficiario_oid, 'Persona', 36, 36).toLowerCase() : null };
   const fingerprint = crypto.createHash('sha256').update(JSON.stringify({...normalized,actor_employee_id:user.empleado_id})).digest('hex');
   // Fast replay does not depend on Microsoft availability after a committed creation.
@@ -70,17 +73,22 @@ async function createTicket(user, input, key, dbPool = pool) {
     if (user.role === 'cliente' && (!creator.object_id || user.auth_provider !== 'entra' || user.object_id !== creator.object_id || user.tenant_id !== creator.tenant_id)) throw fail(403, 'Ingresa con tu cuenta de Microsoft para crear solicitudes.');
     if (actorProfile) creator = await provisionPerson(actorProfile, db);
     const beneficiary = selected ? await provisionPerson(selected, db) : creator;
-    const dept = (await db.query('SELECT nombre FROM catalogos_areas WHERE id=$1', [normalized.departamento_id])).rows[0];
-    if (!dept) throw fail(400, 'Departamento inexistente.');
+    let affectedArea = beneficiary.area || 'Sin departamento';
+    if (!motive.structured) {
+      const dept = (await db.query('SELECT nombre FROM catalogos_areas WHERE id=$1', [normalized.departamento_id])).rows[0];
+      if (!dept) throw fail(400, 'Departamento inexistente.');
+      affectedArea = dept.nombre;
+    }
     const duplicate = await db.query(`SELECT count(*)::int AS total FROM tickets_mantenimiento WHERE empleado_id=$1
       AND estado NOT IN ('cerrado','rechazado','cancelado') AND lower(titulo)=lower($2)
       AND (creador_id=$3 OR empleado_id=$4)`, [beneficiary.empleado_id, title, user.id, user.empleado_id]);
     const folio = `TCK-${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replaceAll('-', '')}-${String((await db.query("SELECT nextval('ticket_workflow_folio_seq') AS n")).rows[0].n).padStart(8, '0')}`;
-    const { rows } = await db.query(`INSERT INTO tickets_mantenimiento(folio,workflow_version,titulo,creador_id,creador_snapshot,beneficiario_snapshot,
-      empleado_id,solicitante_nombre,solicitante_email,solicitante_puesto,area_solicitante,area_afectada,empresa,categoria_falla,descripcion_problema,prioridad,estado)
-      VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'Solicitud de servicio',$13,$14,'nuevo') RETURNING *`,
-      [folio, title, user.id, creator, beneficiary, beneficiary.empleado_id, beneficiary.nombre, beneficiary.email, beneficiary.puesto,
-        beneficiary.area, dept.nombre, beneficiary.empresa, description, priority]);
+    const { rows } = await db.query(`INSERT INTO tickets_mantenimiento(folio,workflow_version,titulo,motivo_grupo,motivo_opcion,motivo_otro,observaciones_solicitante,
+      creador_id,creador_snapshot,beneficiario_snapshot,empleado_id,solicitante_nombre,solicitante_email,solicitante_puesto,area_solicitante,area_afectada,empresa,categoria_falla,descripcion_problema,prioridad,estado)
+      VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'nuevo') RETURNING *`,
+      [folio, title, motive.group || null, motive.option || null, motive.other || null, motive.observations || null, user.id, creator, beneficiary,
+        beneficiary.empleado_id, beneficiary.nombre, beneficiary.email, beneficiary.puesto, beneficiary.area, affectedArea, beneficiary.empresa,
+        motive.category, description, priority]);
     const ticket = rows[0];
     await db.query('INSERT INTO ticket_solicitudes(actor_id,clave,huella,ticket_id) VALUES($1,$2,$3,$4)', [user.id, key, fingerprint, ticket.id]);
     await event(db, ticket.id, user, 'creado', { para: input.para, posibles_duplicados: duplicate.rows[0].total });
@@ -92,7 +100,7 @@ async function createTicket(user, input, key, dbPool = pool) {
 async function listTickets(user, db = pool, {before = null, query = '', state = 'todos', assignedOnly = false} = {}) {
   if (before != null && !positive(before)) throw fail(400,'Cursor inválido.');
   if (typeof query !== 'string' || query.length > 100 || !['todos','activos','cerrados'].includes(state)) throw fail(400,'Filtro inválido.');
-  const { rows } = await db.query(`SELECT t.id,t.folio,t.workflow_version,t.titulo,t.categoria_falla,t.estado,t.prioridad,t.solicitante_nombre,
+  const { rows } = await db.query(`SELECT t.id,t.folio,t.workflow_version,t.titulo,t.motivo_grupo,t.motivo_opcion,t.motivo_otro,t.observaciones_solicitante,t.categoria_falla,t.estado,t.prioridad,t.solicitante_nombre,
     t.area_afectada,t.tecnico_nombre,t.tecnico_id,t.creador_id,t.empleado_id,t.created_at,t.fecha_resolucion,t.documento_estado,
     t.calificacion_servicio,EXISTS(SELECT 1 FROM reportes_tickets r WHERE r.ticket_id=t.id) AS tiene_pdf
     FROM tickets_mantenimiento t WHERE ${visibilitySql}
@@ -204,19 +212,8 @@ async function buildDocument(id, dbPool = pool, renderer = createTicketReportPdf
       if (!ticket.cierre_snapshot) throw fail(409, 'El ticket histórico no tiene una captura de cierre. Su documento se conserva sin reconstruirlo.');
       const snapshot = ticket.cierre_snapshot;
       // Preserve the original R4PTI1 template. New workflow information is
-      // placed in its existing description/solution fields, never new sections.
-      const printable = snapshot.workflow_version === 2 ? {
-        ...snapshot,
-        descripcion_problema: [snapshot.titulo,snapshot.descripcion_problema,
-          `Registró: ${snapshot.creador_snapshot?.nombre || ''} (${snapshot.creador_snapshot?.email || ''})`,
-          `Departamento afectado: ${snapshot.area_afectada || ''}. Prioridad: ${snapshot.prioridad || ''}.`,
-          snapshot.sin_equipo_motivo && `No aplica equipo: ${snapshot.sin_equipo_motivo}`,
-          snapshot.equipo_justificacion && `Justificación del equipo: ${snapshot.equipo_justificacion}`].filter(Boolean).join('\n'),
-        solucion_tecnico: [snapshot.solucion_tecnico,snapshot.observaciones_tecnico && `Observaciones: ${snapshot.observaciones_tecnico}`,
-          snapshot.mantenimiento && `Mantenimiento vinculado: ${snapshot.mantenimiento.id}. ${snapshot.mantenimiento.trabajo_realizado || ''}`,
-          snapshot.mantenimiento?.material_utilizado && `Materiales: ${snapshot.mantenimiento.material_utilizado}`,
-          snapshot.cerrado_por?.nombre && `Cerrado por: ${snapshot.cerrado_por.nombre}`].filter(Boolean).join('\n')
-      } : snapshot;
+      // mapped to its existing motive, observations and solution cells.
+      const printable = printableTicket(snapshot);
       const pdf = await renderer(printable, { allowUnrated: true });
       await db.query('INSERT INTO reportes_tickets(ticket_id,pdf) VALUES($1,$2)', [id, pdf]);
       await db.query("UPDATE tickets_mantenimiento SET documento_estado='listo',documento_error=NULL WHERE id=$1", [id]);
@@ -226,6 +223,19 @@ async function buildDocument(id, dbPool = pool, renderer = createTicketReportPdf
     await dbPool.query("UPDATE tickets_mantenimiento SET documento_estado='error',documento_error='No fue posible generar el PDF. Reintenta la descarga.' WHERE id=$1 AND cierre_snapshot IS NOT NULL AND NOT EXISTS(SELECT 1 FROM reportes_tickets WHERE ticket_id=$1)", [id]);
     throw error;
   }
+}
+
+function printableTicket(snapshot) {
+  if (snapshot?.workflow_version !== 2) return snapshot;
+  return {
+    ...snapshot,
+    // The description cell must contain exactly what the requester wrote.
+    descripcion_problema: snapshot.descripcion_problema,
+    solucion_tecnico: [snapshot.solucion_tecnico,snapshot.observaciones_tecnico && `Observaciones: ${snapshot.observaciones_tecnico}`,
+      snapshot.mantenimiento && `Mantenimiento vinculado: ${snapshot.mantenimiento.id}. ${snapshot.mantenimiento.trabajo_realizado || ''}`,
+      snapshot.mantenimiento?.material_utilizado && `Materiales: ${snapshot.mantenimiento.material_utilizado}`,
+      snapshot.cerrado_por?.nombre && `Cerrado por: ${snapshot.cerrado_por.nombre}`].filter(Boolean).join('\n')
+  };
 }
 async function closeTicket(user, id, input, dbPool = pool, renderer = createTicketReportPdf) {
   const diagnosis = text(input.diagnostico, 'Diagnóstico', 5), solution = text(input.solucion, 'Solución', 5);
@@ -279,4 +289,4 @@ async function rate(user, id, rating, comment, dbPool = pool) {
   });
 }
 module.exports = { createTicket, listTickets, summary, detail, assign, startAttention, associate, closeTicket, buildDocument, rate, load,
-  canRead, canWork, staff, manager, parseQr, equipmentByQr, event, text, transaction };
+  canRead, canWork, staff, manager, parseQr, equipmentByQr, event, text, transaction, printableTicket };

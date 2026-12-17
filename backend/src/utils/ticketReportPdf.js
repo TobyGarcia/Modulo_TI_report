@@ -1,6 +1,7 @@
 const { jsPDF } = require('jspdf');
 const fs = require('fs');
 const path = require('path');
+const categories = require('../../../shared/ticket-motives.json');
 
 const BLUE = [23, 54, 93];
 const PALE = [219, 229, 241];
@@ -23,6 +24,26 @@ const completionDateParts = (value) => {
   const [day, month, year] = formatted.split('/');
   return { day, month, year };
 };
+
+function motivePrintableFields(ticket = {}) {
+  const [legacyGroup = '', ...legacyRest] = present(ticket.categoria_falla).split('·');
+  const selectedGroup = present(ticket.motivo_grupo) || legacyGroup.trim();
+  const selectedOption = present(ticket.motivo_opcion) || legacyRest.join('·').trim();
+  const selectedDefinition = categories.flatMap(group => group.options.map(option => ({ ...option, group }))).find(option =>
+    (normalize(option.label) === normalize(selectedOption) || normalize(option.id) === normalize(selectedOption)) &&
+    (normalize(option.group.label) === normalize(selectedGroup) || normalize(option.group.id) === normalize(selectedGroup)));
+  const observations = present(ticket.observaciones_solicitante);
+  const displayGroup = selectedDefinition?.group.label || selectedGroup;
+  const displayOption = selectedDefinition?.label || selectedOption;
+  return {
+    selectedGroup: displayGroup,
+    selectedOption: displayOption,
+    selectedDefinition,
+    observationsTop: selectedDefinition?.group.position === 'top' ? observations : '',
+    observationsBottom: selectedDefinition?.group.position === 'bottom' ? observations : '',
+    other: selectedDefinition?.requiresDetail ? present(ticket.motivo_otro) : '',
+  };
+}
 
 function createTicketReportPdf(ticket, options = {}) {
   const { allowUnrated = false } = options;
@@ -90,16 +111,8 @@ function createTicketReportPdf(ticket, options = {}) {
       if (start < n) nextPage();
     }
   }
-  const categories = [
-    { title: 'Soporte Técnico', options: ['No prende / No inicia', 'Se reinicia', 'Malware (virus)', 'Archivos perdidos', 'Internet', 'Contraseñas', 'Bloqueo / lentitud', 'Mensaje de error', 'Conexión de red', 'Configuración de impresora / escáner', 'Otros'] },
-    { title: 'Revisión y Mantenimiento', options: ['Impresora', 'Teclado / mouse', 'Pantalla', 'Regulador', 'Interno', 'Sonido', 'Escáner', 'Otros'] },
-    { title: 'Instalar / reinstalar programas', options: ['Todos (completa)', 'Antivirus', 'Office 365', 'Cliente de correo', 'Lector PDF', 'Teams', 'Otros'] },
-    { title: 'Copia de seguridad', options: ['Mis documentos', 'Mis imágenes', 'Favoritos', 'Descargas', 'Correo electrónico', 'Escritorio', 'Nube personal', 'Otro'] },
-    { title: 'Solicitud de equipo de informática', options: ['Laptop', 'Impresora multifuncional', 'Teclado', 'Escáner o lector', 'Mouse', 'Otro'] },
-    { title: 'Correo institucional', options: ['Alta', 'Baja', 'Modificación', 'Suspensión', 'Configuración cliente de correo'] },
-  ];
-  const [selectedGroup = '', ...rest] = present(ticket.categoria_falla).split('·');
-  const selectedOption = rest.join('·').trim();
+  const printableCategories = categories.map(group => ({ ...group, title: group.label, options: group.options.map(option => option.label) }));
+  const { selectedGroup, selectedOption, observationsTop, observationsBottom, other } = motivePrintableFields(ticket);
   function categoryRow(groups) {
     const headingH = 6.2, cellWidth = body / 3;
     font(5.7);
@@ -162,11 +175,11 @@ function createTicketReportPdf(ticket, options = {}) {
   section('2.- INFORMACIÓN DEL SOPORTE');
   row([{ w: 0.225, label: 'Inventario del equipo: ', value: ticket.equipo_hostname || ticket.hostname }, { w: 0.25, label: 'Marca: ', value: ticket.equipo_marca || ticket.marca }, { w: 0.26, label: 'Modelo: ', value: ticket.equipo_modelo || ticket.modelo }, { w: 0.265, label: 'Serie: ', value: ticket.equipo_serial || ticket.serial }], 8);
   ensure(5); doc.rect(margin, y, body, 5); font(6.4, 'bolditalic'); doc.text('Motivo de la solicitud: opción seleccionada', width / 2, y + 3.3, { align: 'center' }); y += 5;
-  categoryRow(categories.slice(0, 3));
-  row([{ w: 1, label: 'Observaciones: ', value: '' }], 7);
-  categoryRow(categories.slice(3));
-  row([{ w: 1, label: 'Observaciones: ', value: '' }], 6);
-  row([{ w: 1, label: 'Otros / motivo registrado: ', value: ticket.categoria_falla }], 6);
+  categoryRow(printableCategories.slice(0, 3));
+  row([{ w: 1, label: 'Observaciones: ', value: observationsTop }], 7);
+  categoryRow(printableCategories.slice(3));
+  row([{ w: 1, label: 'Observaciones: ', value: observationsBottom }], 6);
+  row([{ w: 1, label: 'Otros / motivo registrado: ', value: other }], 6);
   row([{ w: 1, label: 'Descripción: ', value: ticket.descripcion_problema }], 7);
   section('3.- DIAGNÓSTICO Y SOLUCIONES');
   const completed = completionDateParts(ticket.fecha_resolucion);
@@ -186,4 +199,4 @@ function createTicketReportPdf(ticket, options = {}) {
   return Buffer.from(doc.output('arraybuffer'));
 }
 
-module.exports = { createTicketReportPdf, completionDateParts };
+module.exports = { createTicketReportPdf, completionDateParts, motivePrintableFields };

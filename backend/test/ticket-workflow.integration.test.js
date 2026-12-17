@@ -87,6 +87,14 @@ test('flujo completo de tickets con PostgreSQL y proveedor OIDC/Graph local', {s
       assert.equal((await request('/api/mesa/personas?q=x',ana.token)).status,400);
       assert.equal((await request('/api/mesa/tickets',ana.token,'POST',{...fixture,departamento_id:department,para:'other',beneficiario_oid:oid(4)},crypto.randomUUID())).status,403);
     });
+    await t.test('motivo y observaciones opcionales toman el área directamente de Entra',async()=>{
+      const response=await request('/api/mesa/tickets',ana.token,'POST',{para:'self',motivo_grupo:'soporte_tecnico',motivo_opcion:'internet',observaciones:'Falla fuera de la oficina',descripcion:'No puedo navegar desde la red externa',prioridad:'media'},crypto.randomUUID());
+      assert.equal(response.status,201,JSON.stringify(response.body));
+      assert.equal(response.body.ticket.motivo_grupo,'Soporte Técnico');
+      assert.equal(response.body.ticket.motivo_opcion,'Internet');
+      assert.equal(response.body.ticket.observaciones_solicitante,'Falla fuera de la oficina');
+      assert.equal(response.body.ticket.area_afectada,'Administración');
+    });
     await t.test('solicitud para otra persona, datos precargados y separación de actores',async()=>{
       ticket=(await create(ana.token,{para:'other',beneficiario_oid:oid(2),solicitante_nombre:'Nombre falsificado',creador_id:carla.user.id})).ticket;
       assert.equal(ticket.creador_id,ana.user.id);assert.equal(ticket.empleado_id,bruno.user.empleado_id);assert.equal(ticket.solicitante_nombre,'Bruno Prueba');

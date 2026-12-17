@@ -3,19 +3,21 @@ import { toApiUrl } from '../utils/apiBaseUrl';
 import QrScannerModal from './pwa/QrScannerModal';
 import MaintenanceReportModal from './MaintenanceReportModal';
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
+import ticketMotives, { findTicketMotive, motiveValue } from '../utils/ticketMotives';
 
 const field = 'w-full rounded-lg border border-slate-300 bg-white text-slate-900 p-2 dark:bg-neutral-900 dark:text-white dark:border-neutral-600';
 const button = 'rounded-lg bg-amber-400 px-4 py-2 text-sm font-bold text-black disabled:opacity-50 hover:bg-amber-300';
 const secondary = 'rounded-lg border border-slate-300 px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-neutral-800';
 const stamp = date => date ? new Date(date).toLocaleString('es-MX') : 'Pendiente';
 const stateLabels = { nuevo:'Nuevo',asignado:'Asignado',abierto:'Abierto',en_proceso:'En proceso',cerrado:'Cerrado',rechazado:'Rechazado' };
-const newForm = () => ({ para:'self',titulo:'',descripcion:'',prioridad:'media',departamento_id:'',beneficiario_oid:'' });
+const newForm = () => ({ para:'self',motivo_grupo:'',motivo_opcion:'',motivo_otro:'',observaciones:'',descripcion:'',prioridad:'media',beneficiario_oid:'' });
+const motiveLabel = ticket => ticket?.motivo_otro ? `${ticket.motivo_opcion || 'Otros'}: ${ticket.motivo_otro}` : ticket?.motivo_opcion || ticket?.titulo || ticket?.categoria_falla || 'Solicitud de servicio';
 export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false }) {
   const isStaff = ['admin','supervisor','tecnico'].includes(currentUser?.role);
   const isManager = ['admin','supervisor'].includes(currentUser?.role);
-  const [tickets,setTickets] = useState([]), [departments,setDepartments] = useState([]), [operators,setOperators] = useState([]);
+  const [tickets,setTickets] = useState([]), [operators,setOperators] = useState([]);
   const [profile,setProfile] = useState(null), [error,setError] = useState(''), [notice,setNotice] = useState(''), [busy,setBusy] = useState(false);
-  const [creating,setCreating] = useState(false), [form,setForm] = useState(newForm), [query,setQuery] = useState(''), [results,setResults] = useState([]), [selected,setSelected] = useState(null);
+  const [creating,setCreating] = useState(false), [form,setForm] = useState(newForm), [query,setQuery] = useState(''), [results,setResults] = useState([]), [selected,setSelected] = useState(null), [observationsEnabled,setObservationsEnabled] = useState(false);
   const [ticket,setTicket] = useState(null), [filter,setFilter] = useState('activos'), [search,setSearch] = useState('');
   const [pages,setPages] = useState(1), [hasMore,setHasMore] = useState(false);
   const refreshGeneration = useRef(0);
@@ -25,6 +27,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   const [maintenanceEquipment,setMaintenanceEquipment] = useState(null);
   const [showStats,setShowStats] = useState(false);
   const idempotency = useRef(null), active = useRef(null);
+  const selectedMotive = findTicketMotive(form.motivo_grupo, form.motivo_opcion);
   const api = useCallback(async (path, options = {}) => {
     const response = await fetch(toApiUrl(`/api/mesa${path}`), { ...options, headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json', ...options.headers }, cache:'no-store' });
     if (!response.ok) {
@@ -41,9 +44,9 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
       if(list.length)params.set('before',String(list[list.length-1].id));
       last=await api(`/tickets?${params}`);list.push(...last);if(last.length<100)break;
     }
-    const [dept,who] = await Promise.all([api('/departamentos'),api('/perfil')]);
+    const who = await api('/perfil');
     if(generation!==refreshGeneration.current)return;
-    setTickets(list); setDepartments(dept); setProfile(who);
+    setTickets(list); setProfile(who);
     setHasMore(last.length===100);
     if (isStaff) setOperators(await api('/responsables'));
     if (active.current) setTicket(await api(`/tickets/${active.current}`));
@@ -74,7 +77,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
     await run(async()=>{
       idempotency.current ||= crypto.randomUUID();
       const result = await api('/tickets',{ method:'POST',headers:{ 'Idempotency-Key':idempotency.current },body:JSON.stringify(form) });
-      setCreating(false); setForm(newForm()); setSelected(null); setQuery(''); idempotency.current=null;
+      setCreating(false); setForm(newForm()); setObservationsEnabled(false); setSelected(null); setQuery(''); idempotency.current=null;
       setFilter('activos');setSearch('');setPages(1);
       await open(result.ticket.id);
       setNotice(result.posibles_duplicados ? `Solicitud ${result.ticket.folio} registrada. Hay una solicitud similar en tu seguimiento; revisa si corresponden al mismo incidente.` : `Solicitud ${result.ticket.folio} registrada.`);
@@ -100,13 +103,13 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
     });
   }
   const visible = tickets.filter(t=>(filter==='todos' || (filter==='cerrados' ? ['cerrado','rechazado'].includes(t.estado) : !['cerrado','rechazado'].includes(t.estado))) &&
-    `${t.folio} ${t.titulo || t.categoria_falla} ${t.solicitante_nombre}`.toLowerCase().includes(search.toLowerCase()));
+    `${t.folio} ${motiveLabel(t)} ${t.solicitante_nombre}`.toLowerCase().includes(search.toLowerCase()));
   const work = ticket && isStaff && (isManager || Number(ticket.tecnico_id)===Number(currentUser.id));
   const closed = ticket?.estado==='cerrado';
   const participant = ticket && (Number(ticket.creador_id)===Number(currentUser.id) || Number(ticket.empleado_id)===Number(currentUser.empleado_id));
   return <div className="p-4 md:p-6 space-y-5 text-slate-900 dark:text-neutral-100">
     <header className="flex flex-wrap justify-between items-center gap-3"><div><h1 className="text-2xl font-bold">{isStaff?'Mesa de trabajo':'Mis solicitudes'}</h1><p className="text-sm text-slate-500">Solicitudes, atención y documentos de cierre</p></div>
-      <div className="flex gap-2"><button className={secondary} onClick={()=>run(refresh)} disabled={busy}>Actualizar</button><button className={button} onClick={()=>{setCreating(true);setError('');setNotice('');}}>Nueva solicitud</button></div>
+      <div className="flex gap-2"><button className={secondary} onClick={()=>run(refresh)} disabled={busy}>Actualizar</button><button className={button} onClick={()=>{setCreating(true);setForm(newForm());setObservationsEnabled(false);setSelected(null);setQuery('');setResults([]);setError('');setNotice('');}}>Nueva solicitud</button></div>
     </header>
     {error && <div role="alert" className="rounded-xl bg-red-50 text-red-800 border border-red-200 p-3">{error}</div>}
     {notice && <div role="status" className="rounded-xl bg-amber-50 text-amber-900 border border-amber-200 p-3">{notice}</div>}
@@ -120,20 +123,22 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
       <div className="rounded-lg bg-slate-100 dark:bg-neutral-800 p-3 text-sm"><b>Persona atendida: </b>{(form.para==='self'?profile:selected)?.nombre || 'Pendiente de seleccionar'}<br/>
         {(form.para==='self'?profile:selected)?.email || 'Sin correo disponible'} · Departamento personal: {(form.para==='self'?profile:selected)?.area || 'Sin dato'}<br/>
         Puesto: {(form.para==='self'?profile:selected)?.puesto || 'Sin dato'} · Empresa: {(form.para==='self'?profile:selected)?.empresa || 'Sin dato'}</div>
-      <label className="block">Título<input required minLength={3} maxLength={180} className={field} value={form.titulo} onChange={e=>update('titulo',e.target.value)}/></label>
+      <label className="block">Motivo<select required className={field} value={motiveValue(form.motivo_grupo,form.motivo_opcion)} onChange={e=>{const [groupId,optionId]=e.target.value.split(':');update('motivo_grupo',groupId||'');update('motivo_opcion',optionId||'');update('motivo_otro','');}}><option value="">Selecciona el motivo de la solicitud</option>{ticketMotives.map(group=><optgroup key={group.id} label={group.label}>{group.options.map(option=><option key={`${group.id}:${option.id}`} value={`${group.id}:${option.id}`}>{option.label}</option>)}</optgroup>)}</select></label>
+      {selectedMotive?.requiresDetail&&<label className="block">Otros / motivo registrado:<input required minLength={3} maxLength={1000} className={field} value={form.motivo_otro} onChange={e=>update('motivo_otro',e.target.value)} placeholder="Especifica el motivo"/></label>}
+      <label className="flex items-center gap-2"><input type="checkbox" checked={observationsEnabled} onChange={e=>{setObservationsEnabled(e.target.checked);if(!e.target.checked)update('observaciones','');}}/> Agregar observaciones <span className="text-sm text-slate-500">(opcional)</span></label>
+      {observationsEnabled&&<label className="block">Observaciones<textarea maxLength={12000} rows={3} className={field} value={form.observaciones} onChange={e=>update('observaciones',e.target.value)} placeholder="Agrega información adicional de la solicitud"/></label>}
       <label className="block">Descripción<textarea required minLength={10} maxLength={12000} rows={4} className={field} value={form.descripcion} onChange={e=>update('descripcion',e.target.value)}/></label>
-      <div className="grid md:grid-cols-2 gap-3"><label>Prioridad<select className={field} value={form.prioridad} onChange={e=>update('prioridad',e.target.value)}>{['baja','media','alta','urgente'].map(p=><option key={p}>{p}</option>)}</select></label>
-        <label>Departamento afectado<select required className={field} value={form.departamento_id} onChange={e=>update('departamento_id',e.target.value)}><option value="">Selecciona</option>{departments.map(d=><option key={d.id} value={d.id}>{d.nombre}</option>)}</select></label></div>
+      <label className="block max-w-md">Prioridad<select className={field} value={form.prioridad} onChange={e=>update('prioridad',e.target.value)}>{['baja','media','alta','urgente'].map(p=><option key={p}>{p}</option>)}</select></label>
       <p className="text-sm text-slate-500">El técnico asociará el equipo al escanear su QR durante la atención.</p>
-      <div className="flex gap-2"><button className={button} disabled={busy || (form.para==='other'&&!selected)}>Enviar solicitud</button><button type="button" className={secondary} onClick={()=>setCreating(false)}>Cancelar</button></div>
+      <div className="flex gap-2"><button className={button} disabled={busy || (form.para==='other'&&!selected)}>Enviar solicitud</button><button type="button" className={secondary} onClick={()=>{setCreating(false);setForm(newForm());setObservationsEnabled(false);setSelected(null);setQuery('');setResults([]);}}>Cancelar</button></div>
     </form>}
     <div className="flex flex-wrap gap-3"><label className="flex-1 min-w-48">Buscar solicitudes<input maxLength={100} className={field} value={search} onChange={e=>{setSearch(e.target.value);setPages(1);}}/></label><label>Mostrar<select aria-label="Mostrar" className={field} value={filter} onChange={e=>{setFilter(e.target.value);setPages(1);}}><option value="activos">Activos</option><option value="cerrados">Cerrados</option><option value="todos">Todos</option></select></label><button className={secondary} onClick={()=>{setFilter('cerrados');setPages(1);}}>Ver tickets cerrados</button></div>
     <div className="grid xl:grid-cols-[minmax(260px,1fr)_minmax(0,2fr)] gap-5">
       <div className="space-y-2 max-h-[80vh] overflow-y-auto">{visible.map(t=><button key={t.id} className={`w-full text-left rounded-xl border p-4 space-y-1 ${ticket?.id===t.id?'border-amber-500 bg-amber-50 dark:bg-neutral-800':'bg-white dark:bg-neutral-950'}`} onClick={()=>open(t.id)}>
-        <div className="flex justify-between gap-2 text-xs"><b>{t.folio}</b><span>{stateLabels[t.estado]||t.estado}</span></div><h2 className="font-bold">{t.titulo||t.categoria_falla}</h2><p className="text-sm">{t.solicitante_nombre} · {t.prioridad}</p><p className="text-xs text-slate-500">{t.area_afectada} · {t.tecnico_nombre||'Sin asignar'}</p></button>)}{!visible.length&&<p className="p-4">No hay solicitudes en esta vista.</p>}{hasMore&&<button disabled={busy} className={secondary} onClick={()=>setPages(n=>n+1)}>Cargar más solicitudes</button>}</div>
+        <div className="flex justify-between gap-2 text-xs"><b>{t.folio}</b><span>{stateLabels[t.estado]||t.estado}</span></div><h2 className="font-bold">{motiveLabel(t)}</h2><p className="text-sm">{t.solicitante_nombre} · {t.prioridad}</p><p className="text-xs text-slate-500">{t.area_afectada} · {t.tecnico_nombre||'Sin asignar'}</p></button>)}{!visible.length&&<p className="p-4">No hay solicitudes en esta vista.</p>}{hasMore&&<button disabled={busy} className={secondary} onClick={()=>setPages(n=>n+1)}>Cargar más solicitudes</button>}</div>
       {ticket && <article className="rounded-2xl border p-5 bg-white dark:bg-neutral-950 space-y-5 min-w-0">
-        <header><p className="font-mono text-amber-700">{ticket.folio} · {stateLabels[ticket.estado]||ticket.estado}</p><h2 className="text-xl font-bold">{ticket.titulo||ticket.categoria_falla}</h2><p className="whitespace-pre-wrap break-words">{ticket.descripcion_problema}</p></header>
-        <dl className="grid md:grid-cols-2 gap-2 text-sm"><div><dt className="text-slate-500">Registró</dt><dd>{ticket.creador_snapshot?.nombre||'Registro histórico'}</dd></div><div><dt className="text-slate-500">Persona atendida</dt><dd>{ticket.solicitante_nombre} · {ticket.solicitante_email}</dd></div><div><dt className="text-slate-500">Departamento afectado</dt><dd>{ticket.area_afectada}</dd></div><div><dt className="text-slate-500">Responsable TI</dt><dd>{ticket.tecnico_nombre||'Sin asignar'}</dd></div><div><dt className="text-slate-500">Registrado</dt><dd>{stamp(ticket.created_at)}</dd></div><div><dt className="text-slate-500">Cierre</dt><dd>{stamp(ticket.fecha_resolucion)}</dd></div></dl>
+        <header><p className="font-mono text-amber-700">{ticket.folio} · {stateLabels[ticket.estado]||ticket.estado}</p><h2 className="text-xl font-bold">{motiveLabel(ticket)}</h2>{ticket.observaciones_solicitante&&<p className="whitespace-pre-wrap break-words"><b>Observaciones:</b> {ticket.observaciones_solicitante}</p>}<p className="whitespace-pre-wrap break-words"><b>Descripción:</b> {ticket.descripcion_problema}</p></header>
+        <dl className="grid md:grid-cols-2 gap-2 text-sm"><div><dt className="text-slate-500">Registró</dt><dd>{ticket.creador_snapshot?.nombre||'Registro histórico'}</dd></div><div><dt className="text-slate-500">Persona atendida</dt><dd>{ticket.solicitante_nombre} · {ticket.solicitante_email}</dd></div><div><dt className="text-slate-500">Área de la persona atendida</dt><dd>{ticket.area_afectada||'Sin dato en Entra'}</dd></div><div><dt className="text-slate-500">Responsable TI</dt><dd>{ticket.tecnico_nombre||'Sin asignar'}</dd></div><div><dt className="text-slate-500">Registrado</dt><dd>{stamp(ticket.created_at)}</dd></div><div><dt className="text-slate-500">Cierre</dt><dd>{stamp(ticket.fecha_resolucion)}</dd></div></dl>
         {isStaff&&!closed&&!['rechazado','cancelado'].includes(ticket.estado)&&<section className="border-t pt-4 space-y-3"><h3 className="font-bold">Asignación y atención</h3>
           {isManager?<><label className="block">Responsable<select className={field} value={assignee} onChange={e=>setAssignee(e.target.value)}><option value="">Selecciona un responsable</option>{operators.map(o=><option key={o.id} value={o.id}>{o.nombre} ({o.role})</option>)}</select></label>
             {!!ticket.tecnico_id&&<label className="block">Motivo de reasignación<input className={field} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
