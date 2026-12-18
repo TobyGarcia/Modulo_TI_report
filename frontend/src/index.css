@@ -35,6 +35,7 @@
 /* Portal cliente: acabado premium, movimiento discreto y legible para todos. */
 @layer components {
   .client-portal-shell {
+    overflow-x: hidden;
     background:
       radial-gradient(circle at 8% -10%, rgba(245, 184, 0, 0.14), transparent 28rem),
       linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
