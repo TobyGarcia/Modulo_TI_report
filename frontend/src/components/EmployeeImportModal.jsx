@@ -40,6 +40,22 @@ const ACTION_BADGES = {
     label: 'Inválido',
     className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
   },
+  sin_registro_local: {
+    label: 'Sin registro local',
+    className: 'bg-gray-100 text-gray-600 border-gray-200 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700',
+  },
+  cuentas_multiples: {
+    label: 'Múltiples cuentas',
+    className: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800',
+  },
+  correo_duplicado_en_directorio: {
+    label: 'Correo duplicado',
+    className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
+  },
+  conflicto_identidad: {
+    label: 'Conflicto identidad',
+    className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
+  },
 };
 
 export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, token }) {
@@ -164,8 +180,8 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
           <>
             <p className="text-sm text-gray-600 dark:text-neutral-400">
               Arrastra un archivo <code className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-neutral-800 text-xs font-mono">.csv</code> con columnas{' '}
-              <strong className="text-gray-800 dark:text-neutral-200">Nombre</strong> y{' '}
-              <strong className="text-gray-800 dark:text-neutral-200">Correo / Email</strong>. Si la persona ya existe (por No. Empleado o nombre),{' '}
+              <strong className="text-gray-800 dark:text-neutral-200">Nombre / Usuario</strong> y{' '}
+              <strong className="text-gray-800 dark:text-neutral-200">Correo / Correo institucional / Email</strong>. Si la persona ya existe (por No. Empleado o nombre),{' '}
               <span className="font-semibold text-amber-700 dark:text-amber-400">se evitarán duplicados y solo se actualizará su correo</span>.
             </p>
 
@@ -215,7 +231,7 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
                     Arrastra tu archivo CSV aquí o haz clic para seleccionarlo
                   </p>
                   <p className="text-xs text-gray-500 dark:text-neutral-400">
-                    Columnas opcionales: No. Empleado, Área, Empresa, Puesto
+                    Columnas opcionales: Número de empleado, Base, Área, Empresa, Puesto
                   </p>
                 </div>
               )}

@@ -383,6 +383,7 @@ async function initDatabase() {
       WITH aliases(alias_key, alias, acronimo, company_name) AS (VALUES
         ('agr','AGR','AGR','AGROKOOL'),('agrokool','AGROKOOL','AGR','AGROKOOL'),
         ('aqr','AQR','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
+        ('aquario','AQUARIO','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
         ('aqurio transportes especializados','AQURIO TRANSPORTES ESPECIALIZADOS','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
         ('aquario transportes especializados','AQUARIO TRANSPORTES ESPECIALIZADOS','AQR','AQUARIO TRANSPORTES ESPECIALIZADOS'),
         ('asp','ASP','ASP','ASPROMEX'),('aspromex','ASPROMEX','ASP','ASPROMEX'),
@@ -391,6 +392,8 @@ async function initDatabase() {
         ('itz','ITZ','ITZ','ITZ OIL & GAS'),('itz oil & gas','ITZ OIL & GAS','ITZ','ITZ OIL & GAS'),
         ('itzamna','ITZAMNA','ITZ','ITZ OIL & GAS'),('itzamna oil & gas','ITZAMNA OIL & GAS','ITZ','ITZ OIL & GAS'),
         ('mos','MOS','MOS','MCCLICK OILFIELD SERVICES'),
+        ('macclick','MACCLICK','MOS','MCCLICK OILFIELD SERVICES'),
+        ('mcclick','MCCLICK','MOS','MCCLICK OILFIELD SERVICES'),
         ('macclick oilfield services','MACCLICK OILFIELD SERVICES','MOS','MCCLICK OILFIELD SERVICES'),
         ('mcclick oilfield servicies','MCCLICK OILFIELD SERVICIES','MOS','MCCLICK OILFIELD SERVICES'),
         ('mcclick oilfield services','MCCLICK OILFIELD SERVICES','MOS','MCCLICK OILFIELD SERVICES'),

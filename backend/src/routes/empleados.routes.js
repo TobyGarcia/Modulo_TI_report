@@ -99,25 +99,79 @@ const uploadCsv = multer({
   }
 });
 
+const COMPANY_ALIAS_FALLBACKS = {
+  agr: 'AGROKOOL',
+  agrokool: 'AGROKOOL',
+  aqr: 'AQUARIO TRANSPORTES ESPECIALIZADOS',
+  aquario: 'AQUARIO TRANSPORTES ESPECIALIZADOS',
+  'aquario transportes especializados': 'AQUARIO TRANSPORTES ESPECIALIZADOS',
+  'aqurio transportes especializados': 'AQUARIO TRANSPORTES ESPECIALIZADOS',
+  asp: 'ASPROMEX',
+  aspromex: 'ASPROMEX',
+  bal: 'BALAM INSPECCIONES',
+  blm: 'BALAM INSPECCIONES',
+  'balam inspecciones': 'BALAM INSPECCIONES',
+  itz: 'ITZ OIL & GAS',
+  'itz oil & gas': 'ITZ OIL & GAS',
+  itzamna: 'ITZ OIL & GAS',
+  'itzamna oil & gas': 'ITZ OIL & GAS',
+  mos: 'MCCLICK OILFIELD SERVICES',
+  macclick: 'MCCLICK OILFIELD SERVICES',
+  mcclick: 'MCCLICK OILFIELD SERVICES',
+  'macclick oilfield services': 'MCCLICK OILFIELD SERVICES',
+  'mcclick oilfield servicies': 'MCCLICK OILFIELD SERVICES',
+  'mcclick oilfield services': 'MCCLICK OILFIELD SERVICES'
+};
+
 async function getCompanyForEmployee(companyName) {
   const requestedName = (companyName || '').trim() || 'ITZ OIL & GAS';
   const aliasKey = normalizePersonKey(requestedName);
-  const result = await pool.query(
-    `SELECT DISTINCT ce.nombre
-     FROM catalogos_empresas ce
-     LEFT JOIN catalogos_empresas_alias ca ON ca.empresa_id = ce.id
-     WHERE lower(regexp_replace(trim(ce.nombre), '\\s+', ' ', 'g')) = $1
-        OR lower(trim(COALESCE(ce.acronimo, ''))) = $1
-        OR ca.alias_key = $1
-     ORDER BY ce.nombre
-     LIMIT 2`,
-    [aliasKey]
-  );
+  const canonicalKey = normalizePersonKey(COMPANY_ALIAS_FALLBACKS[aliasKey] || requestedName);
+  let result;
+  try {
+    result = await pool.query(
+      `SELECT DISTINCT ce.nombre
+       FROM catalogos_empresas ce
+       LEFT JOIN catalogos_empresas_alias ca ON ca.empresa_id = ce.id
+       WHERE lower(regexp_replace(trim(ce.nombre), '\\s+', ' ', 'g')) IN ($1, $2)
+          OR lower(trim(COALESCE(ce.acronimo, ''))) IN ($1, $2)
+          OR ca.alias_key IN ($1, $2)
+       ORDER BY ce.nombre
+       LIMIT 2`,
+      [aliasKey, canonicalKey]
+    );
+  } catch (err) {
+    if (err?.code !== '42P01' && err?.code !== '42703') throw err;
+    result = await pool.query(
+      `SELECT nombre
+       FROM catalogos_empresas
+       WHERE lower(regexp_replace(trim(nombre), '\\s+', ' ', 'g')) IN ($1, $2)
+       ORDER BY nombre
+       LIMIT 2`,
+      [aliasKey, canonicalKey]
+    );
+  }
   if (result.rows.length === 1) return result.rows[0].nombre;
   if (result.rows.length > 1) {
     throw Object.assign(new Error(`La empresa "${requestedName}" coincide con más de un registro del catálogo`), { status: 409 });
   }
+  if (COMPANY_ALIAS_FALLBACKS[aliasKey]) return COMPANY_ALIAS_FALLBACKS[aliasKey];
   throw Object.assign(new Error(`La empresa "${requestedName}" no está en el catálogo; regístrala o agrega su alias antes de importar`), { status: 400 });
+}
+
+async function getOrCreateBaseId(client, baseName) {
+  const trimmed = String(baseName || '').trim();
+  if (!trimmed) return null;
+  const existing = await client.query(
+    'SELECT id FROM catalogos_bases WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1)) LIMIT 1',
+    [trimmed]
+  );
+  if (existing.rows.length) return existing.rows[0].id;
+  const inserted = await client.query(
+    'INSERT INTO catalogos_bases (nombre) VALUES ($1) ON CONFLICT (nombre) DO UPDATE SET nombre = EXCLUDED.nombre RETURNING id',
+    [trimmed]
+  );
+  return inserted.rows[0]?.id || null;
 }
 
 function parseCsv(text) {
@@ -308,15 +362,16 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
   const mode = requestedMode === 'preview'
     ? 'preview'
     : (tenantCsv && requestedMode !== 'commit' ? 'preview' : 'commit');
-  const nombreHeaderIndex = column('nombre', 'nombre completo');
-  const emailHeaderIndex = column('email', 'correo', 'correo electronico', 'correo corporativo');
+  const nombreHeaderIndex = column('nombre', 'nombre completo', 'usuario');
+  const emailHeaderIndex = column('email', 'correo', 'correo electronico', 'correo corporativo', 'correo institucional');
   const nombreIndex = nombreHeaderIndex >= 0 ? nombreHeaderIndex : displayNameIndex;
   const emailIndex = emailHeaderIndex >= 0 ? emailHeaderIndex : userPrincipalNameIndex;
-  if (nombreIndex < 0 || emailIndex < 0) return res.status(400).json({ error: 'El CSV requiere las columnas Nombre y Correo o Email' });
+  if (nombreIndex < 0 || emailIndex < 0) return res.status(400).json({ error: 'El CSV requiere las columnas Nombre (o Usuario) y Correo (o Email / Correo institucional)' });
 
   const areaIndex = column('area', 'departamento', 'area/departamento');
   const empresaIndex = column('empresa');
-  const noEmpleadoIndex = column('no empleado', 'no. empleado', 'numero empleado');
+  const baseIndex = column('base');
+  const noEmpleadoIndex = column('no empleado', 'no. empleado', 'numero empleado', 'numero de empleado');
   const puestoIndex = column('puesto');
 
   const client = await pool.connect();
@@ -519,11 +574,12 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
         }
 
         if (mode === 'commit') {
+          const baseId = baseIndex >= 0 ? await getOrCreateBaseId(client, get(baseIndex)) : null;
           await client.query(
             `UPDATE empleados
-             SET nombre = $1, email = $2, estado = 'activo', updated_at = CURRENT_TIMESTAMP
+             SET nombre = $1, email = $2, base_id = COALESCE(base_id, $4), estado = 'activo', updated_at = CURRENT_TIMESTAMP
              WHERE id = $3`,
-            [canonicalName, email, matched.id]
+            [canonicalName, email, matched.id, baseId]
           );
           await client.query(
             `UPDATE usuarios SET nombre = $1, email = $2 WHERE empleado_id = $3`,
@@ -587,17 +643,19 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
 
         if (mode === 'commit') {
           const empresa = await getCompanyForEmployee(get(empresaIndex));
+          const baseId = baseIndex >= 0 ? await getOrCreateBaseId(client, get(baseIndex)) : null;
           const values = [
             nombre,
             get(areaIndex) || 'General',
             empresa,
             noEmpleado || null,
             get(puestoIndex) || null,
-            email
+            email,
+            baseId
           ];
           const inserted = await client.query(
-            `INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, estado)
-             VALUES ($1, $2, $3, $4, $5, $6, 'activo')
+            `INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, base_id, estado)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'activo')
              RETURNING id, nombre, email, no_empleado, estado`,
             values
           );
