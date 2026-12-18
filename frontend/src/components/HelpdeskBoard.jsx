@@ -43,7 +43,9 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   const [pages,setPages] = useState(1), [hasMore,setHasMore] = useState(false);
   const refreshGeneration = useRef(0);
   const [assignee,setAssignee] = useState(''), [reason,setReason] = useState(''), [qr,setQr] = useState(''), [scanner,setScanner] = useState(false);
-  const [confirmation,setConfirmation] = useState(null), [justification,setJustification] = useState(''), [noEquipment,setNoEquipment] = useState(false);
+  const [justification,setJustification] = useState(''), [noEquipment,setNoEquipment] = useState(false);
+  const projectStorageKey = `mesa_ticket_proyecto_${currentUser?.id || currentUser?.object_id || 'usuario'}`;
+  const [projectName,setProjectName] = useState(() => { try { const saved = localStorage.getItem(projectStorageKey); return saved === 'Base YL' ? saved : 'Base Peru'; } catch { return 'Base Peru'; } });
   const [closure,setClosure] = useState({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }), [message,setMessage] = useState(''), [rating,setRating] = useState('');
   const [maintenanceEquipment,setMaintenanceEquipment] = useState(null);
   const [showStats,setShowStats] = useState(false);
@@ -88,7 +90,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
     try { await fn(); await refresh(); } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
   async function open(id) {
-    setCreating(false); setError(''); setNotice(''); setConfirmation(null); setQr(''); setJustification(''); setNoEquipment(false);
+    setCreating(false); setError(''); setNotice(''); setQr(''); setJustification(''); setNoEquipment(false);
     setClosure({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }); setRating(''); setAssignee(''); setReason('');
     try { active.current = id; setTicket(await api(`/tickets/${id}`)); } catch(e) { active.current=null; setError(e.message); }
   }
@@ -108,11 +110,9 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   async function associate() {
     await run(async()=>{
       try {
-        await action('equipo', noEquipment ? { no_aplica:true,motivo:'No requiere equipo físico' } : { qr,confirmar:!!confirmation,justificacion:justification });
-        setConfirmation(null); setNotice('Asociación registrada. La asignación del inventario se conserva.');
-      } catch(e) {
-        if(e.confirmationRequired) { setConfirmation(e.equipment); setNotice(e.message); } else throw e;
-      }
+        await action('equipo', noEquipment ? { no_aplica:true,motivo:'No requiere equipo físico' } : { qr,justificacion:justification });
+        setNotice('Asociación registrada. La asignación del inventario se conserva.');
+      } catch(e) { throw e; }
     });
   }
   async function download() {
@@ -175,27 +175,27 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
         </section>}
         {work&&ticket.estado==='en_proceso'&&<section className="border-t pt-4 space-y-3"><h3 className="font-bold">Equipo y cierre</h3>
           <p className="text-sm">{ticket.equipo_id?`Equipo vinculado: ${ticket.equipo_id} · QR ${ticket.equipo_qr||'pendiente de escanear'}`:ticket.sin_equipo_motivo?`No aplica equipo: ${ticket.sin_equipo_motivo}`:'Pendiente de asociar equipo o justificar que no aplica.'}</p>
-          <label className="block"><input type="checkbox" checked={noEquipment} onChange={e=>{setNoEquipment(e.target.checked);setConfirmation(null);}}/> No aplica equipo</label>
+          <label className="block"><input type="checkbox" checked={noEquipment} onChange={e=>setNoEquipment(e.target.checked)}/> No aplica equipo</label>
           {noEquipment?<p className="text-sm text-slate-500">Se registrará automáticamente que esta solicitud no requiere equipo físico.</p>:<>
-            <label className="block">QR del equipo (lector o cámara)<input className={field} value={qr} onChange={e=>{setQr(e.target.value);setConfirmation(null);}} placeholder="Escanea la etiqueta del equipo"/></label>
+            <label className="block">QR del equipo o número de serie<input aria-label="QR del equipo o número de serie" className={field} value={qr} onChange={e=>setQr(e.target.value)} placeholder="Escanea el QR o escribe el número de serie"/></label>
             <button className={secondary} onClick={()=>setScanner(true)}>Escanear con cámara</button>
-            {confirmation&&<div className="p-3 rounded-lg bg-amber-50 text-amber-900"><b>Confirma el equipo: {confirmation.hostname} · {confirmation.serial}</b><p>Está compartido o asignado a otra persona.</p><label>Justificación obligatoria<textarea className={field} value={justification} onChange={e=>setJustification(e.target.value)} minLength={5} maxLength={1000}/></label></div>}
           </>}
-          <button className={secondary} disabled={busy} onClick={associate}>{confirmation?'Confirmar equipo y justificación':'Registrar asociación'}</button>
+          <button className={secondary} disabled={busy || (!noEquipment && !qr.trim())} onClick={associate}>Registrar asociación</button>
           {ticket.equipo_id&&ticket.equipo_qr&&!ticket.mantenimiento_id&&<button className={secondary} disabled={busy} onClick={()=>run(async()=>{
             const response=await fetch(toApiUrl(`/api/equipos/${ticket.equipo_id}`),{headers:{Authorization:`Bearer ${token}`}});
             if(!response.ok)throw new Error('No fue posible cargar el equipo para su mantenimiento.');
             setMaintenanceEquipment(await response.json());
           })}>Registrar mantenimiento, evidencias y firmas</button>}
           {ticket.mantenimiento_id&&<p className="text-sm">Mantenimiento vinculado: {ticket.mantenimiento_id}</p>}
-          <form className="space-y-3" onSubmit={e=>{e.preventDefault();run(async()=>{const result=await action('cerrar',closure);setNotice(result.documento_estado==='listo'?'Ticket cerrado. El PDF está listo para descargar.':'Ticket cerrado e historial conservado. La generación del PDF falló; usa Descargar PDF para reintentarlo.');});}}>
+          <form className="space-y-3" onSubmit={e=>{e.preventDefault();run(async()=>{const result=await action('cerrar',{...closure,proyecto_nombre:projectName});setNotice(result.documento_estado==='listo'?'Ticket cerrado. El PDF está listo para descargar.':'Ticket cerrado e historial conservado. La generación del PDF falló; usa Descargar PDF para reintentarlo.');});}}>
             <label className="block">Diagnóstico<textarea required minLength={5} maxLength={12000} className={field} value={closure.diagnostico} onChange={e=>setClosure(c=>({...c,diagnostico:e.target.value}))}/></label>
             <label className="block">Solución<textarea required minLength={5} maxLength={12000} className={field} value={closure.solucion} onChange={e=>setClosure(c=>({...c,solucion:e.target.value}))}/></label>
             <label className="block">Observaciones<textarea maxLength={12000} className={field} value={closure.observaciones} onChange={e=>setClosure(c=>({...c,observaciones:e.target.value}))}/></label>
+            <label className="block">Nombre del Proyecto<select required className={field} value={projectName} onChange={e=>{setProjectName(e.target.value);try{localStorage.setItem(projectStorageKey,e.target.value);}catch{}}}><option>Base Peru</option><option>Base YL</option></select></label>
             <RatingFaces value={closure.calificacion} onChange={value=>setClosure(c=>({...c,calificacion:value}))} legend="Calificación del cliente (opcional, si está presente)" />
             <p className="text-xs text-slate-500">La calificación se registra junto con el cierre. Si el cliente no está presente, podrá responder después.</p>
             <p className="text-xs text-slate-500">Las evidencias, firmas y materiales del mantenimiento vinculado quedarán en la captura de cierre.</p>
-            <button className={button} disabled={busy}>Cerrar ticket y generar PDF</button>
+            <button className={button} disabled={busy || !projectName}>Cerrar ticket y generar PDF</button>
           </form>
         </section>}
         {closed&&<section className="border-t pt-4 space-y-3"><h3 className="font-bold">Documento de cierre</h3><p className="whitespace-pre-wrap">Diagnóstico: {ticket.cierre_snapshot?.diagnostico_tecnico||ticket.diagnostico_tecnico}</p><p className="whitespace-pre-wrap">Solución: {ticket.cierre_snapshot?.solucion_tecnico||ticket.solucion_tecnico}</p>

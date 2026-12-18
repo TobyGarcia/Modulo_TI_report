@@ -170,20 +170,24 @@ function parseQr(raw) {
   if (/^#\d+$/.test(value) && positive(value.slice(1))) return { id: Number(value.slice(1)) };
   if (/^\d+$/.test(value) && positive(value)) return { id: Number(value) };
   if (/^EQ:\d+$/i.test(value) && positive(value.slice(3))) return { id: Number(value.slice(3)) };
-  if (/^[A-Za-z0-9][A-Za-z0-9_.-]{0,149}$/.test(value)) return { hostname: value };
+  if (/^[A-Za-z0-9][A-Za-z0-9_.-]{0,149}$/.test(value)) return { lookup: value };
   try {
     const url = new URL(value.startsWith('/') || value.startsWith('scan/') ? value.replace(/^scan\//,'/scan/') : value,'http://qr.local.invalid');
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error();
     const path = url.pathname.match(/^\/(?:equipo|equipos|scan)\/([^/]+)\/?$/)?.[1];
     const identifier = path ? decodeURIComponent(path) : url.searchParams.get('equipo');
+    const serial = url.searchParams.get('sn') || url.searchParams.get('serial');
+    if (serial && /^[^\s]{1,100}$/.test(serial)) return { serial: serial.trim(), id: positive(identifier) ? Number(identifier) : null };
     if (positive(identifier)) return { id: Number(identifier) };
-    if (identifier && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,149}$/.test(identifier)) return { hostname: identifier };
+    if (identifier && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,149}$/.test(identifier)) return { lookup: identifier };
   } catch { /* Fall through: arbitrary URLs or executable QR payloads are rejected. */ }
   throw fail(400, 'El QR no identifica un equipo válido.');
 }
 async function equipmentByQr(raw, db = pool) {
   const qr = parseQr(raw);
-  const { rows } = await db.query(`SELECT id,hostname,serial,marca,modelo,empleado_id,estado_id FROM equipos WHERE ${qr.id ? 'id=$1' : 'lower(hostname)=lower($1)'} ORDER BY id LIMIT 2`, [qr.id || qr.hostname]);
+  const params = qr.id && qr.serial ? [qr.id, qr.serial] : [qr.id || qr.serial || qr.lookup];
+  const where = qr.id && qr.serial ? 'id=$1 AND lower(serial)=lower($2)' : qr.id ? 'id=$1' : qr.serial ? 'lower(serial)=lower($1)' : '(lower(hostname)=lower($1) OR lower(serial)=lower($1))';
+  const { rows } = await db.query(`SELECT id,hostname,serial,marca,modelo,empleado_id,estado_id FROM equipos WHERE ${where} ORDER BY id LIMIT 2`, params);
   if (!rows.length) throw fail(404, 'Equipo no encontrado.');
   if (rows.length > 1) throw fail(409, 'El hostname está duplicado. Escanea una etiqueta con ID de equipo.');
   if (rows[0].estado_id === 4) throw fail(409, 'El equipo está dado de baja.');
@@ -201,8 +205,7 @@ async function associate(user, id, input, dbPool = pool) {
     } else {
       const equipment = await equipmentByQr(input.qr, db);
       const differs = Number(equipment.empleado_id) !== Number(ticket.empleado_id);
-      if (differs && input.confirmar !== true) throw Object.assign(fail(409, 'Equipo compartido o asignado a otra persona. Confirma y justifica su uso.'), { confirmationRequired: true, equipment });
-      const reason = differs ? text(input.justificacion, 'Justificación del equipo', 5, 1000) : null;
+      const reason = input.justificacion ? text(input.justificacion, 'Justificación del equipo', 1, 1000) : null;
       await db.query(`UPDATE tickets_mantenimiento SET equipo_id=$2,equipo_qr=$3,equipo_vinculado_por=$4,equipo_vinculado_at=now(),
         equipo_justificacion=$5,sin_equipo_motivo=NULL,updated_at=now() WHERE id=$1`, [id, equipment.id, String(input.qr), user.id, reason]);
       await event(db, id, user, 'equipo_vinculado', { equipo: equipment, justificacion: reason });
@@ -247,13 +250,15 @@ function printableTicket(snapshot) {
 async function closeTicket(user, id, input, dbPool = pool, renderer = createTicketReportPdf) {
   const diagnosis = text(input.diagnostico, 'Diagnóstico', 5), solution = text(input.solucion, 'Solución', 5);
   const observations = input.observaciones ? text(input.observaciones, 'Observaciones', 1) : '';
+  const projectName = text(input.proyecto_nombre || 'Base Peru', 'Nombre del Proyecto', 1, 150);
+  if (!['Base Peru','Base YL'].includes(projectName)) throw fail(400, 'Selecciona un Nombre del Proyecto válido.');
   const rating = closingRating(input.calificacion);
   const result = await transaction(dbPool, async db => {
     const t = await load(db, id, true);
     if (!canWork(user, t)) throw fail(403, 'No puedes cerrar este ticket.');
     if (t.cierre_snapshot) {
       const savedRating = t.cierre_snapshot.calificacion_servicio == null ? null : Number(t.cierre_snapshot.calificacion_servicio);
-      if (t.cierre_snapshot.diagnostico_tecnico !== diagnosis || t.cierre_snapshot.solucion_tecnico !== solution || (t.cierre_snapshot.observaciones_tecnico || '') !== observations || (rating !== null && savedRating !== rating)) throw fail(409,'El ticket ya fue cerrado. Su diagnóstico, solución y calificación se conservan sin cambios.');
+      if (t.cierre_snapshot.diagnostico_tecnico !== diagnosis || t.cierre_snapshot.solucion_tecnico !== solution || (t.cierre_snapshot.observaciones_tecnico || '') !== observations || t.cierre_snapshot.proyecto_nombre !== projectName || (rating !== null && savedRating !== rating)) throw fail(409,'El ticket ya fue cerrado. Sus datos de cierre se conservan sin cambios.');
       return { ticket: t, repetido: true };
     }
     editable(t);
@@ -272,16 +277,16 @@ async function closeTicket(user, id, input, dbPool = pool, renderer = createTick
     const actor = await person(db, user), ended = new Date().toISOString();
     const events = (await db.query('SELECT tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id',[id])).rows;
     const snapshotRating = rating ?? t.calificacion_servicio ?? null;
-    const snapshot = { ...t, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis,
+    const snapshot = { ...t, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis, proyecto_nombre: projectName,
       solucion_tecnico: solution, observaciones_tecnico: observations, fecha_resolucion: ended, calificacion_servicio: snapshotRating,
       fecha_calificacion: rating === null ? t.fecha_calificacion : ended,
       cerrado_por: { id: user.id, ...actor }, equipo: equipment, mantenimiento: maintenance,
       eventos: [...events,{tipo:'cerrado',actor_nombre:user.nombre,created_at:ended,datos:{}}, ...(rating === null ? [] : [{tipo:'encuesta_respondida_en_cierre',actor_nombre:user.nombre,created_at:ended,datos:{calificacion:rating,origen:'cliente_presente'}}])],
       equipo_hostname: equipment?.hostname, equipo_serial: equipment?.serial, equipo_marca: equipment?.marca, equipo_modelo: equipment?.modelo };
-    await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,
-      fecha_resolucion=$5,calificacion_servicio=$6,fecha_calificacion=CASE WHEN $6::int IS NULL THEN fecha_calificacion ELSE $5 END,
-      calificacion_pendiente=false,cierre_snapshot=$7,documento_estado='pendiente',
-      mantenimiento_id=COALESCE($8,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, ended, rating, snapshot, maintenance?.id || null]);
+    await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,proyecto_nombre=$5,
+      fecha_resolucion=$6,calificacion_servicio=$7,fecha_calificacion=CASE WHEN $7::int IS NULL THEN fecha_calificacion ELSE $6 END,
+      calificacion_pendiente=false,cierre_snapshot=$8,documento_estado='pendiente',
+      mantenimiento_id=COALESCE($9,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, projectName, ended, rating, snapshot, maintenance?.id || null]);
     await event(db, id, user, 'cerrado', { equipo_id: t.equipo_id, sin_equipo_motivo: t.sin_equipo_motivo });
     if (rating !== null) await event(db, id, user, 'encuesta_respondida_en_cierre', { calificacion: rating, origen: 'cliente_presente' });
     return { ticket: await load(db, id), repetido: false };
