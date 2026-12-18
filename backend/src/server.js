@@ -109,7 +109,7 @@ app.use((err, req, res, next) => {
   if (err?.message === 'Origen no autorizado por CORS') {
     return res.status(403).json({ error: 'Origen no autorizado' });
   }
-  if (err?.message === 'Sólo se permiten archivos .xlsx') {
+  if (err?.message === 'Sólo se permiten archivos .xlsx' || err?.message === 'Sólo se permiten archivos .csv') {
     return res.status(400).json({ error: err.message });
   }
   if (err?.message === 'Sólo se permiten archivos JSON de auditoría') {

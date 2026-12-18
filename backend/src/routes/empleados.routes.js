@@ -93,7 +93,10 @@ async function syncAccessAccount(client, employee, { username, password, role })
 const uploadCsv = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 2 * 1024 * 1024, files: 1 },
-  fileFilter: (req, file, callback) => callback(file.originalname.toLowerCase().endsWith('.csv') ? null : new Error('Sólo se permiten archivos .csv'))
+  fileFilter: (req, file, callback) => {
+    const valid = file.originalname.toLowerCase().endsWith('.csv');
+    callback(valid ? null : new Error('Sólo se permiten archivos .csv'), valid);
+  }
 });
 
 async function getCompanyForEmployee(companyName) {
