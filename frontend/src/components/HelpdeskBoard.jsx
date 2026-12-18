@@ -164,6 +164,9 @@ export default function HelpdeskBoard({
   onlyAssigned = false,
   embedded = false,
   title,
+  initialCreating,
+  onCreatingChange,
+  onTicketsCountChange,
 }) {
   const isStaff = ['admin', 'supervisor', 'tecnico'].includes(currentUser?.role);
   const isManager = ['admin', 'supervisor'].includes(currentUser?.role);
@@ -174,7 +177,9 @@ export default function HelpdeskBoard({
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(!isStaff);
+  const [creating, setCreating] = useState(() => (
+    typeof initialCreating === 'boolean' ? initialCreating : !isStaff
+  ));
   const [form, setForm] = useState(newForm);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -239,10 +244,18 @@ export default function HelpdeskBoard({
     setTickets(list);
     setLoaded(true);
     setProfile(who);
+    if (onTicketsCountChange) {
+      const activeCount = list.filter(t => !['cerrado', 'rechazado'].includes(t.estado)).length;
+      onTicketsCountChange(activeCount);
+    }
     setHasMore(last.length === 100);
     if (isStaff) setOperators(await api('/responsables'));
     if (active.current) setTicket(await api(`/tickets/${active.current}`));
-  }, [api, isStaff, pages, search, filter, onlyAssigned]);
+  }, [api, isStaff, pages, search, filter, onlyAssigned, onTicketsCountChange]);
+
+  useEffect(() => {
+    onCreatingChange?.(creating);
+  }, [creating, onCreatingChange]);
 
   useEffect(() => {
     const first = setTimeout(() => refresh().catch(e => setError(e.message)), 200);
@@ -428,8 +441,8 @@ export default function HelpdeskBoard({
 
   return (
     <div
-      className={`client-portal-reveal w-full space-y-4 text-stone-900 dark:text-neutral-100 ${
-        embedded ? '' : 'mx-auto max-w-[1800px] px-3 py-3 sm:px-5 sm:py-4 lg:px-6 xl:px-8 xl:py-5'
+      className={`helpdesk-shell client-portal-reveal w-full space-y-4 text-stone-900 dark:text-neutral-100 ${
+        embedded ? '' : 'mx-auto max-w-[1680px] px-3 py-3 sm:px-5 sm:py-4 lg:px-6 lg:py-5'
       }`}
     >
       {error && (
@@ -468,14 +481,13 @@ export default function HelpdeskBoard({
         </div>
       )}
 
-      {/* Marco arquitectónico unificado: bandeja izquierda + documento central + panel lateral en pantallas amplias */}
-      <div className="flex flex-col rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416] lg:min-h-[calc(100dvh-136px)] lg:flex-row xl:min-h-[calc(100dvh-96px)]">
+      {/* Marco arquitectónico unificado: bandeja izquierda + documento central + panel lateral según ancho real */}
+      <div className="helpdesk-frame rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
         {/* Panel izquierdo: Bandeja de tickets */}
         <aside
           aria-label="Lista de tickets"
-          className={`flex w-full shrink-0 flex-col border-stone-200 dark:border-neutral-800 lg:sticky lg:top-[104px] lg:max-h-[calc(100dvh-116px)] lg:w-[300px] lg:self-start lg:border-r xl:top-[64px] xl:max-h-[calc(100dvh-80px)] xl:w-[330px] 2xl:w-[360px] ${
-            showDetailOnMobile ? 'hidden lg:flex' : 'flex'
-          }`}
+          data-mobile-hidden={showDetailOnMobile ? 'true' : 'false'}
+          className="helpdesk-queue flex flex-col"
         >
           {/* Cabecera compacta de la bandeja */}
           <div className="flex items-center justify-between gap-3 border-b border-stone-200 px-4 py-3.5 dark:border-neutral-800">
@@ -653,7 +665,7 @@ export default function HelpdeskBoard({
               <button
                 type="button"
                 onClick={backToList}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white lg:hidden"
+                className="helpdesk-mobile-back cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>Volver a tickets ({visible.length})</span>
@@ -942,13 +954,13 @@ export default function HelpdeskBoard({
 
         {/* Área principal derecha: Documento del ticket + Panel de propiedades */}
         {ticket && !creating && (
-          <div className="flex min-w-0 flex-1 flex-col min-[1360px]:flex-row">
+          <div className="helpdesk-detail-split">
             {/* Documento central */}
             <article className="ticket-canvas min-w-0 flex-1 space-y-6 px-4 py-5 sm:px-6 sm:py-6 md:px-8">
               <button
                 type="button"
                 onClick={backToList}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white lg:hidden"
+                className="helpdesk-mobile-back cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>Volver a la lista</span>
@@ -1389,15 +1401,15 @@ export default function HelpdeskBoard({
               </section>
             </article>
 
-            {/* Panel de propiedades del ticket: lateral sticky en >= 1360px, grilla ordenada debajo en menores */}
+            {/* Panel de propiedades del ticket: lateral sticky en contenedores >= 1120px, grilla debajo en menores */}
             <aside
               aria-label="Detalles del ticket"
-              className="w-full shrink-0 border-t border-stone-200 bg-[#FAFAF8] px-4 py-5 dark:border-neutral-800 dark:bg-[#111113] sm:px-6 sm:py-6 min-[1360px]:sticky min-[1360px]:top-[64px] min-[1360px]:max-h-[calc(100dvh-80px)] min-[1360px]:w-[288px] min-[1360px]:self-start min-[1360px]:overflow-y-auto min-[1360px]:border-l min-[1360px]:border-t-0 2xl:w-[312px]"
+              className="helpdesk-props bg-[#FAFAF8] px-4 py-5 dark:bg-[#111113] sm:px-6 sm:py-6"
             >
               <h3 className="text-xs font-semibold text-stone-500 dark:text-neutral-400">
                 Detalles del ticket
               </h3>
-              <dl className="mt-3 grid grid-cols-1 gap-x-6 divide-y divide-stone-200/70 dark:divide-neutral-800/70 sm:grid-cols-2 sm:divide-y-0 md:grid-cols-3 min-[1360px]:block min-[1360px]:divide-y">
+              <dl className="helpdesk-props-list mt-3 divide-y divide-stone-200/70 dark:divide-neutral-800/70">
                 <PropertyRow icon={User} label="Persona atendida">
                   <span className="block break-words">{ticket.solicitante_nombre}</span>
                   {ticket.solicitante_email && (
@@ -1432,9 +1444,9 @@ export default function HelpdeskBoard({
           </div>
         )}
 
-        {/* Estado inicial sin ticket seleccionado (escritorio) */}
+        {/* Estado inicial sin ticket seleccionado (visible en 2/3 paneles) */}
         {!creating && !ticket && (
-          <section className="hidden flex-1 flex-col items-center justify-center px-8 py-16 text-center lg:flex">
+          <section className="helpdesk-empty-desktop flex-1 flex-col items-center justify-center px-8 py-16 text-center">
             <FileText className="h-7 w-7 text-stone-400 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
             <h2 className="mt-3 text-base font-semibold text-stone-900 dark:text-white">Selecciona un ticket</h2>
             <p className="mt-1 max-w-xs text-sm text-stone-500 dark:text-neutral-400">

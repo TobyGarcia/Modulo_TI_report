@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { LogOut } from 'lucide-react';
-import ItzLogo from '../ui/ItzLogo';
+import React, { useCallback, useEffect, useState } from 'react';
 import MicrosoftSignInButton from '../MicrosoftSignInButton';
 import HelpdeskBoard from '../HelpdeskBoard';
+import PortalShell from './PortalShell';
+import ItzLogo from '../ui/ItzLogo';
 import { toApiUrl } from '../../utils/apiBaseUrl';
+import { Inbox, PlusCircle, ShieldCheck } from 'lucide-react';
 
-export default function ClientPortal({ onBackRole }) {
+export default function ClientPortal({ onBackRole, onAdminAccess }) {
   const [session, setSession] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null');
@@ -14,11 +15,14 @@ export default function ClientPortal({ onBackRole }) {
     }
   });
   const [error, setError] = useState('');
+  const [section, setSection] = useState('nueva'); // 'nueva' | 'solicitudes'
+  const [boardInstance, setBoardInstance] = useState(0);
+  const [activeTicketCount, setActiveTicketCount] = useState(0);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('cliente_pin_session');
     setSession(null);
-  };
+  }, []);
 
   useEffect(() => {
     if (!session?.token) return undefined;
@@ -26,92 +30,131 @@ export default function ClientPortal({ onBackRole }) {
       try {
         const res = await fetch(toApiUrl('/api/auth/me'), {
           headers: { Authorization: `Bearer ${session.token}` },
-          cache: 'no-store'
+          cache: 'no-store',
         });
         if ([401, 403].includes(res.status)) {
           logout();
           setError('Tu sesión expiró o sus permisos cambiaron. Vuelve a ingresar.');
         }
       } catch {
-        // Each operation also validates the current account on the server.
+        /* Each operation also validates the current account on the server. */
       }
     };
     validate();
     const timer = setInterval(validate, 30000);
     return () => clearInterval(timer);
-  }, [session?.token]);
+  }, [session?.token, logout]);
+
+  const handleSelectSection = (nextSection) => {
+    setSection(nextSection);
+    setBoardInstance((n) => n + 1);
+  };
+
+  const handleCreatingChange = useCallback((isCreating) => {
+    setSection(isCreating ? 'nueva' : 'solicitudes');
+  }, []);
 
   if (!session?.token) {
+    const staffAction = onBackRole || onAdminAccess;
     return (
-      <div className="min-h-screen bg-black relative overflow-hidden flex items-center justify-center p-4">
-        <div className="pointer-events-none absolute -top-32 -left-32 w-96 h-96 rounded-full bg-[#FEC926]/10 blur-3xl" aria-hidden="true" />
-        <main className="relative z-10 w-full max-w-sm rounded-3xl bg-white border border-[#E5E5E2] border-t-[4px] border-t-[#FEC926] p-7 shadow-2xl space-y-5">
-          <div className="text-center space-y-2">
-            <div className="flex justify-center pb-1">
-              <ItzLogo variant="principal" className="h-11" alt="ITZ Oil & Gas" />
+      <div className="client-portal-shell flex min-h-dvh flex-col items-center justify-center px-4 py-10 text-stone-900 dark:text-neutral-100">
+        <main
+          id="main-content"
+          className="client-portal-reveal w-full max-w-md rounded-lg border border-stone-200 bg-white p-7 dark:border-neutral-800 dark:bg-[#141416] sm:p-8"
+        >
+          <div className="mb-6 flex items-center justify-between border-b border-stone-200 pb-5 dark:border-neutral-800">
+            <div>
+              <ItzLogo variant="principal" className="h-8 w-auto dark:hidden" alt="ITZ Oil & Gas" />
+              <ItzLogo variant="blanco" className="hidden h-8 w-auto dark:block" alt="ITZ Oil & Gas" />
             </div>
-            <h1 className="font-extrabold text-xl text-black tracking-tight">Mesa de Ayuda TI</h1>
-            <p className="text-xs text-neutral-500">
-              Ingresa con tu cuenta corporativa de Microsoft para crear solicitudes y consultar su seguimiento.
-            </p>
+            <span className="text-xs font-medium text-stone-500 dark:text-neutral-400">Soporte TI</span>
           </div>
+
+          <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+            Mesa de Ayuda
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-stone-600 dark:text-neutral-400">
+            Ingresa con tu cuenta corporativa de Microsoft para crear solicitudes y consultar su seguimiento.
+          </p>
+
           {error && (
-            <p role="alert" className="text-xs bg-red-50 border border-red-200 text-red-700 font-medium p-3 rounded-xl">
+            <p
+              role="alert"
+              aria-live="assertive"
+              className="mt-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300"
+            >
               {error}
             </p>
           )}
-          <MicrosoftSignInButton
-            returnTo="/aplicacion"
-            label="Entrar con Microsoft"
-            forceLight
-            onAuthError={setError}
-            onAuthSuccess={(tok, usr) => {
-              const next = { token: tok, user: usr };
-              try {
-                localStorage.setItem('cliente_pin_session', JSON.stringify(next));
-              } catch {}
-              setSession(next);
-            }}
-          />
-          {onBackRole && (
-            <button
-              type="button"
-              onClick={onBackRole}
-              className="w-full text-xs font-semibold text-neutral-500 hover:text-black underline transition-colors"
-            >
-              Acceso personal TI
-            </button>
+
+          <div className="mt-6">
+            <MicrosoftSignInButton
+              returnTo="/aplicacion"
+              onAuthError={setError}
+              onAuthSuccess={(tok, usr) => {
+                const next = { token: tok, user: usr };
+                try {
+                  localStorage.setItem('cliente_pin_session', JSON.stringify(next));
+                } catch {}
+                setSession(next);
+              }}
+            />
+          </div>
+
+          {staffAction && (
+            <div className="mt-6 border-t border-stone-200 pt-4 text-center dark:border-neutral-800">
+              <button
+                type="button"
+                onClick={staffAction}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-500 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Acceso personal TI</span>
+              </button>
+            </div>
           )}
         </main>
       </div>
     );
   }
 
+  const navItems = [
+    { id: 'nueva', label: 'Nueva solicitud', shortLabel: 'Nueva', icon: PlusCircle },
+    { id: 'solicitudes', label: 'Mis solicitudes', shortLabel: 'Solicitudes', count: activeTicketCount, icon: Inbox },
+  ];
+
   return (
-    <div className="min-h-screen bg-[#F6F6F4] text-black pb-12">
-      <header className="sticky top-0 z-30 bg-black text-white border-b-[3px] border-[#FEC926] shadow-md">
-        <div className="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <ItzLogo variant="blanco" className="h-8 shrink-0" alt="ITZ Oil & Gas" />
-            <div className="h-7 w-px bg-white/15 shrink-0 hidden sm:block" />
-            <div className="min-w-0">
-              <h1 className="font-extrabold text-sm sm:text-base leading-tight tracking-tight break-words">Mesa de Ayuda TI</h1>
-              <p className="text-xs font-semibold text-[#FEC926] leading-snug break-words">{session.user?.nombre || 'Empleado'}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={logout}
-            className="p-2 rounded-xl bg-red-600/90 hover:bg-red-600 text-white transition focus-visible:ring-2 focus-visible:ring-white outline-none"
-            title="Cerrar sesión"
-            aria-label="Cerrar sesión"
+    <PortalShell
+      portalLabel="Mesa de Ayuda"
+      portalSubtitle="Soporte TI"
+      navItems={navItems}
+      activeId={section}
+      onSelect={handleSelectSection}
+      userName={session.user?.nombre || 'Colaborador'}
+      userSubtitle={session.user?.puesto || session.user?.area || 'Empleado'}
+      onLogout={logout}
+      topNotice={
+        error ? (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-200"
           >
-            <LogOut className="w-5 h-5" />
-          </button>
-        </div>
-      </header>
-      {error && <p role="alert" className="max-w-7xl mx-auto p-4 text-xs font-semibold text-red-700">{error}</p>}
-      <HelpdeskBoard token={session.token} currentUser={session.user} />
-    </div>
+            <div className="mx-auto max-w-[1680px]">{error}</div>
+          </div>
+        ) : null
+      }
+    >
+      <HelpdeskBoard
+        key={`client-${boardInstance}`}
+        token={session.token}
+        currentUser={session.user}
+        embedded
+        title="Mis solicitudes"
+        initialCreating={section === 'nueva'}
+        onCreatingChange={handleCreatingChange}
+        onTicketsCountChange={setActiveTicketCount}
+      />
+    </PortalShell>
   );
 }
