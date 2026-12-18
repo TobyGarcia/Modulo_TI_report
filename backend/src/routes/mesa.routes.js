@@ -40,13 +40,6 @@ router.post('/tickets/:id/iniciar', staff, wrap(async (req,res) => res.json(awai
 router.post('/tickets/:id/equipo', staff, wrap(async (req,res) => res.json(await flow.associate(req.user,req.params.id,req.body))));
 router.post('/tickets/:id/cerrar', staff, wrap(async (req,res) => res.json(await flow.closeTicket(req.user,req.params.id,req.body))));
 router.post('/tickets/:id/calificar', wrap(async (req,res) => res.json(await flow.rate(req.user,req.params.id,req.body.calificacion,req.body.comentarios))));
-router.post('/tickets/:id/mensajes', wrap(async (req,res) => {
-  const ticket = await flow.load(pool,req.params.id);
-  if (!flow.canRead(req.user,ticket)) throw directory.fail(404,'Ticket no encontrado.');
-  const content = flow.text(req.body.contenido,'Mensaje',1,4000);
-  res.status(201).json((await pool.query('INSERT INTO mensajes_tickets(ticket_id,autor_id,autor_nombre,autor_rol,contenido) VALUES($1,$2,$3,$4,$5) RETURNING id',
-    [ticket.id,req.user.id,req.user.nombre,req.user.role,content])).rows[0]);
-}));
 router.get('/tickets/:id/pdf', wrap(async (req,res) => {
   const ticket = await flow.load(pool,req.params.id);
   if (!flow.canRead(req.user,ticket)) throw directory.fail(404,'Ticket no encontrado.');

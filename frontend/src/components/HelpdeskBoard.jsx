@@ -46,7 +46,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   const [justification,setJustification] = useState(''), [noEquipment,setNoEquipment] = useState(false);
   const projectStorageKey = `mesa_ticket_proyecto_${currentUser?.id || currentUser?.object_id || 'usuario'}`;
   const [projectName,setProjectName] = useState(() => { try { const saved = localStorage.getItem(projectStorageKey); return saved === 'Base YL' ? saved : 'Base Peru'; } catch { return 'Base Peru'; } });
-  const [closure,setClosure] = useState({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }), [message,setMessage] = useState(''), [rating,setRating] = useState('');
+  const [closure,setClosure] = useState({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }), [rating,setRating] = useState('');
   const [maintenanceEquipment,setMaintenanceEquipment] = useState(null);
   const [showStats,setShowStats] = useState(false);
   const idempotency = useRef(null), active = useRef(null);
@@ -204,8 +204,6 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
           {!ticket.tiene_pdf&&!ticket.cierre_snapshot&&<p>Este registro histórico no tiene PDF guardado. Su historial se conserva.</p>}
           {participant&&ticket.calificacion_servicio?<p className="text-sm text-slate-600 dark:text-neutral-300">Calificación registrada: {ratingLabel(ticket.calificacion_servicio)?.face} {ratingLabel(ticket.calificacion_servicio)?.label}. Ya no puede modificarse.</p>:participant&&<div className="space-y-2"><RatingFaces value={rating} onChange={setRating} legend="Encuesta de satisfacción opcional" /><div className="flex flex-wrap items-center gap-2"><button className={secondary} disabled={busy||!rating} onClick={()=>run(()=>action('calificar',{calificacion:Number(rating)}))}>Enviar calificación</button><p className="text-xs">Puedes descargar el PDF y crear otra solicitud sin responder.</p></div></div>}
         </section>}
-        <section className="border-t pt-4 space-y-3"><h3 className="font-bold">Conversación</h3><div className="max-h-64 overflow-y-auto space-y-2">{ticket.mensajes.map(m=><div key={m.id} className="rounded-lg bg-slate-100 dark:bg-neutral-800 p-3 text-sm"><b>{m.autor_nombre}</b><span className="text-xs text-slate-500"> · {stamp(m.created_at)}</span><p className="whitespace-pre-wrap break-words">{m.contenido}</p></div>)}</div>
-          <form className="flex gap-2" onSubmit={e=>{e.preventDefault();run(async()=>{await action('mensajes',{contenido:message});setMessage('');});}}><label className="flex-1">Mensaje<textarea required maxLength={4000} className={field} value={message} onChange={e=>setMessage(e.target.value)}/></label><button className={secondary} disabled={busy||!message.trim()}>Enviar mensaje</button></form></section>
         <section className="border-t pt-4"><h3 className="font-bold mb-2">Historial</h3>{!ticket.eventos.length&&<p className="text-sm">Registro anterior al nuevo flujo. Se conservan sus datos y mensajes.</p>}<ol className="space-y-2 text-sm">{ticket.eventos.map(e=><li key={e.id}><b>{e.tipo.replaceAll('_',' ')}</b> · {e.actor_nombre} · {stamp(e.created_at)}{e.datos.motivo&&<p>{e.datos.motivo}</p>}{e.datos.justificacion&&<p>{e.datos.justificacion}</p>}</li>)}</ol></section>
       </article>}
       {!creating && !ticket && <section className={`${card} order-2 flex min-h-[360px] flex-col items-center justify-center p-8 text-center lg:col-start-2 lg:row-start-1`}>
