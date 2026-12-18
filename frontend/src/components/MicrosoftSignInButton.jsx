@@ -7,7 +7,9 @@ export default function MicrosoftSignInButton({
   disabled = false,
   label = 'Iniciar sesión con Microsoft',
   className = '',
-  forceLight = false
+  forceLight = false,
+  forceDark = false,
+  hideDivider = false,
 }) {
   const [enabled, setEnabled] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -41,41 +43,49 @@ export default function MicrosoftSignInButton({
     window.location.assign(toApiUrl(`/api/auth/microsoft/login?returnTo=${encodeURIComponent(safeReturnTo)}`));
   };
 
-  const dividerBorderClass = forceLight
-    ? 'border-neutral-200 dark:border-neutral-200'
-    : 'border-slate-200 dark:border-neutral-700';
+  const dividerBorderClass = forceDark
+    ? 'border-white/[0.10]'
+    : forceLight
+      ? 'border-stone-200 dark:border-stone-200'
+      : 'border-stone-200 dark:border-neutral-800';
 
-  const dividerLabelClass = forceLight
-    ? 'bg-white dark:bg-white text-neutral-400 dark:text-neutral-400'
-    : 'bg-white dark:bg-neutral-900 text-slate-400 dark:text-neutral-500';
+  const dividerLabelClass = forceDark
+    ? 'text-neutral-500'
+    : forceLight
+      ? 'text-stone-400 dark:text-stone-400'
+      : 'text-stone-400 dark:text-neutral-500';
 
-  const buttonThemeClass = forceLight
-    ? 'border-neutral-300 dark:border-neutral-300 bg-white dark:bg-white hover:bg-amber-50/50 dark:hover:bg-amber-50/50 hover:border-[#c68a1d] dark:hover:border-[#c68a1d] text-neutral-800 dark:text-neutral-800'
-    : 'border-slate-300 dark:border-neutral-700 bg-white dark:bg-neutral-950 hover:bg-slate-50 dark:hover:bg-neutral-800 text-slate-800 dark:text-neutral-100';
+  const buttonThemeClass = forceDark
+    ? 'border-white/[0.14] bg-white/[0.03] hover:bg-white/[0.08] hover:border-white/[0.24] text-neutral-100'
+    : forceLight
+      ? 'border-stone-300 dark:border-stone-300 bg-white dark:bg-white hover:bg-stone-50 dark:hover:bg-stone-50 text-stone-900 dark:text-stone-900'
+      : 'border-stone-300 dark:border-neutral-700 bg-transparent hover:bg-stone-50 dark:hover:bg-white/[0.05] text-stone-800 dark:text-neutral-100';
 
   return (
-    <div className="space-y-3 pt-1">
-      <div className="relative flex items-center justify-center">
-        <div className={`w-full border-t ${dividerBorderClass}`} />
-        <span className={`px-2.5 text-[11px] font-semibold whitespace-nowrap ${dividerLabelClass}`}>
-          o continúa con
-        </span>
-        <div className={`w-full border-t ${dividerBorderClass}`} />
-      </div>
+    <div className={hideDivider ? '' : 'space-y-3 pt-1'}>
+      {!hideDivider && (
+        <div className="flex items-center gap-3">
+          <div className={`flex-1 border-t ${dividerBorderClass}`} />
+          <span className={`whitespace-nowrap text-[11px] font-medium ${dividerLabelClass}`}>
+            o
+          </span>
+          <div className={`flex-1 border-t ${dividerBorderClass}`} />
+        </div>
+      )}
 
       <button
         type="button"
         onClick={handleClick}
         disabled={disabled || redirecting}
-        className={`w-full flex items-center justify-center gap-2.5 min-h-[44px] py-2.5 px-4 rounded-xl border font-bold text-sm shadow-sm transition disabled:opacity-60 ${buttonThemeClass} ${className}`}
+        className={`client-action flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${buttonThemeClass} ${className}`}
       >
-        <svg className="w-4 h-4 shrink-0" viewBox="0 0 21 21" aria-hidden="true">
+        <svg className="h-4 w-4 shrink-0" viewBox="0 0 21 21" aria-hidden="true">
           <rect x="1" y="1" width="9" height="9" fill="#F25022" />
           <rect x="11" y="1" width="9" height="9" fill="#7FBA00" />
           <rect x="1" y="11" width="9" height="9" fill="#00A4EF" />
           <rect x="11" y="11" width="9" height="9" fill="#FFB900" />
         </svg>
-        <span>{redirecting ? 'Redirigiendo a Microsoft…' : label}</span>
+        <span>{redirecting ? 'Redirigiendo…' : label}</span>
       </button>
     </div>
   );

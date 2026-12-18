@@ -22,7 +22,8 @@ import SupervisorPortal from './components/pwa/SupervisorPortal';
 import QrScannerModal from './components/pwa/QrScannerModal';
 
 // Assets
-import logoITZ from './assets/logotiposQR/ITZ.png';
+import ItzLogo from './components/ui/ItzLogo';
+import TechAuthStage from './components/auth/TechAuthStage';
 import { Wrench, ShieldCheck, Laptop, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useDialog } from './components/ui/DialogProvider';
@@ -404,19 +405,14 @@ export default function App() {
 
   if (microsoftCallbackPending) {
     return (
-      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-[#fec827]/40 p-8 max-w-sm w-full text-center space-y-4">
-          <div className="w-10 h-10 border-4 border-[#fec827] border-t-transparent rounded-full animate-spin mx-auto" />
-          <div>
-            <h1 className="text-base font-extrabold text-neutral-950 dark:text-neutral-100">
-              Validando acceso con Microsoft
-            </h1>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-              Verificando tu cuenta corporativa en el sistema…
-            </p>
-          </div>
+      <TechAuthStage>
+        <div className="py-4 text-center space-y-4">
+          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#FEC926] border-t-transparent" />
+          <p className="text-sm font-medium text-neutral-200">
+            Validando acceso…
+          </p>
         </div>
-      </div>
+      </TechAuthStage>
     );
   }
 
@@ -436,28 +432,17 @@ export default function App() {
     // Seguridad: los códigos QR sólo pueden abrirse desde el escáner interno de la APK móvil.
     if (!isNativeApp) {
       return (
-        <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-neutral-900 rounded-3xl p-7 max-w-sm w-full shadow-2xl space-y-5 text-center border border-amber-500/40">
-            <div className="w-16 h-16 bg-white dark:bg-white rounded-2xl p-2 flex items-center justify-center mx-auto shadow-md border border-amber-300">
-              <img src={logoITZ} alt="ITZ Logo" className="max-h-full max-w-full object-contain" />
-            </div>
-            <div className="w-12 h-12 rounded-2xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 flex items-center justify-center mx-auto">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div className="space-y-2">
-              <h1 className="text-lg font-black text-slate-900 dark:text-neutral-100">
-                Lo sentimos, solo personal técnico puede ver esto
-              </h1>
-              <p className="text-xs text-slate-600 dark:text-neutral-400 leading-relaxed">
-                Este código QR está protegido. Para consultar la información del equipo debes escanearlo únicamente desde la aplicación móvil oficial (APK).
-              </p>
-            </div>
-            <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-2.5 text-[11px] font-semibold text-amber-900 dark:text-amber-200 flex items-center justify-center gap-1.5">
-              <Lock className="w-3.5 h-3.5 shrink-0" />
-              <span>Acceso restringido fuera del aplicativo</span>
+        <TechAuthStage title="Acceso restringido">
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-neutral-400">
+              Este código QR solo puede consultarse desde la aplicación móvil oficial por personal técnico.
+            </p>
+            <div className="flex items-center gap-2 rounded-md border border-[#FEC926]/25 bg-[#FEC926]/10 px-3 py-2.5 text-xs font-medium text-[#FEC926]">
+              <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>Solo personal técnico autorizado</span>
             </div>
           </div>
-        </div>
+        </TechAuthStage>
       );
     }
 
@@ -494,8 +479,8 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-5 text-center border border-amber-500/40 animate-fade-in">
-          <div className="w-14 h-14 bg-white rounded-2xl p-2 flex items-center justify-center mx-auto shadow-md border border-amber-300">
-            <img src={logoITZ} alt="ITZ Logo" className="max-h-full max-w-full object-contain" />
+          <div className="py-1 flex justify-center">
+            <ItzLogo variant="principal" className="h-12 w-auto" alt="ITZ Oil & Gas" />
           </div>
 
           <div>
@@ -544,16 +529,21 @@ export default function App() {
   // ================= ACCESO ÚNICO Y PANEL ADMINISTRATIVO =================
   if (!token) {
     if (isNativeApp && !selectedNativeRole) return (
-      <div className="min-h-screen bg-stone-950 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl space-y-4">
-          <img src={logoITZ} alt="ITZ" className="mx-auto h-16 object-contain" />
-          <h1 className="text-center text-xl font-black">Selecciona tu acceso</h1>
-          <p className="text-center text-sm text-slate-600">Elige el tipo de cuenta para iniciar sesión.</p>
+      <TechAuthStage title="Selecciona tu acceso">
+        <div className="space-y-2.5">
           {[['admin', 'Administrador'], ['tecnico', 'Técnico'], ['cliente', 'Empleado']].map(([role, label]) => (
-            <button key={role} type="button" onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }} className="w-full rounded-xl bg-stone-900 px-4 py-3 text-sm font-bold text-amber-400 hover:bg-stone-800">{label}</button>
+            <button
+              key={role}
+              type="button"
+              onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }}
+              className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-md border border-white/[0.12] bg-[#18181c] px-4 py-2.5 text-sm font-medium text-neutral-100 transition-colors hover:border-[#FEC926]/60 hover:bg-white/[0.06] hover:text-white"
+            >
+              <span>{label}</span>
+              <ArrowRight className="h-4 w-4 text-[#FEC926] transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
           ))}
         </div>
-      </div>
+      </TechAuthStage>
     );
     return <LoginPage
       onLoginSuccess={handleLoginSuccess}
