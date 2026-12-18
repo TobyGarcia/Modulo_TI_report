@@ -56,11 +56,11 @@
     justify-content: center;
     width: 116px;
     height: 42px;
-    padding: 6px;
-    border: 1px solid rgba(245, 184, 0, 0.5);
-    border-radius: 8px;
-    background: #fff;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
 
   .client-brand-mark img {
