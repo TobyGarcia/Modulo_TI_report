@@ -139,7 +139,11 @@ const COLUMN_MAPPING = {
   'Estado': 'estado',
   'Personal Asignado': 'personal_asignado',
   'Responsable': 'personal_asignado',
+  'Usuario': 'personal_asignado',
   'Empresa': 'empresa',
+  'Correo': 'email',
+  'Email': 'email',
+  'Correo institucional': 'email',
   'Ciudad': 'ciudad',
   'Base / Ciudad': 'ciudad',
   'Base': 'ciudad',
@@ -323,9 +327,10 @@ function parseExcelBuffer(buffer) {
   return rawData.map((row) => {
     const mappedRow = {};
     for (const [excelCol, dbCol] of Object.entries(COLUMN_MAPPING)) {
-      // Normalizar buscando coincidencias sin importar espacios extra
+      // Normalize headers so legacy seeders with lowercase labels and accents work too.
       const key = Object.keys(row).find(
-        k => k.trim().toLowerCase() === excelCol.trim().toLowerCase()
+        k => k.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() ===
+          excelCol.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
       );
       if (key && !mappedRow[dbCol]) {
         mappedRow[dbCol] = String(row[key]).trim();

@@ -9,6 +9,15 @@ const { saveDetail, quoteIdentifier, tableName } = require('../services/category
 
 const router = express.Router();
 
+function normalizeEmployeeIdentity(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
 async function saveCategoryAttributes(client, tipoId, equipoId, values) {
   const attributesResult = await client.query(
     'SELECT nombre, clave, tipo, requerido FROM atributos_tipo_equipo WHERE tipo_equipo_id = $1 ORDER BY orden', [tipoId]
@@ -491,7 +500,7 @@ router.get('/:id/qr', authenticateToken, authorizeRoles('admin', 'supervisor', '
 router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async (req, res) => {
   try {
     const {
-      item, personal_asignado, empleado_id, estado_id, tipo_equipo_id, empresa, ciudad, area, hostname,
+      item, personal_asignado, empleado_id, estado_id, tipo_equipo_id, empresa, ciudad, area, hostname, email,
       marca, modelo, serial, so, cpu, ram_capacidad, disco_capacidad,
       gpu_tipo, gpu_modelo, estado_fisico, mac_wifi, uso_recomendado, observaciones,
       bitlocker_habilitado, bitlocker_identificador, bitlocker_clave, especificaciones_extra, atributos_categoria
@@ -499,6 +508,21 @@ router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async
 
     let targetEmpleadoId = empleado_id || null;
     let targetPersonal = personal_asignado || null;
+    let targetEmpresa = empresa || null;
+
+    if (targetEmpresa) {
+      const companyRows = await pool.query(`
+        SELECT DISTINCT ce.nombre, ce.acronimo, ca.alias_key
+        FROM catalogos_empresas ce
+        LEFT JOIN catalogos_empresas_alias ca ON ca.empresa_id = ce.id
+      `);
+      const companyKey = normalizeEmployeeIdentity(targetEmpresa);
+      targetEmpresa = companyRows.rows.find(company =>
+        normalizeEmployeeIdentity(company.nombre) === companyKey ||
+        normalizeEmployeeIdentity(company.acronimo) === companyKey ||
+        normalizeEmployeeIdentity(company.alias_key) === companyKey
+      )?.nombre || null;
+    }
 
     // Si viene empleado_id, sincronizar personal_asignado
     if (targetEmpleadoId) {
@@ -507,15 +531,26 @@ router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async
         targetPersonal = empRes.rows[0].nombre;
       }
     } else if (targetPersonal && targetPersonal.trim() && targetPersonal !== 'No asignado') {
-      // Buscar o crear en empleados
-      const empFind = await pool.query('SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1))', [targetPersonal.trim()]);
-      if (empFind.rows.length > 0) {
-        targetEmpleadoId = empFind.rows[0].id;
+      // Match accents and punctuation consistently to avoid creating a second employee.
+      const empFind = await pool.query('SELECT id, nombre FROM empleados ORDER BY id');
+      const requestedName = normalizeEmployeeIdentity(targetPersonal);
+      const matchedByEmail = email
+        ? await pool.query('SELECT id, nombre FROM empleados WHERE LOWER(TRIM(email)) = LOWER(TRIM($1)) ORDER BY id LIMIT 1', [String(email).trim()])
+        : { rows: [] };
+      const matchedEmployee = matchedByEmail.rows[0] || empFind.rows.find(employee => normalizeEmployeeIdentity(employee.nombre) === requestedName);
+      if (matchedEmployee) {
+        targetEmpleadoId = matchedEmployee.id;
+        targetPersonal = matchedEmployee.nombre;
       } else {
-        const empNew = await pool.query(
-          'INSERT INTO empleados (nombre, area, empresa) VALUES ($1, $2, $3) RETURNING id',
-          [targetPersonal.trim(), area || 'General', empresa || 'ITZ OIL & GAS']
-        );
+        const empNew = email
+          ? await pool.query(
+            'INSERT INTO empleados (nombre, email, area, empresa) VALUES ($1, $2, $3, $4) RETURNING id',
+            [targetPersonal.trim(), String(email).trim().toLowerCase(), area || 'General', targetEmpresa]
+          )
+          : await pool.query(
+            'INSERT INTO empleados (nombre, area, empresa) VALUES ($1, $2, $3) RETURNING id',
+            [targetPersonal.trim(), area || 'General', targetEmpresa]
+          );
         targetEmpleadoId = empNew.rows[0].id;
       }
     }
@@ -540,7 +575,7 @@ router.post('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async
     `;
 
     const values = [
-      item ? parseInt(item, 10) : null, targetPersonal, targetEmpleadoId, calculatedEstadoId, targetTipoEquipoId, empresa, ciudad, area, categoryValues.hostname,
+      item ? parseInt(item, 10) : null, targetPersonal, targetEmpleadoId, calculatedEstadoId, targetTipoEquipoId, targetEmpresa, ciudad, area, categoryValues.hostname,
       categoryValues.marca, categoryValues.modelo, categoryValues.serial, categoryValues.so, categoryValues.cpu, categoryValues.ram_capacidad, categoryValues.disco_capacidad,
       categoryValues.gpu_tipo, categoryValues.gpu_modelo, categoryValues.estado_fisico, categoryValues.mac_wifi, categoryValues.uso_recomendado, categoryValues.observaciones,
       bitLocker.enabled, bitLocker.identificador, bitLocker.clave, jsonExtra
@@ -584,25 +619,61 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
     let miscelaneosCount = 0;
     const omittedDuplicates = [];
 
-    const resolveEmployee = async (personalAsignado, area, empresa) => {
+    const employeeCatalog = await client.query(`
+      SELECT e.id, e.nombre, e.email, e.role,
+             EXISTS (SELECT 1 FROM usuarios u WHERE u.empleado_id = e.id) AS has_account
+      FROM empleados e
+      ORDER BY CASE WHEN EXISTS (SELECT 1 FROM usuarios u WHERE u.empleado_id = e.id) THEN 0 ELSE 1 END,
+               CASE WHEN e.email IS NOT NULL AND TRIM(e.email) <> '' THEN 0 ELSE 1 END,
+               CASE WHEN COALESCE(e.role, 'cliente') = 'cliente' THEN 0 ELSE 1 END, e.id
+    `);
+    const employeeCache = employeeCatalog.rows;
+    const companyCatalog = await client.query(`
+      SELECT DISTINCT ce.nombre, ce.acronimo, ca.alias_key
+      FROM catalogos_empresas ce
+      LEFT JOIN catalogos_empresas_alias ca ON ca.empresa_id = ce.id
+    `);
+    const canonicalCompany = (value) => {
+      const key = normalizeEmployeeIdentity(value);
+      if (!key) return null;
+      const match = companyCatalog.rows.find(company =>
+        normalizeEmployeeIdentity(company.nombre) === key ||
+        normalizeEmployeeIdentity(company.acronimo) === key ||
+        normalizeEmployeeIdentity(company.alias_key) === key
+      );
+      return match?.nombre || value.trim();
+    };
+
+    const resolveEmployee = async (personalAsignado, area, empresa, email) => {
       const pAsignado = personalAsignado ? personalAsignado.trim() : null;
       if (!pAsignado || pAsignado === 'No asignado' || pAsignado === 'SIN ASIGNAR') {
         return { empId: null, pAsignado: null };
       }
-      const empFind = await client.query('SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1))', [pAsignado]);
-      if (empFind.rows.length > 0) {
-        return { empId: empFind.rows[0].id, pAsignado };
-      }
-      const empNew = await client.query(
-        'INSERT INTO empleados (nombre, area, empresa) VALUES ($1, $2, $3) RETURNING id',
-        [pAsignado, area || 'General', empresa || 'ITZ']
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const matchedEmployee = (cleanEmail && employeeCache.find(employee =>
+        String(employee.email || '').trim().toLowerCase() === cleanEmail
+      )) || employeeCache.find(employee =>
+        normalizeEmployeeIdentity(employee.nombre) === normalizeEmployeeIdentity(pAsignado)
       );
-      return { empId: empNew.rows[0].id, pAsignado };
+      if (matchedEmployee) {
+        return { empId: matchedEmployee.id, pAsignado: matchedEmployee.nombre };
+      }
+      // Keep an unverified, email-less assignee on the equipment only; do not add it
+      // to the authoritative employee directory as a new person.
+      if (!cleanEmail) return { empId: null, pAsignado };
+
+      const companyName = canonicalCompany(empresa) || 'ITZ OIL & GAS';
+      const empNew = await client.query(
+        'INSERT INTO empleados (nombre, email, area, empresa) VALUES ($1, $2, $3, $4) RETURNING id, nombre, email, role',
+        [pAsignado, cleanEmail, area || 'General', companyName]
+      );
+      employeeCache.push(empNew.rows[0]);
+      return { empId: empNew.rows[0].id, pAsignado: empNew.rows[0].nombre };
     };
 
     const resolveRecordFields = async (record) => {
-      const { empId, pAsignado } = await resolveEmployee(record.personal_asignado, record.area, record.empresa);
-      let stId = empId ? 2 : 1;
+      const { empId, pAsignado } = await resolveEmployee(record.personal_asignado, record.area, record.empresa, record.email);
+      let stId = empId || pAsignado ? 2 : 1;
       if (record.estado && estadoByName.has(record.estado.trim().toLowerCase())) {
         stId = estadoByName.get(record.estado.trim().toLowerCase());
       }
@@ -634,7 +705,7 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
         empId,
         stId,
         targetTipoEquipoId,
-        empresa: record.empresa || null,
+        empresa: canonicalCompany(record.empresa) || null,
         ciudad: record.ciudad || null,
         area: record.area || null,
         hostname: record.hostname || null,
