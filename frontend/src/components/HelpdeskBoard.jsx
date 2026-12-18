@@ -4,6 +4,7 @@ import QrScannerModal from './pwa/QrScannerModal';
 import MaintenanceReportModal from './MaintenanceReportModal';
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
 import ticketMotives, { findTicketMotive, motiveValue } from '../utils/ticketMotives';
+import { buildTicketSubmission } from '../utils/ticketSubmission';
 import { Building2, BriefcaseBusiness, Mail, Plus, RefreshCw, Search, Send, UserRound, UsersRound } from 'lucide-react';
 
 const field = 'w-full rounded-lg border border-slate-300 bg-white text-slate-900 p-2 dark:bg-neutral-900 dark:text-white dark:border-neutral-600';
@@ -97,12 +98,19 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
     setClosure({ diagnostico:'',solucion:'',observaciones:'',mantenimiento_id:'',calificacion:'' }); setRating(''); setAssignee(''); setReason('');
     try { active.current = id; setTicket(await api(`/tickets/${id}`)); } catch(e) { active.current=null; setError(e.message); }
   }
-  function update(key,value) { setForm(f=>({...f,[key]:value})); idempotency.current=null; }
+  function update(key,value) { setForm(f=>({...f,[key]:value})); idempotency.current=null; setError(''); }
   async function submit(event) {
     event.preventDefault();
+    let payload;
+    try {
+      payload = buildTicketSubmission(form, selected);
+    } catch (e) {
+      setError(e.message);
+      return;
+    }
     await run(async()=>{
       idempotency.current ||= crypto.randomUUID();
-      const result = await api('/tickets',{ method:'POST',headers:{ 'Idempotency-Key':idempotency.current },body:JSON.stringify(form) });
+      const result = await api('/tickets',{ method:'POST',headers:{ 'Idempotency-Key':idempotency.current },body:JSON.stringify(payload) });
       setCreating(false); setForm(newForm()); setObservationsEnabled(false); setSelected(null); setQuery(''); idempotency.current=null;
       setFilter('activos');setSearch('');setPages(1);
       await open(result.ticket.id);
