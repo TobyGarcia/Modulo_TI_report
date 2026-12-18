@@ -361,11 +361,170 @@
   to { opacity: 1; }
 }
 
+/* Animaciones de canal tecnológico para pantallas de acceso */
+.tech-auth-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.036) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.036) 1px, transparent 1px);
+  background-size: 44px 44px;
+  -webkit-mask-image: radial-gradient(ellipse 76% 70% at 50% 50%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 76% 70% at 50% 50%, #000 35%, transparent 100%);
+}
+
+.tech-auth-scanline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(254, 201, 38, 0.14) 22%,
+    rgba(254, 201, 38, 0.38) 50%,
+    rgba(254, 201, 38, 0.14) 78%,
+    transparent 100%
+  );
+  opacity: 0;
+  animation: tech-scanline-sweep 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.tech-signal-beam {
+  stroke-dasharray: 16 120;
+  stroke-dashoffset: 120;
+  opacity: 0.9;
+  animation: tech-signal-flow 5.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.tech-signal-gold-1 { animation-duration: 4.8s; animation-delay: 0s; }
+.tech-signal-white-1 { animation-duration: 6.2s; animation-delay: -1.8s; opacity: 0.45; }
+.tech-signal-gold-2 { animation-duration: 5.4s; animation-delay: -3.1s; opacity: 0.72; }
+.tech-signal-gold-3 { animation-duration: 5.1s; animation-delay: -1.1s; }
+.tech-signal-white-2 { animation-duration: 6.8s; animation-delay: -4.2s; opacity: 0.42; }
+.tech-signal-gold-4 { animation-duration: 5.9s; animation-delay: -2.4s; opacity: 0.72; }
+.tech-signal-vert-1 { animation-duration: 6.4s; animation-delay: -0.9s; opacity: 0.55; }
+.tech-signal-vert-2 { animation-duration: 7.2s; animation-delay: -3.6s; opacity: 0.38; }
+
+.tech-node {
+  opacity: 0.28;
+  animation: tech-node-pulse 4.4s ease-in-out infinite;
+}
+
+.tech-node-1 { animation-delay: 0s; }
+.tech-node-2 { animation-delay: 1.4s; }
+.tech-node-3 { animation-delay: 2.8s; }
+
+.tech-accent-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    transparent 100%
+  );
+  animation: tech-bar-sweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.tech-card-enter {
+  animation: tech-card-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tech-stagger-1 {
+  animation: tech-item-in 380ms cubic-bezier(0.16, 1, 0.3, 1) 70ms both;
+}
+
+.tech-stagger-2 {
+  animation: tech-item-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+.tech-stagger-3 {
+  animation: tech-item-in 420ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
+}
+
+@keyframes tech-signal-flow {
+  0% {
+    stroke-dashoffset: 120;
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: -24;
+    opacity: 0;
+  }
+}
+
+@keyframes tech-scanline-sweep {
+  0% {
+    transform: translateY(-4vh);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.7;
+  }
+  88% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(104vh);
+    opacity: 0;
+  }
+}
+
+@keyframes tech-node-pulse {
+  0%, 100% {
+    opacity: 0.22;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes tech-bar-sweep {
+  0% {
+    transform: translateX(-140%);
+  }
+  55%, 100% {
+    transform: translateX(420%);
+  }
+}
+
+@keyframes tech-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tech-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .client-portal-reveal,
   .client-card-hover,
   .client-action,
-  .client-list-item {
+  .client-list-item,
+  .tech-auth-scanline,
+  .tech-signal-beam,
+  .tech-node,
+  .tech-accent-sweep,
+  .tech-card-enter,
+  .tech-stagger-1,
+  .tech-stagger-2,
+  .tech-stagger-3 {
     animation: none !important;
     transition: none !important;
     transform: none !important;
