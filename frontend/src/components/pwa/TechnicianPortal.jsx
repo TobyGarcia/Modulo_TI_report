@@ -1,15 +1,28 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import HelpdeskBoard from '../HelpdeskBoard';
-import { AlertTriangle, ArrowLeft, Bell, BellRing, Calendar, CheckCircle, ChevronRight, Clock, Laptop, List, LogOut, MapPin, Menu, Moon, Play, QrCode, RefreshCw, Search, Sun, Ticket, UserRound, Wrench, X } from 'lucide-react';
+import {
+  Bell,
+  CalendarClock,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Inbox,
+  LogOut,
+  MapPin,
+  Monitor,
+  Moon,
+  QrCode,
+  Search,
+  Sun,
+  UserCheck,
+  Wrench,
+  X,
+} from 'lucide-react';
 import ItzLogo from '../ui/ItzLogo';
 import ScanResultView from '../ScanResultView';
-import Modal from '../ui/Modal';
 import { unlockAudio } from '../../utils/voiceNotifier';
 import { toApiUrl } from '../../utils/apiBaseUrl';
-import { ticketBoardLabel } from '../../utils/ticketBoard';
 import { useTheme } from '../../hooks/useTheme.jsx';
-
-const APP_RELEASE_TAG = typeof __APP_RELEASE_TAG__ !== 'undefined' ? __APP_RELEASE_TAG__ : 'v1.0.15';
 
 async function playBeep() {
   try {
@@ -22,10 +35,14 @@ async function playBeep() {
     oscillator.frequency.value = 880;
     gain.gain.setValueAtTime(0.1, context.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.16);
-    oscillator.connect(gain); gain.connect(context.destination);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
     oscillator.onended = () => context.close();
-    oscillator.start(); oscillator.stop(context.currentTime + 0.16);
-  } catch { /* El navegador puede bloquear audio sin interacción. */ }
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.16);
+  } catch {
+    /* El navegador puede bloquear audio sin interacción. */
+  }
 }
 
 const triggerSystemTicketNotification = async (freshNotifications) => {
@@ -57,95 +74,17 @@ const triggerSystemTicketNotification = async (freshNotifications) => {
   }
 };
 
-const stamp = (date) => date ? new Date(date).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : 'Pendiente';
-
-function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, token }) {
-  return (
-    <article className="itz-card p-4 space-y-3">
-      <div className="flex justify-between items-center gap-2">
-        <b className="font-mono text-xs text-black bg-[#FFF9E6] border border-[#FCE48D] px-2.5 py-0.5 rounded-md">{ticket.folio}</b>
-        <span className="text-[10px] font-bold uppercase tracking-wider rounded-full px-2.5 py-1 bg-neutral-100 text-neutral-700">{ticketBoardLabel(ticket.estado)}</span>
-      </div>
-      <h3 className="font-extrabold text-sm text-black">{ticket.categoria_falla}</h3>
-      <p className="text-xs text-neutral-600 leading-relaxed">{ticket.descripcion_problema}</p>
-      <div className="grid grid-cols-2 text-[11px] gap-1.5 text-neutral-500 bg-[#F6F6F4] rounded-xl p-2.5">
-        <span>Solicita: <b className="text-black">{ticket.solicitante_nombre}</b></span>
-        <span>Creado: {stamp(ticket.created_at)}</span>
-        {!isPool && (
-          <>
-            <span>Abierto: {stamp(ticket.fecha_abierto)}</span>
-            <span>Iniciado: {stamp(ticket.fecha_inicio_atencion)}</span>
-          </>
-        )}
-      </div>
-      {isPool ? (
-        <button
-          onClick={() => onTake(ticket)}
-          className="itz-btn-gold w-full !py-2.5 !text-xs shadow-sm"
-        >
-          <UserRound className="w-4 h-4" />Abrir y tomar ticket
-        </button>
-      ) : (
-        <div className="space-y-2">
-          {['abierto', 'asignado'].includes(ticket.estado) && (
-            <button
-              onClick={() => onStart(ticket)}
-              className="itz-btn-dark w-full !py-2.5 !text-xs"
-            >
-              <Play className="w-4 h-4 text-[#FEC926]" />Iniciar ticket
-            </button>
-          )}
-          {onOpenEquipment && ticket.estado === 'en_proceso' && ticket.equipo_id && !ticket.mantenimiento_id && (
-            <button type="button" onClick={() => onOpenEquipment(ticket)} className="itz-btn-dark w-full !py-2.5 !text-xs !text-[#FEC926]">
-              Abrir equipo y registrar reporte
-            </button>
-          )}
-          {ticket.mantenimiento_id && (
-            <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">Reporte de mantenimiento vinculado</p>
-          )}
-          {ticket.estado === 'en_proceso' && (
-            <button
-              onClick={() => onFinish(ticket)}
-              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
-            >
-              Finalizar
-            </button>
-          )}
-          {ticket.estado === 'resuelto' && (
-            <span className="text-xs font-bold text-[#8A6500] bg-[#FFF9E6] border border-[#FCE48D] rounded-lg px-2.5 py-2 flex items-center gap-1.5">
-              <CheckCircle className="w-4 h-4" />Esperando confirmación del cliente
-            </span>
-          )}
-        </div>
-      )}
-    </article>
-  );
-}
-
-export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQrScanner, isNativeApp = false }) {
-  const [ticketCounts, setTicketCounts] = useState({activos:0,mios:0});
-
+export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQrScanner }) {
+  const [ticketCounts, setTicketCounts] = useState({ activos: 0, mios: 0 });
   const [tab, setTab] = useState('pool');
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [finish, setFinish] = useState(null);
-  const [confirming, setConfirming] = useState(false);
-  const [diagnostico, setDiagnostico] = useState('');
-  const [solucion, setSolucion] = useState('');
-  const [observaciones, setObservaciones] = useState('');
-  const [finishReminder, setFinishReminder] = useState(null);
-  const [equipmentTicket, setEquipmentTicket] = useState(null);
   const [unreadNotifs, setUnreadNotifs] = useState([]);
   const [alertNotifs, setAlertNotifs] = useState([]);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [baseInfo, setBaseInfo] = useState({ base_id: null, base_nombre: null });
   const [baseEquipos, setBaseEquipos] = useState([]);
   const [equiposLoading, setEquiposLoading] = useState(false);
   const [equiposSearch, setEquiposSearch] = useState('');
-  const [equiposMode, setEquiposMode] = useState('options'); // 'options' | 'lista'
   const [selectedEquipmentId, setSelectedEquipmentId] = useState(null);
-  const [qrNotice, setQrNotice] = useState('');
   const [scheduledMantenimientos, setScheduledMantenimientos] = useState([]);
   const [mantenimientosLoading, setMantenimientosLoading] = useState(false);
   const [mantenimientosSearch, setMantenimientosSearch] = useState('');
@@ -195,15 +134,15 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     }
   }, [token]);
 
-  const load = useCallback(async ({ silent = false } = {}) => {
+  const load = useCallback(async () => {
     if (!token) return;
-    if (!silent) setLoading(true);
     try {
-      const authHeaders = { Authorization: `Bearer ${token}` };
-      const countsRes = await fetch('/api/mesa/resumen', {headers:authHeaders});
-      if(countsRes.ok)setTicketCounts(await countsRes.json());
-    } finally {
-      if (!silent) setLoading(false);
+      const countsRes = await fetch('/api/mesa/resumen', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (countsRes.ok) setTicketCounts(await countsRes.json());
+    } catch {
+      // Ignorar errores temporales al consultar contadores.
     }
   }, [token]);
 
@@ -223,7 +162,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
 
       if (fresh.length > 0) {
         setAlertNotifs(unread);
-        load({ silent: true });
+        load();
         if (!window.SistemaQrAndroid) playBeep();
         navigator.vibrate?.([250, 120, 250]);
         triggerSystemTicketNotification(fresh);
@@ -255,12 +194,12 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     checkNotifications();
 
     const pollId = setInterval(() => {
-      load({ silent: true });
+      load();
       checkNotifications();
     }, 15000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
-        load({ silent: true });
+        load();
         checkNotifications();
       }
     };
@@ -270,7 +209,7 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
       clearInterval(pollId);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [token, load, checkNotifications]);
+  }, [token, load, loadBaseEquipos, loadScheduledMantenimientos, checkNotifications]);
 
   useEffect(() => {
     const handleUnlock = async () => {
@@ -309,8 +248,10 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     }
   };
 
-  const handleViewInPool = async () => {
-    setTab(alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'mine' : 'pool');
+  const markNotificationsRead = async (switchToTickets = false) => {
+    if (switchToTickets) {
+      setTab(alertNotifs.some((n) => n.tipo === 'ticket_asignado') ? 'mine' : 'pool');
+    }
     setAlertNotifs([]);
     setUnreadNotifs([]);
     try {
@@ -321,26 +262,18 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     } catch {
       // El estado local ya se limpió; el siguiente sondeo sincroniza.
     }
-    load({ silent: true });
+    load();
   };
 
-  const headers = { Authorization: `Bearer ${token}` };
-  const request = async (url, method = 'PUT', body) => {
-    setError('');
-    const response = await fetch(url, {
-      method,
-      headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'No fue posible actualizar el ticket');
-    await load();
-    return data;
+  const handleBellClick = async () => {
+    if (showActivateBtn) {
+      await enableAlertsAndSound();
+    }
+    if (unreadNotifs.length > 0) {
+      await markNotificationsRead(true);
+    }
   };
-  const take = async (ticket) => { try { await request(`/api/tickets/${ticket.id}/tomar`); setTab('mine'); } catch (e) { setError(e.message); } };
-  const start = async (ticket) => { try { await request(`/api/tickets/${ticket.id}/iniciar`); } catch (e) { setError(e.message); } };
-  const complete = async () => { try { await request(`/api/tickets/${finish.id}/finalizar`, 'POST', { diagnostico, solucion, observaciones }); setFinish(null); setConfirming(false); setDiagnostico(''); setSolucion(''); setObservaciones(''); } catch (e) { setError(e.message); setConfirming(false); } };
-  const closeFinish = () => { setFinish(null); setConfirming(false); };
+
   const handleLogout = useCallback(() => {
     try {
       window.SistemaQrAndroid?.stopBackgroundTicketPolling?.();
@@ -350,12 +283,33 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
     onLogout?.();
   }, [onLogout]);
 
-  if (equipmentTicket) return <ScanResultView equipmentId={equipmentTicket.equipo_id} ticketId={equipmentTicket.id} ticketFolio={equipmentTicket.folio} token={token} currentUser={currentUser} onLogout={handleLogout} onBack={() => { setEquipmentTicket(null); load(); }} />;
-  if (selectedEquipmentId) return <ScanResultView equipmentId={selectedEquipmentId} token={token} currentUser={currentUser} onLogout={handleLogout} onBack={() => { setSelectedEquipmentId(null); loadBaseEquipos({ silent: true }); }} />;
-  if (!token) return <div className="min-h-screen grid place-items-center bg-black text-white"><Wrench className="w-12 h-12 text-[#FEC926]" /></div>;
+  if (selectedEquipmentId) {
+    return (
+      <ScanResultView
+        equipmentId={selectedEquipmentId}
+        token={token}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+        onBack={() => {
+          setSelectedEquipmentId(null);
+          loadBaseEquipos({ silent: true });
+        }}
+      />
+    );
+  }
+
+  if (!token) {
+    return (
+      <div className="min-h-dvh grid place-items-center bg-[#111112] text-white">
+        <Wrench className="h-9 w-9 text-[#FEC926]" aria-hidden="true" />
+      </div>
+    );
+  }
 
   const showActivateBtn = !audioUnlocked || (!isNativeAndroid && notifPermission === 'default');
   const alertFolios = alertNotifs.map((n) => n.folio).filter(Boolean);
+  const hasAssignedAlert = alertNotifs.some((n) => n.tipo === 'ticket_asignado');
+
   const filteredBaseEquipos = baseEquipos.filter((eq) => {
     const term = equiposSearch.trim().toLowerCase();
     if (!term) return true;
@@ -367,467 +321,586 @@ export default function TechnicianPortal({ token, currentUser, onLogout, onOpenQ
   const filteredMantenimientos = scheduledMantenimientos.filter((m) => {
     const term = mantenimientosSearch.trim().toLowerCase();
     if (!term) return true;
-    return [m.hostname, m.serial, m.marca, m.modelo, m.equipo_personal_asignado, m.equipo_area, m.tecnico_nombre, m.tipo_mantenimiento]
+    return [
+      m.hostname,
+      m.serial,
+      m.marca,
+      m.modelo,
+      m.equipo_personal_asignado,
+      m.equipo_area,
+      m.tecnico_nombre,
+      m.tipo_mantenimiento,
+    ]
       .filter(Boolean)
       .some((val) => String(val).toLowerCase().includes(term));
   });
 
-  const activeSectionMeta = {
-    pool: { label: 'Mesa de trabajo', count: ticketCounts.activos, icon: Ticket },
-    mine: { label: 'Mis tickets', count: ticketCounts.mios, icon: Wrench },
-    equipos: { label: 'Equipos de Cómputo', count: baseEquipos.length, icon: Laptop },
-    mantenimientos: { label: 'Mantenimientos Programados', count: scheduledMantenimientos.length, icon: Calendar },
-  }[tab] || { label: 'Mesa de trabajo', count: ticketCounts.activos, icon: Ticket };
+  const navItems = [
+    { id: 'pool', label: 'Mesa de trabajo', shortLabel: 'Mesa', count: ticketCounts.activos, icon: Inbox },
+    { id: 'mine', label: 'Mis tickets', shortLabel: 'Mis tickets', count: ticketCounts.mios, icon: UserCheck },
+    { id: 'equipos', label: 'Equipos', shortLabel: 'Equipos', count: baseEquipos.length, icon: Monitor },
+    { id: 'mantenimientos', label: 'Mantenimientos', shortLabel: 'Agenda', count: scheduledMantenimientos.length, icon: CalendarClock },
+  ];
 
-  const handleOpenEquipmentQr = () => {
-    setQrNotice('');
-    if (onOpenQrScanner) {
-      onOpenQrScanner();
-      return;
-    }
-    setQrNotice('El escáner de cámara está disponible en la app móvil. Usa "Ver lista" para abrir un equipo.');
-  };
-
-  const selectMenuTab = (nextTab) => {
+  const selectTab = (nextTab) => {
     setTab(nextTab);
     if (nextTab === 'equipos') {
-      setQrNotice('');
       loadBaseEquipos({ silent: true });
     } else if (nextTab === 'mantenimientos') {
       loadScheduledMantenimientos({ silent: true });
     }
-    setMenuOpen(false);
   };
 
-  return <div className="min-h-screen bg-[#F6F6F4] dark:bg-neutral-950 pb-28 text-black dark:text-neutral-100">
-    {/* Menú de hamburguesa lateral */}
-    {menuOpen && (
-      <div className="fixed inset-0 z-50 flex">
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-          onClick={() => setMenuOpen(false)}
-          aria-hidden="true"
-        />
-        <aside className="relative z-10 w-72 max-w-[85vw] bg-black text-white h-full flex flex-col justify-between shadow-2xl border-r border-[#FEC926]/30">
-          <div>
-            <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ItzLogo variant="isologo-amarillo" className="h-8 w-auto shrink-0" alt="ITZ Oil & Gas" />
-                <div className="min-w-0">
-                  <p className="font-bold text-sm truncate">{currentUser?.nombre || 'Técnico TI'}</p>
-                  <p className="text-[11px] text-[#FEC926] font-mono truncate">
-                    {baseInfo.base_nombre ? `Base: ${baseInfo.base_nombre}` : 'Mesa de Ayuda'}
-                  </p>
-                </div>
+  const bellTitle = unreadNotifs.length > 0
+    ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'} · Ver tickets`
+    : 'Activar alertas y sonido';
+
+  return (
+    <div className={`client-portal-shell min-h-dvh text-stone-900 dark:text-neutral-100 ${onOpenQrScanner ? 'pb-24' : 'pb-8'}`}>
+      <a
+        href="#tech-main-content"
+        className="sr-only z-50 rounded bg-[#FEC926] px-3 py-2 text-sm font-semibold text-neutral-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Saltar al contenido
+      </a>
+
+      {/* Barra superior plana y arquitectónica */}
+      <header className="client-portal-nav sticky top-0 z-30 border-b border-white/10 text-white">
+        <div className="mx-auto flex h-14 w-full max-w-[1800px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6 xl:px-8">
+          <div className="flex min-w-0 items-center gap-4 xl:gap-6">
+            {/* Identidad */}
+            <div className="flex min-w-0 shrink-0 items-center gap-2.5 sm:gap-3">
+              <ItzLogo variant="blanco" className="h-7 w-auto sm:h-8" alt="ITZ Oil & Gas" />
+              <span className="h-5 w-px shrink-0 bg-white/15" aria-hidden="true" />
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="whitespace-nowrap text-[13px] font-semibold tracking-tight text-white sm:text-sm">
+                  Mesa de Ayuda
+                </span>
+                {baseInfo.base_nombre && (
+                  <span className="hidden items-center gap-1 whitespace-nowrap text-xs font-normal text-neutral-400 sm:inline-flex xl:hidden 2xl:inline-flex">
+                    <MapPin className="h-3 w-3 shrink-0 text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                    {baseInfo.base_nombre}
+                  </span>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setMenuOpen(false)}
-                aria-label="Cerrar menú"
-                className="p-2 rounded-lg text-neutral-400 hover:text-white hover:bg-neutral-800"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
 
-            <nav className="p-3 space-y-1.5 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => selectMenuTab('pool')}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
-                  tab === 'pool' ? 'bg-[#e6b520] text-black' : 'text-neutral-300 hover:bg-neutral-800'
-                }`}
-              >
-                <span className="flex items-center gap-2.5"><Ticket className="w-4 h-4" />Mesa de trabajo</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{ticketCounts.activos}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => selectMenuTab('mine')}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
-                  tab === 'mine' ? 'bg-[#e6b520] text-black' : 'text-neutral-300 hover:bg-neutral-800'
-                }`}
-              >
-                <span className="flex items-center gap-2.5"><Wrench className="w-4 h-4" />Mis tickets</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{ticketCounts.mios}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => selectMenuTab('equipos')}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
-                  tab === 'equipos' ? 'bg-[#e6b520] text-black' : 'text-neutral-300 hover:bg-neutral-800'
-                }`}
-              >
-                <span className="flex items-center gap-2.5"><Laptop className="w-4 h-4" />Equipos de Cómputo</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{baseEquipos.length}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => selectMenuTab('mantenimientos')}
-                className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl transition ${
-                  tab === 'mantenimientos' ? 'bg-[#e6b520] text-black' : 'text-neutral-300 hover:bg-neutral-800'
-                }`}
-              >
-                <span className="flex items-center gap-2.5"><Calendar className="w-4 h-4" />Mantenimientos</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] bg-black/20">{scheduledMantenimientos.length}</span>
-              </button>
-
-              {onOpenQrScanner && (
-                <button
-                  type="button"
-                  onClick={() => { setMenuOpen(false); onOpenQrScanner(); }}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-amber-300 hover:bg-neutral-800 transition"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Escanear QR</span>
-                </button>
-              )}
+            {/* Navegación directa por pestañas en línea (solo desde xl >= 1280px para evitar choques) */}
+            <nav
+              aria-label="Secciones del portal técnico"
+              className="hidden h-14 shrink-0 items-stretch gap-1 xl:flex"
+            >
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = tab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => selectTab(item.id)}
+                    className={`relative inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap px-3 text-[13px] transition-colors ${
+                      isActive
+                        ? 'font-semibold text-white'
+                        : 'font-normal text-neutral-400 hover:text-neutral-200'
+                    }`}
+                  >
+                    <Icon
+                      className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#FEC926]' : 'text-neutral-500'}`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span>{item.label}</span>
+                    {item.count > 0 && (
+                      <span
+                        className={`font-mono text-[11px] tabular-nums ${
+                          isActive ? 'text-[#FEC926]' : 'text-neutral-500'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                    {isActive && (
+                      <span
+                        className="absolute inset-x-3 bottom-0 h-[2px] bg-[#FEC926]"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </nav>
           </div>
 
-          <div className="p-3 border-t border-neutral-800 flex items-center gap-2">
+          {/* Acciones discretas y usuario */}
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            {(unreadNotifs.length > 0 || showActivateBtn) && (
+              <button
+                type="button"
+                onClick={handleBellClick}
+                aria-label={bellTitle}
+                title={bellTitle}
+                className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-neutral-300 transition-colors hover:bg-white/[0.08] hover:text-white sm:h-9 sm:w-9"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+                {unreadNotifs.length > 0 && (
+                  <span
+                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#FEC926] sm:right-2 sm:top-2"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={toggleTheme}
               aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
               title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-              className="p-2.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-amber-300 transition"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-white sm:h-9 sm:w-9"
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
             </button>
+
+            <span className="mx-1.5 hidden h-4 w-px bg-white/15 md:block" aria-hidden="true" />
+
+            <span className="hidden max-w-[160px] truncate pr-1 text-xs font-medium text-neutral-300 md:block 2xl:max-w-[230px]">
+              {currentUser?.nombre || 'Personal de TI'}
+            </span>
+
             <button
               type="button"
               onClick={handleLogout}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-red-900/90 hover:bg-red-800 text-white text-xs font-bold transition"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-red-500/15 hover:text-red-300 sm:h-9 sm:w-9"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Cerrar sesión</span>
+              <LogOut className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-        </aside>
-      </div>
-    )}
+        </div>
 
-    <header className="sticky top-0 z-30 bg-black text-white border-b-[3px] border-[#FEC926] shadow-md">
-      <div className="max-w-2xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-        <div className="flex gap-2.5 items-center min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label="Abrir menú"
-            className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FEC926] transition shrink-0 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <ItzLogo variant="blanco" className="h-8 shrink-0" alt="ITZ Oil & Gas" />
-          <div className="h-6 w-px bg-white/15 shrink-0 hidden sm:block" />
-          <div className="min-w-0 flex-1">
-            <h1 className="font-extrabold text-sm sm:text-base leading-snug tracking-tight break-words">Mesa de Ayuda · Técnico</h1>
-            <p className="text-xs font-semibold text-[#FEC926] break-words">
-              {currentUser?.nombre || 'Personal de TI'}
-              {baseInfo.base_nombre ? ` · ${baseInfo.base_nombre}` : ''}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <button type="button" onClick={() => { load(); loadBaseEquipos({ silent: true }); loadScheduledMantenimientos({ silent: true }); checkNotifications(); }} aria-label="Actualizar" className="p-2.5 bg-white/10 hover:bg-white/20 rounded-xl transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"><RefreshCw className="w-4 h-4" /></button>
-          <button type="button" onClick={handleLogout} aria-label="Cerrar sesión" className="p-2.5 bg-red-600/90 hover:bg-red-600 rounded-xl transition focus-visible:ring-2 focus-visible:ring-white outline-none"><LogOut className="w-4 h-4" /></button>
-        </div>
-      </div>
-    </header>
-    <div className="bg-[#FFF9E6] border-b border-[#FCE48D]">
-      <div className="max-w-2xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-bold text-[#8A6500]"><Bell className="w-4 h-4" />{unreadNotifs.length > 0 ? `${unreadNotifs.length} alerta${unreadNotifs.length === 1 ? '' : 's'} nueva${unreadNotifs.length === 1 ? '' : 's'}` : 'Sin alertas nuevas'}</span>
-        <div className="flex flex-wrap items-center gap-2">
-          {showActivateBtn && <button type="button" onClick={enableAlertsAndSound} className="rounded-lg bg-black hover:bg-neutral-800 px-2.5 py-1.5 font-bold text-[#FEC926] transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none">Activar alertas y sonido</button>}
-          <span className="font-mono font-semibold text-neutral-600">{APP_RELEASE_TAG}</span>
-        </div>
-      </div>
-    </div>
-    <div className="max-w-2xl mx-auto px-4 pt-4">
-      <div className="flex items-center justify-between gap-3 px-4 py-3 itz-card">
-        <div className="flex items-center gap-2.5 min-w-0">
-          {React.createElement(activeSectionMeta.icon, { className: 'w-4 h-4 text-[#8A6500] shrink-0' })}
-          <span className="font-extrabold text-sm text-black truncate">{activeSectionMeta.label}</span>
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D]">
-            {activeSectionMeta.count}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black hover:bg-neutral-800 text-xs font-bold text-[#FEC926] transition shrink-0"
+        {/* Barra de navegación secundaria (< 1280px): 4 columnas visibles en móvil y fila horizontal en sm–lg */}
+        <nav
+          aria-label="Secciones del portal técnico"
+          className="border-t border-white/10 bg-[#171719] xl:hidden"
         >
-          <Menu className="w-3.5 h-3.5" />
-          <span>Secciones</span>
-        </button>
-      </div>
-    </div>
-    <main className="max-w-2xl mx-auto p-4 space-y-3">
-      {alertNotifs.length > 0 && (<div role="alert" className="rounded-2xl border-2 border-[#FEC926] bg-[#FFF9E6] p-3.5 shadow-md flex items-center justify-between gap-3"><div className="flex items-center gap-2.5 min-w-0"><div className="p-2 rounded-xl bg-black text-[#FEC926] shrink-0"><BellRing className="w-4 h-4" /></div><div className="min-w-0"><p className="text-xs font-extrabold text-black">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ticket asignado' : 'Nuevo ticket recibido'}</p><p className="text-[11px] text-[#8A6500] font-semibold truncate">{alertFolios.length ? `Folio${alertFolios.length > 1 ? 's' : ''}: ${alertFolios.join(', ')}` : 'Hay tickets nuevos esperando en Pool.'}</p></div></div><button type="button" onClick={handleViewInPool} className="shrink-0 px-3.5 py-2 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-black text-xs font-extrabold transition">{alertNotifs.some(n => n.tipo === 'ticket_asignado') ? 'Ver mis tickets' : 'Ver en Pool'}</button></div>)}
-      {error && <p role="alert" className="bg-red-50 border border-red-200 text-red-700 font-medium rounded-xl p-3 text-xs">{error}</p>}
-
-      {tab === 'equipos' ? (
-        <div className="space-y-3">
-          <div className="itz-card p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="p-2 rounded-xl bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] shrink-0">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-black truncate">
-                  Equipos de Cómputo · {baseInfo.base_nombre || 'Sin base asignada'}
-                </p>
-                <p className="text-[11px] text-neutral-500">
-                  {baseEquipos.length} equipo{baseEquipos.length === 1 ? '' : 's'} disponible{baseEquipos.length === 1 ? '' : 's'} en tu base
-                </p>
-              </div>
-            </div>
-            {equiposMode === 'lista' && (
-              <button
-                type="button"
-                onClick={() => setEquiposMode('options')}
-                className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-xs font-bold text-neutral-700 transition"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Opciones</span>
-              </button>
-            )}
+          <div className="mx-auto grid w-full max-w-[1800px] grid-cols-4 sm:flex sm:items-stretch sm:gap-1 sm:px-5 lg:px-6">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-label={`${item.label}${item.count > 0 ? ` (${item.count})` : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => selectTab(item.id)}
+                  className={`relative flex min-h-[48px] cursor-pointer flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[11px] transition-colors sm:min-h-[44px] sm:flex-row sm:gap-1.5 sm:whitespace-nowrap sm:px-3 sm:py-0 sm:text-xs ${
+                    isActive
+                      ? 'font-semibold text-white'
+                      : 'font-normal text-neutral-400 hover:text-neutral-200'
+                  }`}
+                >
+                  <span className="relative inline-flex items-center justify-center">
+                    <Icon
+                      className={`h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5 ${isActive ? 'text-[#FEC926]' : 'text-neutral-500'}`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </span>
+                  <span className="flex max-w-full items-baseline gap-1 truncate">
+                    <span className="truncate sm:hidden">{item.shortLabel}</span>
+                    <span className="hidden sm:inline">{item.label}</span>
+                    {item.count > 0 && (
+                      <span
+                        className={`font-mono text-[10px] tabular-nums sm:text-[11px] ${
+                          isActive ? 'text-[#FEC926]' : 'text-neutral-500'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                  </span>
+                  {isActive && (
+                    <span
+                      className="absolute inset-x-2 bottom-0 h-[2px] bg-[#FEC926] sm:inset-x-3"
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
+        </nav>
+      </header>
 
-          {equiposMode === 'options' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* Franja discreta en línea solo cuando llegan alertas nuevas */}
+      {alertNotifs.length > 0 && (
+        <div
+          role="alert"
+          className="border-b border-amber-200/80 bg-[#FFFDF4] dark:border-amber-500/20 dark:bg-[#19160E]"
+        >
+          <div className="mx-auto flex w-full max-w-[1800px] flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 text-xs sm:px-5 lg:px-6 xl:px-8">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D99B00] dark:bg-[#FEC926]" aria-hidden="true" />
+              <p className="min-w-0 truncate text-stone-800 dark:text-neutral-200">
+                <span className="font-semibold">
+                  {hasAssignedAlert ? 'Ticket asignado' : 'Nuevo ticket'}
+                </span>
+                {alertFolios.length > 0 && (
+                  <span className="ml-2 hidden font-mono text-[11px] text-stone-600 dark:text-neutral-400 sm:inline">
+                    {alertFolios.join(', ')}
+                  </span>
+                )}
+                {alertFolios.length > 0 && (
+                  <span className="ml-1.5 font-mono text-[11px] text-stone-600 dark:text-neutral-400 sm:hidden">
+                    ({alertFolios.length})
+                  </span>
+                )}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => { setEquiposMode('lista'); setQrNotice(''); }}
-                className="itz-card hover:border-[#FEC926] p-5 text-left transition space-y-2 group"
+                onClick={() => markNotificationsRead(true)}
+                className="cursor-pointer whitespace-nowrap font-semibold text-[#855C00] underline decoration-[#855C00]/40 underline-offset-4 transition-colors hover:text-stone-950 dark:text-[#FEC926] dark:decoration-[#FEC926]/40 dark:hover:text-amber-200"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] flex items-center justify-center group-hover:scale-105 transition">
-                  <List className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-black">Ver lista</h2>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Explorar equipos de cómputo asignados a tu base y abrir su ficha.
-                  </p>
-                </div>
+                {hasAssignedAlert ? 'Ver mis tickets' : 'Ver mesa'}
               </button>
-
               <button
                 type="button"
-                onClick={handleOpenEquipmentQr}
-                className="itz-card hover:border-[#FEC926] p-5 text-left transition space-y-2 group"
+                onClick={() => markNotificationsRead(false)}
+                aria-label="Descartar aviso"
+                title="Descartar aviso"
+                className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-stone-500 transition-colors hover:bg-black/5 hover:text-stone-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
               >
-                <div className="w-10 h-10 rounded-xl bg-black text-[#FEC926] flex items-center justify-center group-hover:scale-105 transition">
-                  <QrCode className="w-5 h-5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-black">Escanear QR</h2>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Abrir el escáner para entrar directo con la etiqueta QR del equipo.
-                  </p>
-                </div>
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="relative">
-                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
+          </div>
+        </div>
+      )}
+
+      <main
+        id="tech-main-content"
+        className="mx-auto w-full max-w-[1800px] px-3 py-3 sm:px-5 sm:py-4 lg:px-6 xl:px-8 xl:py-5"
+      >
+        {tab === 'equipos' ? (
+          <section className="client-portal-reveal overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+            <header className="flex flex-col gap-3 border-b border-stone-200 px-5 py-4 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h1 className="text-base font-semibold tracking-tight text-stone-950 dark:text-white">
+                  Equipos de cómputo
+                </h1>
+                <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                  {filteredBaseEquipos.length}
+                  {baseInfo.base_nombre ? ` · ${baseInfo.base_nombre}` : ''}
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative w-full sm:w-72">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" aria-hidden="true" />
+                  <input
+                    type="search"
+                    aria-label="Buscar equipos"
+                    value={equiposSearch}
+                    onChange={(e) => setEquiposSearch(e.target.value)}
+                    placeholder="Buscar hostname, serie o usuario..."
+                    className="w-full rounded-md border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-sm text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-900 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:focus:border-[#FEC926]"
+                  />
+                </div>
+                {onOpenQrScanner && (
+                  <button
+                    type="button"
+                    onClick={onOpenQrScanner}
+                    className="client-action inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md bg-[#111112] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-stone-800 dark:bg-[#FEC926] dark:text-neutral-950 dark:hover:bg-[#eab515]"
+                  >
+                    <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Escanear QR</span>
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {equiposLoading ? (
+              <div className="px-5 py-10 text-center text-sm text-stone-500 dark:text-neutral-400">
+                Cargando equipos…
+              </div>
+            ) : filteredBaseEquipos.length === 0 ? (
+              <div className="px-5 py-12 text-center text-sm text-stone-500 dark:text-neutral-400">
+                {baseInfo.base_id === null && currentUser?.role === 'tecnico'
+                  ? 'Tu usuario aún no tiene una base asignada.'
+                  : 'No hay equipos que coincidan con la búsqueda.'}
+              </div>
+            ) : (
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-stone-200 bg-stone-50/70 text-xs font-medium text-stone-500 dark:border-neutral-800 dark:bg-white/[0.02] dark:text-neutral-400">
+                        <th className="px-5 py-2.5 font-medium">Equipo</th>
+                        <th className="px-4 py-2.5 font-medium">Serie</th>
+                        <th className="px-4 py-2.5 font-medium">Modelo</th>
+                        <th className="px-4 py-2.5 font-medium">Asignado</th>
+                        <th className="px-4 py-2.5 font-medium">Estado</th>
+                        <th className="w-10 px-4 py-2.5"><span className="sr-only">Abrir</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                      {filteredBaseEquipos.map((eq) => (
+                        <tr
+                          key={eq.id}
+                          onClick={() => setSelectedEquipmentId(eq.id)}
+                          className="cursor-pointer transition-colors hover:bg-stone-50 dark:hover:bg-white/[0.03]"
+                        >
+                          <td className="whitespace-nowrap px-5 py-3 font-medium text-stone-950 dark:text-white">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedEquipmentId(eq.id);
+                              }}
+                              className="cursor-pointer text-left hover:underline"
+                            >
+                              {eq.hostname || eq.modelo || `Equipo #${eq.id}`}
+                            </button>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-stone-600 dark:text-neutral-400">
+                            {eq.serial || 'Sin serie'}
+                          </td>
+                          <td className="px-4 py-3 text-stone-700 dark:text-neutral-300">
+                            {[eq.marca, eq.modelo].filter(Boolean).join(' ') || '—'}
+                          </td>
+                          <td className="px-4 py-3 text-stone-700 dark:text-neutral-300">
+                            <span>{eq.empleado_nombre || eq.personal_asignado || 'Resguardo'}</span>
+                            {eq.area && <span className="text-stone-400 dark:text-neutral-500"> · {eq.area}</span>}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-700 dark:text-neutral-300">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
+                              {eq.estado_nombre || 'Activo'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right text-stone-400">
+                            <ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <ul className="divide-y divide-stone-100 dark:divide-neutral-800 md:hidden">
+                  {filteredBaseEquipos.map((eq) => (
+                    <li key={eq.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedEquipmentId(eq.id)}
+                        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-stone-50 dark:hover:bg-white/[0.03]"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-semibold text-stone-950 dark:text-white">
+                              {eq.hostname || eq.modelo || `Equipo #${eq.id}`}
+                            </span>
+                            <span className="shrink-0 text-xs text-stone-500 dark:text-neutral-400">
+                              · {eq.estado_nombre || 'Activo'}
+                            </span>
+                          </div>
+                          <p className="truncate font-mono text-xs text-stone-500 dark:text-neutral-400">
+                            {eq.serial || 'Sin serie'} · {[eq.marca, eq.modelo].filter(Boolean).join(' ')}
+                          </p>
+                          <p className="truncate text-xs text-stone-600 dark:text-neutral-300">
+                            {eq.empleado_nombre || eq.personal_asignado || 'Resguardo'}
+                            {eq.area ? ` · ${eq.area}` : ''}
+                          </p>
+                        </div>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        ) : tab === 'mantenimientos' ? (
+          <section className="client-portal-reveal overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+            <header className="flex flex-col gap-3 border-b border-stone-200 px-5 py-4 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h1 className="text-base font-semibold tracking-tight text-stone-950 dark:text-white">
+                  Mantenimientos programados
+                </h1>
+                <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                  {filteredMantenimientos.length}
+                </span>
+              </div>
+
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400" aria-hidden="true" />
                 <input
-                  type="text"
-                  value={equiposSearch}
-                  onChange={(e) => setEquiposSearch(e.target.value)}
-                  placeholder="Buscar por hostname, serial, marca, usuario..."
-                  className="itz-input !pl-10 !text-xs font-medium"
+                  type="search"
+                  aria-label="Buscar mantenimientos"
+                  value={mantenimientosSearch}
+                  onChange={(e) => setMantenimientosSearch(e.target.value)}
+                  placeholder="Buscar equipo, serie o área..."
+                  className="w-full rounded-md border border-stone-300 bg-white py-1.5 pl-8 pr-3 text-sm text-stone-900 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-900 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:focus:border-[#FEC926]"
                 />
               </div>
+            </header>
 
-              {equiposLoading ? (
-                <p className="text-sm text-neutral-500">Cargando equipos de tu base…</p>
-              ) : filteredBaseEquipos.length === 0 ? (
-                <div className="itz-card p-8 text-center text-sm text-neutral-500">
-                  {baseInfo.base_id === null && currentUser?.role === 'tecnico'
-                    ? 'Tu usuario aún no tiene una base asignada.'
-                    : 'No se encontraron equipos de cómputo en tu base.'}
+            {mantenimientosLoading ? (
+              <div className="px-5 py-10 text-center text-sm text-stone-500 dark:text-neutral-400">
+                Cargando mantenimientos…
+              </div>
+            ) : filteredMantenimientos.length === 0 ? (
+              <div className="px-5 py-12 text-center text-sm text-stone-500 dark:text-neutral-400">
+                No hay mantenimientos programados pendientes.
+              </div>
+            ) : (
+              <>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-stone-200 bg-stone-50/70 text-xs font-medium text-stone-500 dark:border-neutral-800 dark:bg-white/[0.02] dark:text-neutral-400">
+                        <th className="px-5 py-2.5 font-medium">Fecha</th>
+                        <th className="px-4 py-2.5 font-medium">Equipo</th>
+                        <th className="px-4 py-2.5 font-medium">Tipo</th>
+                        <th className="px-4 py-2.5 font-medium">Responsable</th>
+                        <th className="px-4 py-2.5 font-medium">Técnico</th>
+                        <th className="w-10 px-4 py-2.5"><span className="sr-only">Abrir</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                      {filteredMantenimientos.map((m) => {
+                        const fecha = m.fecha_programada
+                          ? new Date(m.fecha_programada).toLocaleDateString('es-MX', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : 'Sin fecha';
+                        return (
+                          <tr
+                            key={m.id}
+                            onClick={() => m.equipo_id && setSelectedEquipmentId(m.equipo_id)}
+                            className="cursor-pointer transition-colors hover:bg-stone-50 dark:hover:bg-white/[0.03]"
+                          >
+                            <td className="whitespace-nowrap px-5 py-3 text-xs font-medium tabular-nums text-stone-700 dark:text-neutral-300">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                                {fecha}
+                                {m.turno && <span className="text-stone-400 dark:text-neutral-500"> · {m.turno}</span>}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (m.equipo_id) setSelectedEquipmentId(m.equipo_id);
+                                }}
+                                className="cursor-pointer text-left font-medium text-stone-950 hover:underline dark:text-white"
+                              >
+                                {m.hostname || m.modelo || `Equipo #${m.equipo_id}`}
+                              </button>
+                              <div className="font-mono text-xs text-stone-500 dark:text-neutral-400">
+                                {m.serial || 'Sin serie'} · {[m.marca, m.modelo].filter(Boolean).join(' ')}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 capitalize text-stone-700 dark:text-neutral-300">
+                              {m.tipo_mantenimiento || 'Preventivo'}
+                            </td>
+                            <td className="px-4 py-3 text-stone-700 dark:text-neutral-300">
+                              {m.equipo_personal_asignado || 'Resguardo'}
+                              {m.equipo_area && <span className="text-stone-400 dark:text-neutral-500"> · {m.equipo_area}</span>}
+                            </td>
+                            <td className="px-4 py-3 text-stone-600 dark:text-neutral-400">
+                              {m.tecnico_nombre || 'Sin asignar'}
+                            </td>
+                            <td className="px-4 py-3 text-right text-stone-400">
+                              <ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {filteredBaseEquipos.map((eq) => (
-                    <button
-                      key={eq.id}
-                      type="button"
-                      onClick={() => setSelectedEquipmentId(eq.id)}
-                      className="w-full text-left itz-card hover:border-[#FEC926] p-4 transition flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-bold text-sm text-black truncate">
-                            {eq.hostname || eq.modelo || `Equipo #${eq.id}`}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D]">
-                            {eq.estado_nombre || 'Activo'}
-                          </span>
-                        </div>
-                        <p className="text-xs text-neutral-500 font-mono truncate">
-                          S/N: {eq.serial || 'Sin serie'} · {eq.marca || ''} {eq.modelo || ''}
-                        </p>
-                        <p className="text-[11px] text-neutral-500 truncate">
-                          Asignado: <b>{eq.empleado_nombre || eq.personal_asignado || 'Resguardo'}</b>
-                          {eq.area ? ` · ${eq.area}` : ''}
-                        </p>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
 
-          {qrNotice && (
-            <div className="rounded-xl bg-[#FFF9E6] border border-[#FCE48D] p-3 text-xs font-semibold text-[#8A6500]">
-              {qrNotice}
-            </div>
-          )}
-        </div>
-      ) : tab === 'mantenimientos' ? (
-        <div className="space-y-3">
-          <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
-            <input
-              type="text"
-              value={mantenimientosSearch}
-              onChange={(e) => setMantenimientosSearch(e.target.value)}
-              placeholder="Buscar programado por equipo, serial, área o técnico..."
-              className="itz-input !pl-10 !text-xs font-medium"
-            />
+                <ul className="divide-y divide-stone-100 dark:divide-neutral-800 md:hidden">
+                  {filteredMantenimientos.map((m) => {
+                    const fecha = m.fecha_programada
+                      ? new Date(m.fecha_programada).toLocaleDateString('es-MX', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : 'Sin fecha';
+                    return (
+                      <li key={m.id}>
+                        <button
+                          type="button"
+                          onClick={() => m.equipo_id && setSelectedEquipmentId(m.equipo_id)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-stone-50 dark:hover:bg-white/[0.03]"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-baseline gap-2">
+                              <span className="truncate text-sm font-semibold text-stone-950 dark:text-white">
+                                {m.hostname || m.modelo || `Equipo #${m.equipo_id}`}
+                              </span>
+                              <span className="text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                                {fecha}{m.turno ? ` · ${m.turno}` : ''}
+                              </span>
+                            </div>
+                            <p className="truncate font-mono text-xs text-stone-500 dark:text-neutral-400">
+                              {m.serial || 'Sin serie'} · {[m.marca, m.modelo].filter(Boolean).join(' ')}
+                            </p>
+                            <p className="truncate text-xs text-stone-600 dark:text-neutral-300">
+                              {m.equipo_personal_asignado || 'Resguardo'}
+                              {m.equipo_area ? ` · ${m.equipo_area}` : ''}
+                            </p>
+                          </div>
+                          <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </section>
+        ) : (
+          <HelpdeskBoard
+            key={tab}
+            token={token}
+            currentUser={currentUser}
+            onlyAssigned={tab === 'mine'}
+            embedded
+            title={tab === 'mine' ? 'Mis tickets' : 'Mesa de trabajo'}
+          />
+        )}
+      </main>
+
+      {onOpenQrScanner && (
+        <nav
+          aria-label="Escáner QR"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-neutral-800 dark:bg-[#141416]"
+        >
+          <div className="relative mx-auto flex h-16 max-w-md items-center justify-center text-xs font-semibold">
+            <button
+              type="button"
+              onClick={onOpenQrScanner}
+              aria-label="Escanear código QR"
+              className="absolute -top-6 left-1/2 flex h-14 w-14 -translate-x-1/2 cursor-pointer flex-col items-center justify-center rounded-full border-4 border-white bg-[#FEC926] text-neutral-950 transition-colors hover:bg-[#eab515] dark:border-[#141416]"
+            >
+              <QrCode className="h-5 w-5" aria-hidden="true" />
+              <span className="text-[10px] font-bold">QR</span>
+            </button>
           </div>
-
-          {mantenimientosLoading ? (
-            <p className="text-sm text-neutral-500">Cargando mantenimientos programados…</p>
-          ) : filteredMantenimientos.length === 0 ? (
-            <div className="itz-card p-8 text-center text-sm text-neutral-500">
-              No hay mantenimientos programados pendientes.
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredMantenimientos.map((m) => {
-                const fecha = m.fecha_programada
-                  ? new Date(m.fecha_programada).toLocaleDateString('es-MX', {
-                      day: '2-digit',
-                      month: 'short',
-                      year: 'numeric',
-                    })
-                  : 'Sin fecha';
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => m.equipo_id && setSelectedEquipmentId(m.equipo_id)}
-                    className="w-full text-left itz-card hover:border-[#FEC926] p-4 transition flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-bold text-sm text-black truncate">
-                          {m.hostname || m.modelo || `Equipo #${m.equipo_id}`}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFF9E6] text-[#8A6500] border border-[#FCE48D] capitalize">
-                          {m.tipo_mantenimiento || 'Preventivo'}
-                        </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-neutral-100 text-neutral-700">
-                          <Clock className="w-3 h-3" />
-                          {fecha}{m.turno ? ` · ${m.turno}` : ''}
-                        </span>
-                      </div>
-                      <p className="text-xs text-neutral-500 font-mono truncate">
-                        S/N: {m.serial || 'Sin serie'} · {m.marca || ''} {m.modelo || ''}
-                      </p>
-                      <p className="text-[11px] text-neutral-500 truncate">
-                        Responsable: <b>{m.equipo_personal_asignado || 'Resguardo'}</b>
-                        {m.equipo_area ? ` · ${m.equipo_area}` : ''}
-                        {m.tecnico_nombre ? ` · Técnico: ${m.tecnico_nombre}` : ''}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-neutral-400 shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      ) : (
-        <HelpdeskBoard key={tab} token={token} currentUser={currentUser} onlyAssigned={tab === 'mine'} />
+        </nav>
       )}
-    </main>
-    {onOpenQrScanner && (
-      <nav aria-label="Escáner QR" className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E5E2] bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-        <div className="relative max-w-2xl mx-auto flex items-center justify-center h-16 text-xs font-bold">
-          <button type="button" onClick={onOpenQrScanner} aria-label="Escanear código QR" className="absolute left-1/2 -translate-x-1/2 -top-6 flex h-16 w-16 flex-col items-center justify-center rounded-full border-4 border-white bg-[#FEC926] hover:bg-[#E5B217] text-black shadow-xl transition focus-visible:ring-2 focus-visible:ring-black outline-none"><QrCode className="w-5 h-5" /><span className="text-[10px] font-extrabold">QR</span></button>
-        </div>
-      </nav>
-    )}
-    {finishReminder && (
-      <Modal
-        isOpen={Boolean(finishReminder)}
-        onClose={() => setFinishReminder(null)}
-        titleId="tech-report-reminder-title"
-        overlayClassName="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm p-4 flex items-center justify-center animate-fade-in"
-        className="bg-white max-w-sm w-full rounded-3xl border border-[#E5E5E2] border-t-[4px] border-t-[#FEC926] p-6 text-center space-y-4 shadow-2xl"
-      >
-        <div className="w-14 h-14 rounded-2xl bg-[#FFF9E6] border border-[#FCE48D] flex items-center justify-center mx-auto">
-          <AlertTriangle className="w-7 h-7 text-[#8A6500]" />
-        </div>
-        <h2 id="tech-report-reminder-title" className="font-extrabold text-black">Antes de finalizar</h2>
-        <p className="text-sm font-semibold text-neutral-700">Recuerde levantar su reporte al finalizar escaneando el QR del equipo.</p>
-        <p className="text-xs text-neutral-500">El reporte documenta el trabajo realizado y queda vinculado al equipo correcto.</p>
-        <div className="grid gap-2">
-          <button type="button" onClick={() => { setFinishReminder(null); onOpenQrScanner?.(); }} className="itz-btn-gold w-full">Escanear QR ahora</button>
-          <button type="button" onClick={() => { setFinish(finishReminder); setFinishReminder(null); setConfirming(false); }} className="itz-btn-dark w-full">Ya levanté el reporte</button>
-          <button type="button" onClick={() => setFinishReminder(null)} className="itz-btn-outline w-full">Volver al ticket</button>
-        </div>
-      </Modal>
-    )}
-    {finish && (
-      <Modal
-        isOpen={Boolean(finish)}
-        onClose={closeFinish}
-        titleId="tech-finish-title"
-        overlayClassName="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm p-4 flex items-center justify-center animate-fade-in"
-        className="bg-white max-w-md w-full rounded-3xl border border-[#E5E5E2] border-t-[4px] border-t-[#FEC926] p-6 space-y-3 shadow-2xl"
-      >
-        <h2 id="tech-finish-title" className="font-extrabold text-black">Diagnóstico y solución</h2>
-        <div className="rounded-xl bg-[#F6F6F4] border border-[#E5E5E2] p-3 text-xs text-neutral-700 space-y-1"><p><b>Cliente:</b> {finish.solicitante_nombre || 'No indicado'}</p><p><b>Falla:</b> {finish.categoria_falla || 'No indicada'}</p><p className="whitespace-pre-wrap"><b>Descripción:</b> {finish.descripcion_problema || 'No indicada'}</p></div>
-        <p className="text-xs text-neutral-500">Fecha de finalización: {new Date().toLocaleDateString('es-MX')}</p>
-        <textarea rows="3" value={diagnostico} onChange={(e) => setDiagnostico(e.target.value)} placeholder="Diagnóstico *" className="itz-input !py-2.5" />
-        <textarea rows="3" value={solucion} onChange={(e) => setSolucion(e.target.value)} placeholder="Solución *" className="itz-input !py-2.5" />
-        <textarea rows="2" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} placeholder="Observaciones" className="itz-input !py-2.5" />
-        <div className="flex gap-2.5">
-          <button type="button" onClick={closeFinish} className="itz-btn-outline flex-1">Cancelar</button>
-          <button type="button" disabled={!diagnostico.trim() || !solucion.trim()} onClick={() => setConfirming(true)} className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold transition">Finalizar ticket</button>
-        </div>
-      </Modal>
-    )}
-    {confirming && (
-      <Modal
-        isOpen={confirming}
-        onClose={() => setConfirming(false)}
-        titleId="tech-confirm-title"
-        overlayClassName="fixed inset-0 z-[60] bg-black/65 backdrop-blur-sm p-4 flex items-center justify-center animate-fade-in"
-        className="bg-white max-w-sm w-full rounded-3xl border border-[#E5E5E2] border-t-[4px] border-t-emerald-500 p-6 text-center space-y-4 shadow-2xl"
-      >
-        <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center mx-auto">
-          <CheckCircle className="w-8 h-8 text-emerald-600" />
-        </div>
-        <h2 id="tech-confirm-title" className="font-extrabold text-black">¿Finalizar ticket?</h2>
-        <p className="text-sm text-neutral-600">El diagnóstico y la solución se enviarán al cliente para que confirme el cierre.</p>
-        <div className="flex gap-2.5">
-          <button type="button" onClick={() => setConfirming(false)} className="itz-btn-outline flex-1">Revisar</button>
-          <button type="button" onClick={complete} className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">Sí, finalizar</button>
-        </div>
-      </Modal>
-    )}
-  </div>;
+    </div>
+  );
 }

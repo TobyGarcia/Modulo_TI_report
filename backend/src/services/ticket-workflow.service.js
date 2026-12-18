@@ -166,7 +166,7 @@ async function assign(user, id, targetId, reason, dbPool = pool) {
     if (!target) throw fail(400, 'Responsable inactivo o sin permisos TI.');
     const reassign = ticket.tecnico_id && Number(ticket.tecnico_id) !== Number(target.id);
     if (Number(ticket.tecnico_id) === Number(target.id)) return ticket;
-    if (reassign) reason = text(reason, 'Motivo de reasignación', 5, 1000);
+    if (reassign && reason) reason = text(reason, 'Motivo', 1, 1000);
     await db.query(`UPDATE tickets_mantenimiento SET tecnico_id=$2,tecnico_nombre=$3,
       estado=CASE WHEN estado IN ('nuevo','pendiente_aprobacion','abierto') THEN 'asignado' ELSE estado END,
       fecha_asignado=COALESCE(fecha_asignado,now()),fecha_abierto=COALESCE(fecha_abierto,now()),updated_at=now() WHERE id=$1`, [id, target.id, target.nombre]);
