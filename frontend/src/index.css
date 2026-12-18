@@ -107,9 +107,134 @@
     overflow-wrap: anywhere;
   }
 
+  /* Contenedor adaptativo del tablero (1, 2 o 3 paneles según ancho real disponible junto a la sidebar) */
+  .helpdesk-shell {
+    container-type: inline-size;
+    container-name: helpdesk;
+  }
+
+  .helpdesk-frame {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .helpdesk-queue {
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .helpdesk-queue[data-mobile-hidden="true"] {
+    display: none;
+  }
+
+  .helpdesk-mobile-back {
+    display: inline-flex;
+  }
+
+  .helpdesk-empty-desktop {
+    display: none;
+  }
+
+  .helpdesk-detail-split {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .helpdesk-props {
+    width: 100%;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .helpdesk-props-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 1.5rem;
+  }
+
+  @container helpdesk (min-width: 560px) and (max-width: 1119px) {
+    .helpdesk-props-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      row-gap: 0.25rem;
+    }
+
+    .helpdesk-props-list > * {
+      border-top-width: 0;
+    }
+  }
+
+  @container helpdesk (min-width: 720px) and (max-width: 1119px) {
+    .helpdesk-props-list {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container helpdesk (min-width: 840px) {
+    .helpdesk-frame {
+      flex-direction: row;
+      min-height: calc(100dvh - 104px);
+    }
+
+    .helpdesk-queue {
+      display: flex !important;
+      width: 300px;
+      position: sticky;
+      top: 4.5rem;
+      align-self: flex-start;
+      max-height: calc(100dvh - 5.5rem);
+      border-right: 1px solid var(--border-subtle);
+    }
+
+    .helpdesk-mobile-back {
+      display: none !important;
+    }
+
+    .helpdesk-empty-desktop {
+      display: flex;
+    }
+  }
+
+  @container helpdesk (min-width: 1120px) {
+    .helpdesk-queue {
+      width: 312px;
+    }
+
+    .helpdesk-detail-split {
+      flex-direction: row;
+    }
+
+    .helpdesk-props {
+      width: 272px;
+      position: sticky;
+      top: 4.5rem;
+      align-self: flex-start;
+      max-height: calc(100dvh - 5.5rem);
+      overflow-y: auto;
+      border-top: 0;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    .helpdesk-props-list {
+      display: block;
+    }
+  }
+
+  @container helpdesk (min-width: 1400px) {
+    .helpdesk-queue {
+      width: 336px;
+    }
+
+    .helpdesk-props {
+      width: 296px;
+    }
+  }
+
   /* Contenedor adaptativo del documento de ticket (responde al ancho real del panel, no solo del viewport) */
   .ticket-canvas {
     container-type: inline-size;
+    container-name: canvas;
   }
 
   .ticket-form-2col {
@@ -137,7 +262,7 @@
     text-align: left;
   }
 
-  @container (min-width: 520px) {
+  @container canvas (min-width: 500px) {
     .ticket-form-2col {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -147,7 +272,7 @@
     }
   }
 
-  @container (min-width: 540px) {
+  @container canvas (min-width: 520px) {
     .ticket-rating-grid {
       grid-template-columns: repeat(5, minmax(0, 1fr));
     }

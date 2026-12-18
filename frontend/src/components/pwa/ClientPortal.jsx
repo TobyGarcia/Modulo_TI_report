@@ -1,27 +1,150 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import MicrosoftSignInButton from '../MicrosoftSignInButton';
 import HelpdeskBoard from '../HelpdeskBoard';
-import { toApiUrl } from '../../utils/apiBaseUrl';
-import { LogOut } from 'lucide-react';
+import PortalShell from './PortalShell';
 import ItzLogo from '../ui/ItzLogo';
-export default function ClientPortal({ onBackRole }) {
-  const [session,setSession] = useState(()=>{ try { return JSON.parse(localStorage.getItem('cliente_pin_session')||'null'); } catch { return null; } });
-  const [error,setError] = useState('');
-  const logout = () => { localStorage.removeItem('cliente_pin_session');setSession(null); };
-  useEffect(()=>{
-    if(!session?.token) return;
-    const validate = async()=>{
+import { toApiUrl } from '../../utils/apiBaseUrl';
+import { Inbox, PlusCircle, ShieldCheck } from 'lucide-react';
+
+export default function ClientPortal({ onBackRole, onAdminAccess }) {
+  const [session, setSession] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  const [error, setError] = useState('');
+  const [section, setSection] = useState('nueva'); // 'nueva' | 'solicitudes'
+  const [boardInstance, setBoardInstance] = useState(0);
+  const [activeTicketCount, setActiveTicketCount] = useState(0);
+
+  const logout = useCallback(() => {
+    localStorage.removeItem('cliente_pin_session');
+    setSession(null);
+  }, []);
+
+  useEffect(() => {
+    if (!session?.token) return undefined;
+    const validate = async () => {
       try {
-        const res = await fetch(toApiUrl('/api/auth/me'),{headers:{Authorization:`Bearer ${session.token}`},cache:'no-store'});
-        if([401,403].includes(res.status)){logout();setError('Tu sesión expiró o sus permisos cambiaron. Vuelve a ingresar.');}
-      } catch { /* Each operation also validates the current account on the server. */ }
+        const res = await fetch(toApiUrl('/api/auth/me'), {
+          headers: { Authorization: `Bearer ${session.token}` },
+          cache: 'no-store',
+        });
+        if ([401, 403].includes(res.status)) {
+          logout();
+          setError('Tu sesión expiró o sus permisos cambiaron. Vuelve a ingresar.');
+        }
+      } catch {
+        /* Each operation also validates the current account on the server. */
+      }
     };
-    validate(); const timer=setInterval(validate,30000); return ()=>clearInterval(timer);
-  },[session?.token]);
-  return <div className="client-portal-shell min-h-[100dvh] text-slate-900 dark:bg-neutral-950 dark:text-white">
-    <a href="#main-content" className="sr-only z-50 rounded bg-amber-400 px-3 py-2 font-semibold text-amber-950 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Saltar al contenido</a>
-    <header className="client-portal-nav sticky top-0 z-30 border-b border-white/10 text-white"><div className="client-nav-inner mx-auto flex h-14 w-full max-w-[1800px] items-center justify-between gap-4 px-4 md:px-6 lg:px-8"><div className="flex min-w-0 items-center gap-3"><ItzLogo variant="blanco" className="h-7 w-auto sm:h-8" alt="ITZ Oil & Gas" /><span className="h-5 w-px shrink-0 bg-white/15" aria-hidden="true" /><div className="min-w-0 leading-tight"><b className="block truncate text-sm md:text-base">Mesa de ayuda</b><span className="block truncate text-[10px] uppercase tracking-[0.16em] text-neutral-400">Soporte TI</span></div></div><div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">{session?.user?.nombre&&<div className="min-w-0 max-w-[46vw] text-right"><span className="block truncate text-xs font-semibold sm:text-sm">{session.user.nombre}</span><span className="block truncate text-[10px] text-neutral-400">{session.user.puesto || 'Sin cargo'}</span></div>}{session?<button type="button" onClick={logout} className="client-action inline-flex h-9 w-9 items-center justify-center rounded-md text-neutral-400 hover:bg-red-500/15 hover:text-red-300" aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut aria-hidden="true" className="h-4 w-4" /></button>:<button type="button" onClick={onBackRole} className="client-action rounded-md border border-neutral-600 px-3 py-1.5 text-xs font-semibold hover:bg-neutral-800">Acceso TI</button>}</div></div></header>
-    {error&&<p role="alert" aria-live="assertive" className="client-portal-reveal mx-auto max-w-[1800px] px-4 pt-4 text-sm font-medium text-red-700 md:px-6 lg:px-8">{error}</p>}
-    <main id="main-content" className="w-full">{session?.token?<HelpdeskBoard token={session.token} currentUser={session.user}/>:<section className="client-card-hover client-portal-reveal mx-auto mt-12 max-w-md rounded-xl border border-stone-200 bg-white p-7 shadow-sm dark:border-neutral-800 dark:bg-[#141416]"><div className="mb-5"><ItzLogo variant="principal" className="h-10 w-auto dark:hidden" alt="ITZ Oil & Gas" /><ItzLogo variant="blanco" className="hidden h-10 w-auto dark:block" alt="ITZ Oil & Gas" /></div><h1 className="text-2xl font-bold tracking-tight">Solicitar soporte</h1><p className="mt-2 text-sm leading-6 text-slate-600 dark:text-neutral-300">Entra con Microsoft para crear y consultar tickets.</p><div className="mt-6"><MicrosoftSignInButton returnTo="/aplicacion" /></div></section>}</main>
-  </div>;
+    validate();
+    const timer = setInterval(validate, 30000);
+    return () => clearInterval(timer);
+  }, [session?.token, logout]);
+
+  const handleSelectSection = (nextSection) => {
+    setSection(nextSection);
+    setBoardInstance((n) => n + 1);
+  };
+
+  const handleCreatingChange = useCallback((isCreating) => {
+    setSection(isCreating ? 'nueva' : 'solicitudes');
+  }, []);
+
+  if (!session?.token) {
+    const staffAction = onBackRole || onAdminAccess;
+    return (
+      <div className="client-portal-shell flex min-h-dvh flex-col items-center justify-center px-4 py-10 text-stone-900 dark:text-neutral-100">
+        <main
+          id="main-content"
+          className="client-portal-reveal w-full max-w-md rounded-lg border border-stone-200 bg-white p-7 dark:border-neutral-800 dark:bg-[#141416] sm:p-8"
+        >
+          <div className="mb-6 flex items-center justify-between border-b border-stone-200 pb-5 dark:border-neutral-800">
+            <div>
+              <ItzLogo variant="principal" className="h-8 w-auto dark:hidden" alt="ITZ Oil & Gas" />
+              <ItzLogo variant="blanco" className="hidden h-8 w-auto dark:block" alt="ITZ Oil & Gas" />
+            </div>
+            <span className="text-xs font-medium text-stone-500 dark:text-neutral-400">Soporte TI</span>
+          </div>
+
+          <h1 className="text-xl font-semibold tracking-tight text-stone-950 dark:text-white">
+            Mesa de Ayuda
+          </h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-stone-600 dark:text-neutral-400">
+            Ingresa con tu cuenta corporativa de Microsoft para crear solicitudes y consultar su seguimiento.
+          </p>
+
+          {error && (
+            <p
+              role="alert"
+              aria-live="assertive"
+              className="mt-4 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300"
+            >
+              {error}
+            </p>
+          )}
+
+          <div className="mt-6">
+            <MicrosoftSignInButton returnTo="/aplicacion" />
+          </div>
+
+          {staffAction && (
+            <div className="mt-6 border-t border-stone-200 pt-4 text-center dark:border-neutral-800">
+              <button
+                type="button"
+                onClick={staffAction}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-500 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Acceso personal TI</span>
+              </button>
+            </div>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  const navItems = [
+    { id: 'nueva', label: 'Nueva solicitud', shortLabel: 'Nueva', icon: PlusCircle },
+    { id: 'solicitudes', label: 'Mis solicitudes', shortLabel: 'Solicitudes', count: activeTicketCount, icon: Inbox },
+  ];
+
+  return (
+    <PortalShell
+      portalLabel="Mesa de Ayuda"
+      portalSubtitle="Soporte TI"
+      navItems={navItems}
+      activeId={section}
+      onSelect={handleSelectSection}
+      userName={session.user?.nombre || 'Colaborador'}
+      userSubtitle={session.user?.puesto || session.user?.area || 'Empleado'}
+      onLogout={logout}
+      topNotice={
+        error ? (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="border-b border-red-200 bg-red-50 px-4 py-2 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-200"
+          >
+            <div className="mx-auto max-w-[1680px]">{error}</div>
+          </div>
+        ) : null
+      }
+    >
+      <HelpdeskBoard
+        key={`client-${boardInstance}`}
+        token={session.token}
+        currentUser={session.user}
+        embedded
+        title="Mis solicitudes"
+        initialCreating={section === 'nueva'}
+        onCreatingChange={handleCreatingChange}
+        onTicketsCountChange={setActiveTicketCount}
+      />
+    </PortalShell>
+  );
 }
