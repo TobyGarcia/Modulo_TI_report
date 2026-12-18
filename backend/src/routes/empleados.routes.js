@@ -5,6 +5,11 @@ const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { buildEmployeesWorkbook } = require('../services/excel.service');
+const {
+  COMPANY_ALIAS_FALLBACKS,
+  cleanupDuplicateThreeLetterCompanies,
+  cleanupDuplicateEmployees
+} = require('../services/employee-dedup.service');
 
 const router = express.Router();
 const ACCESS_ROLES = ['cliente', 'tecnico', 'supervisor', 'admin'];
@@ -98,30 +103,6 @@ const uploadCsv = multer({
     callback(valid ? null : new Error('Sólo se permiten archivos .csv'), valid);
   }
 });
-
-const COMPANY_ALIAS_FALLBACKS = {
-  agr: 'AGROKOOL',
-  agrokool: 'AGROKOOL',
-  aqr: 'AQUARIO TRANSPORTES ESPECIALIZADOS',
-  aquario: 'AQUARIO TRANSPORTES ESPECIALIZADOS',
-  'aquario transportes especializados': 'AQUARIO TRANSPORTES ESPECIALIZADOS',
-  'aqurio transportes especializados': 'AQUARIO TRANSPORTES ESPECIALIZADOS',
-  asp: 'ASPROMEX',
-  aspromex: 'ASPROMEX',
-  bal: 'BALAM INSPECCIONES',
-  blm: 'BALAM INSPECCIONES',
-  'balam inspecciones': 'BALAM INSPECCIONES',
-  itz: 'ITZ OIL & GAS',
-  'itz oil & gas': 'ITZ OIL & GAS',
-  itzamna: 'ITZ OIL & GAS',
-  'itzamna oil & gas': 'ITZ OIL & GAS',
-  mos: 'MCCLICK OILFIELD SERVICES',
-  macclick: 'MCCLICK OILFIELD SERVICES',
-  mcclick: 'MCCLICK OILFIELD SERVICES',
-  'macclick oilfield services': 'MCCLICK OILFIELD SERVICES',
-  'mcclick oilfield servicies': 'MCCLICK OILFIELD SERVICES',
-  'mcclick oilfield services': 'MCCLICK OILFIELD SERVICES'
-};
 
 async function getCompanyForEmployee(companyName) {
   const requestedName = (companyName || '').trim() || 'ITZ OIL & GAS';
@@ -379,10 +360,16 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
   let updated = 0;
   let unchanged = 0;
   let skipped = 0;
+  let mergedDuplicates = 0;
+  let removedCompanies = 0;
   const registros = [];
 
   try {
-    if (mode === 'commit') await client.query('BEGIN');
+    if (mode === 'commit') {
+      await client.query('BEGIN');
+      removedCompanies = await cleanupDuplicateThreeLetterCompanies(client);
+      mergedDuplicates = await cleanupDuplicateEmployees(client);
+    }
 
     const existingResult = await client.query(
       'SELECT id, nombre, email, no_empleado, estado FROM empleados ORDER BY id ASC'
@@ -517,8 +504,12 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
           matched = candidates[0];
         } else if (candidates.length > 1) {
           const activeCandidates = candidates.filter(c => c.estado !== 'inactivo');
+          const distinctNoEmp = new Set(candidates.map(c => normalizePersonKey(c.no_empleado)).filter(Boolean));
+          const distinctEmail = new Set(candidates.map(c => String(c.email || '').trim().toLowerCase()).filter(Boolean));
           if (activeCandidates.length === 1) {
             matched = activeCandidates[0];
+          } else if (distinctNoEmp.size <= 1 && distinctEmail.size <= 1) {
+            matched = activeCandidates[0] || candidates[0];
           } else {
             ambiguous = true;
           }
@@ -693,11 +684,35 @@ router.post('/import-csv', authenticateToken, authorizeRoles('admin'), uploadCsv
       actualizados: updated,
       sin_cambios: unchanged,
       omitidos: skipped,
+      duplicados_eliminados: mergedDuplicates,
+      empresas_duplicadas_eliminadas: removedCompanies,
       registros
     });
   } catch (err) {
     if (mode === 'commit') await client.query('ROLLBACK');
     res.status(400).json({ error: err.message || 'No fue posible importar el CSV' });
+  } finally {
+    client.release();
+  }
+});
+
+// Limpiar empleados duplicados y empresas duplicadas de 3 letras
+router.post('/limpiar-duplicados', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const empresasEliminadas = await cleanupDuplicateThreeLetterCompanies(client);
+    const duplicadosEliminados = await cleanupDuplicateEmployees(client);
+    await client.query('COMMIT');
+    res.json({
+      message: 'Limpieza de duplicados completada',
+      duplicados_eliminados: duplicadosEliminados,
+      empresas_duplicadas_eliminadas: empresasEliminadas
+    });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error('Error al limpiar duplicados:', err);
+    res.status(500).json({ error: err.message || 'No fue posible limpiar los duplicados' });
   } finally {
     client.release();
   }

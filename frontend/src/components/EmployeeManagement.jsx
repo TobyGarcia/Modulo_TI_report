@@ -38,6 +38,8 @@ export default function EmployeeManagement({ token, currentUser }) {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
+  const [cleaningDuplicates, setCleaningDuplicates] = useState(false);
+  const [cleanupMessage, setCleanupMessage] = useState('');
   const hasLoaded = useRef(false);
 
   const fetchEmployees = async (query = '') => {
@@ -236,6 +238,29 @@ export default function EmployeeManagement({ token, currentUser }) {
     } catch { alert('No fue posible copiar el PIN'); }
   };
 
+  const handleCleanDuplicates = async () => {
+    setCleaningDuplicates(true);
+    setExportError('');
+    setCleanupMessage('');
+    try {
+      const res = await fetch('/api/empleados/limpiar-duplicados', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No fue posible limpiar los duplicados');
+      setCleanupMessage(
+        `Limpieza completada: ${data.duplicados_eliminados || 0} empleado(s) duplicado(s) fusionados y ${data.empresas_duplicadas_eliminadas || 0} empresa(s) de 3 letras eliminadas.`
+      );
+      fetchEmployees(search);
+      fetchCatalogs();
+    } catch (err) {
+      setExportError(err.message);
+    } finally {
+      setCleaningDuplicates(false);
+    }
+  };
+
   return (
     <div className="w-full p-4 sm:p-6 space-y-5">
       {/* Encabezado */}
@@ -259,6 +284,15 @@ export default function EmployeeManagement({ token, currentUser }) {
           >
             <Download className={`w-4 h-4 ${exporting ? 'animate-pulse' : ''}`} />
             <span>{exporting ? 'Exportando…' : 'Exportar Excel'}</span>
+          </button>}
+          {currentUser?.role === 'admin' && <button
+            onClick={handleCleanDuplicates}
+            disabled={cleaningDuplicates}
+            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 disabled:opacity-60 rounded-xl border border-rose-200 dark:border-rose-800 transition"
+            title="Fusionar empleados duplicados y eliminar empresas duplicadas de 3 letras"
+          >
+            <Trash2 className={`w-4 h-4 ${cleaningDuplicates ? 'animate-pulse' : ''}`} />
+            <span>{cleaningDuplicates ? 'Limpiando…' : 'Limpiar duplicados'}</span>
           </button>}
           <button
             onClick={() => setIsImportModalOpen(true)}
@@ -300,6 +334,7 @@ export default function EmployeeManagement({ token, currentUser }) {
         </button>
       </div>
       {exportError && <p role="alert" className="text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg px-3 py-2">{exportError}</p>}
+      {cleanupMessage && <p role="status" className="text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg px-3 py-2">{cleanupMessage}</p>}
 
       {/* Tabla Principal */}
       <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">

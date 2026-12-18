@@ -332,6 +332,12 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
               <p className="text-xs text-gray-600 dark:text-neutral-400">
                 Nuevos: <strong>{result.creados}</strong> · Correos actualizados: <strong>{result.actualizados}</strong> · Sin cambios:{' '}
                 <strong>{result.sin_cambios}</strong> · Omitidos: <strong>{result.omitidos}</strong>
+                {(result.duplicados_eliminados > 0 || result.empresas_duplicadas_eliminadas > 0) && (
+                  <>
+                    {' '}· Duplicados fusionados: <strong>{result.duplicados_eliminados || 0}</strong> · Empresas 3 letras eliminadas:{' '}
+                    <strong>{result.empresas_duplicadas_eliminadas || 0}</strong>
+                  </>
+                )}
               </p>
             </div>
 
