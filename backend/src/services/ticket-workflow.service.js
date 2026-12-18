@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const pool = require('../config/db');
 const { fail, UUID, directoryPerson, provisionPerson } = require('./entra-directory.service');
 const { createTicketReportPdf } = require('../utils/ticketReportPdf');
+const { archivePdfSafely } = require('./sharepoint-archive.service');
 const { validateTicketMotive } = require('../utils/ticketMotives');
 const staff = u => ['admin', 'supervisor', 'tecnico'].includes(u.role);
 const manager = u => ['admin', 'supervisor'].includes(u.role);
@@ -244,6 +245,14 @@ async function buildDocument(id, dbPool = pool, renderer = createTicketReportPdf
       const pdf = await renderer(printable, { allowUnrated: true });
       await db.query('INSERT INTO reportes_tickets(ticket_id,pdf) VALUES($1,$2)', [id, pdf]);
       await db.query("UPDATE tickets_mantenimiento SET documento_estado='listo',documento_error=NULL WHERE id=$1", [id]);
+      const safeFolio = String(ticket.folio || `TCK-${id}`).replace(/[^A-Za-z0-9_-]/g, '');
+      await archivePdfSafely({
+        category: '01_Tickets_Mesa_Ayuda',
+        date: ticket.fecha_resolucion || ticket.updated_at || new Date(),
+        filename: `${safeFolio}.pdf`,
+        pdfBuffer: pdf,
+        metadata: { folio: ticket.folio, empresa: ticket.empresa }
+      });
       return pdf;
     });
   } catch (error) {

@@ -35,6 +35,12 @@ services:
       AZURE_TENANT_DOMAIN: ${AZURE_TENANT_DOMAIN:-}
       AZURE_SCOPES: ${AZURE_SCOPES:-}
       AUTH_LOCAL_LOGIN_ENABLED: ${AUTH_LOCAL_LOGIN_ENABLED:-true}
+      SHAREPOINT_ENABLED: ${SHAREPOINT_ENABLED:-false}
+      SHAREPOINT_SITE_HOST: ${SHAREPOINT_SITE_HOST:-}
+      SHAREPOINT_SITE_PATH: ${SHAREPOINT_SITE_PATH:-}
+      SHAREPOINT_DRIVE_NAME: ${SHAREPOINT_DRIVE_NAME:-}
+      SHAREPOINT_ROOT_FOLDER: ${SHAREPOINT_ROOT_FOLDER:-}
+      SHAREPOINT_WEBHOOK_URL: ${SHAREPOINT_WEBHOOK_URL:-}
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health', r => { r.resume(); process.exit(r.statusCode === 200 ? 0 : 1); }).on('error', () => process.exit(1))"]
       interval: 30s

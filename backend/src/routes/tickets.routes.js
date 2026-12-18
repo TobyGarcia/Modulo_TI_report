@@ -6,6 +6,7 @@ const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 const { createTicketReportPdf } = require('../utils/ticketReportPdf');
+const { archivePdfSafely } = require('../services/sharepoint-archive.service');
 const { sendTransactionalEmail, getTicketEmailLogs } = require('../services/email.service');
 
 const router = express.Router();
@@ -48,6 +49,15 @@ async function saveRatedTicketReport(client, ticketId, replace = false) {
   } else {
     await client.query('INSERT INTO reportes_tickets (ticket_id, pdf) VALUES ($1, $2)', [ticketId, pdf]);
   }
+  const row = result.rows[0];
+  const safeFolio = String(row.folio || `TCK-${ticketId}`).replace(/[^A-Za-z0-9_-]/g, '');
+  await archivePdfSafely({
+    category: '02_Reportes_Mantenimiento',
+    date: row.fecha_resolucion || row.fecha_calificacion || new Date(),
+    filename: `${safeFolio}.pdf`,
+    pdfBuffer: pdf,
+    metadata: { folio: row.folio, empresa: row.empresa, base: row.base_nombre }
+  });
 }
 
 router.get('/reportes', authenticateToken, authorizeRoles('admin', 'supervisor'), async (_req, res) => {

@@ -75,6 +75,14 @@ function buildEc2EnvLines(config, { siteDomain } = {}) {
     `AZURE_TENANT_DOMAIN=${formatComposeEnvValue(config.AZURE_TENANT_DOMAIN || '')}`,
     `AZURE_SCOPES=${formatComposeEnvValue(config.AZURE_SCOPES || '')}`,
     `AUTH_LOCAL_LOGIN_ENABLED=${formatComposeEnvValue(config.AUTH_LOCAL_LOGIN_ENABLED ?? 'true')}`,
+    '',
+    '# SharePoint (Microsoft Graph / Power Automate)',
+    `SHAREPOINT_ENABLED=${formatComposeEnvValue(config.SHAREPOINT_ENABLED ?? 'false')}`,
+    `SHAREPOINT_SITE_HOST=${formatComposeEnvValue(config.SHAREPOINT_SITE_HOST || '')}`,
+    `SHAREPOINT_SITE_PATH=${formatComposeEnvValue(config.SHAREPOINT_SITE_PATH || '')}`,
+    `SHAREPOINT_DRIVE_NAME=${formatComposeEnvValue(config.SHAREPOINT_DRIVE_NAME || '')}`,
+    `SHAREPOINT_ROOT_FOLDER=${formatComposeEnvValue(config.SHAREPOINT_ROOT_FOLDER || '')}`,
+    `SHAREPOINT_WEBHOOK_URL=${formatComposeEnvValue(config.SHAREPOINT_WEBHOOK_URL || '')}`,
     ''
   ];
 
