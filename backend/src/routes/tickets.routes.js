@@ -17,7 +17,7 @@ router.use(async (req,res,next) => {
   if (req.method === 'POST' && req.path === '/') return authenticateToken(req,res,()=>authorizeRoles('cliente')(req,res,()=>res.status(409).json({ error: 'Crea la solicitud mediante /api/mesa/tickets.' })));
   if (!['POST','PUT','PATCH','DELETE'].includes(req.method)) return next();
   const match = req.path.match(/^\/(?:cliente\/|reportes\/)?(\d+)\//);
-  if (!match || req.path.endsWith('/mensajes')) return next();
+  if (!match) return next();
   const guard = async () => {
     if (req.user?.role === 'cliente' && !req.path.endsWith('/calificar')) return res.status(403).json({error:'No tienes permisos para realizar esta acción'});
     if (/\/(aprobar-asignar|rechazar)$/.test(req.path) && !['admin','supervisor'].includes(req.user?.role)) return res.status(403).json({error:'No tienes permisos para realizar esta acción'});
@@ -1005,8 +1005,8 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor'), async 
   }
 });
 
-// Cursor de mensajes visibles para avisos, incluso con el chat cerrado.
-router.get('/mensajes/avisos', authenticateToken, authorizeRoles('admin', 'supervisor', 'cliente'), async (req, res) => {
+/* chat endpoints removed */
+/* router.get('/mensajes/avisos', authenticateToken, authorizeRoles('admin', 'supervisor', 'cliente'), async (req, res) => {
   const raw = req.query.after;
   const after = raw === undefined ? null : Number(raw);
   if (after !== null && (!Number.isSafeInteger(after) || after < 0)) return res.status(400).json({ error: 'Cursor inválido' });
@@ -1023,8 +1023,9 @@ router.get('/mensajes/avisos', authenticateToken, authorizeRoles('admin', 'super
     console.error('Error al consultar avisos de mensajes:', err);
     res.status(500).json({ error: 'No fue posible consultar avisos de mensajes' });
   }
-});
+}); */
 
+/*
 async function canAccessMessages(user, ticketId) {
   if (['admin', 'supervisor'].includes(user.role)) {
     const result = await pool.query('SELECT id FROM tickets_mantenimiento WHERE id = $1', [ticketId]);
@@ -1058,6 +1059,7 @@ router.post('/:id/mensajes', authenticateToken, authorizeRoles('admin', 'supervi
   } catch (err) { console.error('Error al enviar mensaje:', err); res.status(500).json({ error: 'No fue posible enviar el mensaje' }); }
 });
 
+*/
 router.put('/:id/reasignar', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   const ticketId = Number(req.params.id), tecnicoId = Number(req.body?.tecnico_id);
   if (!Number.isInteger(ticketId) || ticketId <= 0 || !Number.isInteger(tecnicoId) || tecnicoId <= 0) return res.status(400).json({ error: 'Selecciona un técnico válido' });

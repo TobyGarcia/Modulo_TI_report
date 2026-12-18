@@ -151,7 +151,6 @@ async function detail(user, id, db = pool) {
   // Do not return private legacy bearer hashes or inventory secrets.
   const { cliente_token_hash, ...ticket } = t;
   ticket.eventos = (await db.query('SELECT id,tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id', [id])).rows;
-  ticket.mensajes = (await db.query('SELECT id,autor_nombre,autor_rol,contenido,created_at FROM mensajes_tickets WHERE ticket_id=$1 ORDER BY id', [id])).rows;
   ticket.tiene_pdf = (await db.query('SELECT ticket_id FROM reportes_tickets WHERE ticket_id=$1', [id])).rowCount > 0;
   return ticket;
 }

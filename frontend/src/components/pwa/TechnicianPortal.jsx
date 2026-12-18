@@ -4,7 +4,6 @@ import { AlertTriangle, ArrowLeft, Bell, BellRing, Calendar, CheckCircle, Chevro
 import ItzLogo from '../ui/ItzLogo';
 import ScanResultView from '../ScanResultView';
 import Modal from '../ui/Modal';
-import TicketChat from './TicketChat';
 import { unlockAudio } from '../../utils/voiceNotifier';
 import { toApiUrl } from '../../utils/apiBaseUrl';
 import { ticketBoardLabel } from '../../utils/ticketBoard';
@@ -79,7 +78,6 @@ function Card({ ticket, isPool, onTake, onStart, onFinish, onOpenEquipment, toke
           </>
         )}
       </div>
-      <TicketChat ticketId={ticket.id} folio={ticket.folio} token={token} />
       {isPool ? (
         <button
           onClick={() => onTake(ticket)}
