@@ -115,10 +115,12 @@ function PriorityIndicator({ prioridad, prefix = false }) {
   );
 }
 
-function RatingFaces({ value, onChange, legend }) {
+function RatingFaces({ value, onChange, legend, hideLegend = false }) {
   return (
     <fieldset className="space-y-2.5">
-      <legend className="text-sm font-semibold text-stone-900 dark:text-neutral-100">{legend}</legend>
+      <legend className={hideLegend ? 'sr-only' : 'text-sm font-semibold text-stone-900 dark:text-neutral-100'}>
+        {legend}
+      </legend>
       <div className="ticket-rating-grid" role="radiogroup" aria-label={legend}>
         {ratingOptions.map(option => {
           const active = String(value) === String(option.value);
@@ -206,6 +208,7 @@ export default function HelpdeskBoard({
     }
   });
   const [closure, setClosure] = useState({ diagnostico: '', solucion: '', observaciones: '', mantenimiento_id: '', calificacion: '' });
+  const [closureRatingEnabled, setClosureRatingEnabled] = useState(false);
   const [rating, setRating] = useState('');
   const [maintenanceEquipment, setMaintenanceEquipment] = useState(null);
   const [showStats, setShowStats] = useState(false);
@@ -305,6 +308,7 @@ export default function HelpdeskBoard({
     setJustification('');
     setNoEquipment(false);
     setClosure({ diagnostico: '', solucion: '', observaciones: '', mantenimiento_id: '', calificacion: '' });
+    setClosureRatingEnabled(false);
     setRating('');
     setAssignee('');
     try {
@@ -1182,7 +1186,11 @@ export default function HelpdeskBoard({
                       onSubmit={e => {
                         e.preventDefault();
                         run(async () => {
-                          const result = await action('cerrar', { ...closure, proyecto_nombre: projectName });
+                          const result = await action('cerrar', {
+                            ...closure,
+                            calificacion: closureRatingEnabled ? closure.calificacion : '',
+                            proyecto_nombre: projectName,
+                          });
                           setNotice(
                             result.documento_estado === 'listo'
                               ? 'Ticket cerrado. El PDF está listo para descargar.'
@@ -1251,15 +1259,53 @@ export default function HelpdeskBoard({
                         </label>
                       </div>
 
-                      <RatingFaces
-                        value={closure.calificacion}
-                        onChange={value => setClosure(c => ({ ...c, calificacion: value }))}
-                        legend="Calificación del cliente (opcional, si está presente)"
-                      />
+                      <div className="space-y-3">
+                        <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-3 select-none">
+                          <span className="relative inline-flex shrink-0 items-center">
+                            <input
+                              type="checkbox"
+                              role="switch"
+                              aria-checked={closureRatingEnabled}
+                              className="peer sr-only"
+                              checked={closureRatingEnabled}
+                              disabled={busy}
+                              onChange={e => {
+                                const checked = e.target.checked;
+                                setClosureRatingEnabled(checked);
+                                if (!checked) setClosure(c => ({ ...c, calificacion: '' }));
+                              }}
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="h-6 w-11 rounded-full bg-stone-300 transition-colors duration-150 peer-checked:bg-[#FEC926] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#c68a1d] peer-disabled:opacity-50 dark:bg-neutral-700"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-5 peer-checked:bg-neutral-950"
+                            />
+                          </span>
+                          <span className="text-sm font-medium text-stone-800 dark:text-neutral-200">
+                            Calificación del cliente (opcional, si está presente)
+                          </span>
+                        </label>
 
-                      <div className="space-y-1 text-xs text-stone-500 dark:text-neutral-400">
-                        <p>La calificación se registra junto con el cierre. Si el cliente no está presente, podrá responder después.</p>
-                        <p>Las evidencias, firmas y materiales del mantenimiento vinculado quedarán en la captura de cierre.</p>
+                        {closureRatingEnabled && (
+                          <div className="space-y-2">
+                            <RatingFaces
+                              value={closure.calificacion}
+                              onChange={value => setClosure(c => ({ ...c, calificacion: value }))}
+                              legend="Calificación del cliente (opcional, si está presente)"
+                              hideLegend
+                            />
+                            <p className="text-xs text-stone-500 dark:text-neutral-400">
+                              La calificación se registra junto con el cierre. Si el cliente no está presente, podrá responder después.
+                            </p>
+                          </div>
+                        )}
+
+                        <p className="text-xs text-stone-500 dark:text-neutral-400">
+                          Las evidencias, firmas y materiales del mantenimiento vinculado quedarán en la captura de cierre.
+                        </p>
                       </div>
 
                       <div className="flex justify-end pt-1">
