@@ -130,7 +130,7 @@ export default function HelpdeskBoard({ token, currentUser, onlyAssigned = false
   const participant = ticket && (Number(ticket.creador_id)===Number(currentUser.id) || Number(ticket.empleado_id)===Number(currentUser.empleado_id));
   const subject = form.para==='self' ? profile : selected;
   const subjectInitials = String(subject?.nombre || currentUser?.nombre || 'ITZ').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
-  return <div className="client-portal-reveal mx-auto w-full max-w-7xl space-y-6 p-4 text-slate-900 dark:text-neutral-100 md:p-6 lg:p-8">
+  return <div className="client-portal-reveal mx-auto w-full max-w-none space-y-6 p-4 text-slate-900 dark:text-neutral-100 md:p-6 lg:px-10 lg:py-8">
     <header className="flex flex-col gap-4 border-b border-slate-200 pb-5 dark:border-neutral-800 sm:flex-row sm:items-end sm:justify-between"><div className="space-y-1"><h1 className="text-2xl font-bold tracking-tight md:text-3xl">{isStaff?'Mesa de trabajo':'Mis solicitudes'}</h1><p className="text-sm text-slate-500 dark:text-neutral-400">Crea y consulta tus tickets.</p></div>
       <div className="flex flex-wrap gap-2"><button className={`${secondary} inline-flex min-h-10 items-center gap-2 bg-white dark:bg-neutral-950`} onClick={()=>run(refresh)} disabled={busy}><RefreshCw aria-hidden="true" className="h-4 w-4" />Actualizar</button><button className={`${button} inline-flex min-h-10 items-center gap-2`} onClick={()=>{setCreating(true);setTicket(null);active.current=null;setForm(newForm());setObservationsEnabled(false);setSelected(null);setQuery('');setResults([]);setError('');setNotice('');}}><Plus aria-hidden="true" className="h-4 w-4" />Nueva solicitud</button></div>
     </header>
