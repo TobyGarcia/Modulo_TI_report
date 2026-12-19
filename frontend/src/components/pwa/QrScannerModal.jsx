@@ -373,19 +373,23 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess, rawPayl
       onClose={handleClose}
       titleId="qr-scanner-modal-title"
       overlayClassName="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-sm sm:p-4 overflow-y-auto animate-fade-in"
-      className="w-full max-w-md h-[100dvh] sm:h-auto sm:max-h-[90dvh] overflow-y-auto bg-black text-white sm:rounded-3xl shadow-2xl sm:border border-white/15"
+      className="flex h-[100dvh] w-full max-w-[440px] flex-col overflow-hidden bg-[#111114] text-neutral-100 shadow-[0_28px_80px_-24px_rgba(0,0,0,0.9)] sm:h-auto sm:max-h-[90dvh] sm:rounded-xl sm:border sm:border-white/[0.12]"
     >
-      {/* Encabezado */}
-      <div className="flex items-center justify-between px-5 py-4 border-b-2 border-[#FEC926] bg-black">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#FEC926]/15 text-[#FEC926] border border-[#FEC926]/30">
-            <QrCode className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 id="qr-scanner-modal-title" className="text-sm font-extrabold tracking-tight text-white">
-              Escanear QR de Equipo
+      {/* Franja superior de marca */}
+      <div className="h-[2.5px] w-full shrink-0 bg-[#FEC926]" aria-hidden="true" />
+
+      {/* Encabezado limpio sin cajas de iconos */}
+      <div
+        style={{ colorScheme: 'dark' }}
+        className="flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <QrCode className="h-5 w-5 shrink-0 text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+          <div className="min-w-0">
+            <h2 id="qr-scanner-modal-title" className="truncate text-[15px] font-semibold tracking-tight text-white">
+              Escanear QR
             </h2>
-            <p className="text-[11px] text-neutral-400">
+            <p className="truncate text-xs text-neutral-400">
               Apunta la cámara a la etiqueta del equipo
             </p>
           </div>
@@ -394,31 +398,32 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess, rawPayl
           type="button"
           onClick={handleClose}
           aria-label="Cerrar escáner QR"
-          className="p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-white/10 transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
+          className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
         >
-          <X className="w-5 h-5" />
+          <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
 
-      {/* Área de cámara */}
-      <div className="p-4 space-y-4">
-        <div className="relative aspect-[4/3] w-full rounded-2xl overflow-hidden bg-black border border-slate-800 flex items-center justify-center">
+      {/* Área de visor óptico */}
+      <div style={{ colorScheme: 'dark' }} className="flex flex-1 flex-col justify-center gap-3.5 overflow-y-auto p-4 sm:p-5">
+        <div className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-lg border border-white/[0.09] bg-[#09090b]">
           <video
             ref={videoRef}
             playsInline
             muted
             autoPlay
-            className={`w-full h-full object-cover ${cameraState === 'active' ? 'opacity-100' : 'opacity-0'}`}
+            className={`h-full w-full object-cover ${cameraState === 'active' ? 'opacity-100' : 'opacity-0'}`}
           />
 
-          {/* Retícula / overlay de escaneo */}
+          {/* Retícula óptica de escaneo con haz animado */}
           {cameraState === 'active' && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="w-52 h-52 relative">
-                <span className="absolute top-0 left-0 w-7 h-7 border-t-4 border-l-4 border-[#FEC926] rounded-tl-xl" />
-                <span className="absolute top-0 right-0 w-7 h-7 border-t-4 border-r-4 border-[#FEC926] rounded-tr-xl" />
-                <span className="absolute bottom-0 left-0 w-7 h-7 border-b-4 border-l-4 border-[#FEC926] rounded-bl-xl" />
-                <span className="absolute bottom-0 right-0 w-7 h-7 border-b-4 border-r-4 border-[#FEC926] rounded-br-xl" />
+              <div className="relative h-52 w-52">
+                <span className="absolute left-0 top-0 h-6 w-6 border-l-2 border-t-2 border-[#FEC926]" />
+                <span className="absolute right-0 top-0 h-6 w-6 border-r-2 border-t-2 border-[#FEC926]" />
+                <span className="absolute bottom-0 left-0 h-6 w-6 border-b-2 border-l-2 border-[#FEC926]" />
+                <span className="absolute bottom-0 right-0 h-6 w-6 border-b-2 border-r-2 border-[#FEC926]" />
+                <div className="qr-scan-beam absolute inset-x-2 top-0" />
               </div>
             </div>
           )}
@@ -431,13 +436,17 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess, rawPayl
                   type="button"
                   onClick={handleToggleTorch}
                   aria-label={torchEnabled ? 'Apagar linterna' : 'Encender linterna'}
-                  className={`p-2.5 rounded-xl backdrop-blur-md border transition focus-visible:ring-2 focus-visible:ring-amber-400 outline-none ${
+                  className={`inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border backdrop-blur-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926] ${
                     torchEnabled
-                      ? 'bg-[#FEC926] text-black border-[#FEC926]'
-                      : 'bg-black/60 text-white border-white/20 hover:bg-black/80'
+                      ? 'border-[#FEC926] bg-[#FEC926] text-neutral-950'
+                      : 'border-white/15 bg-black/70 text-white hover:bg-black/85'
                   }`}
                 >
-                  {torchEnabled ? <Flashlight className="w-4 h-4" /> : <FlashlightOff className="w-4 h-4" />}
+                  {torchEnabled ? (
+                    <Flashlight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <FlashlightOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
                 </button>
               )}
               {cameras.length > 1 && (
@@ -445,81 +454,94 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess, rawPayl
                   type="button"
                   onClick={handleSwitchCamera}
                   aria-label="Cambiar cámara"
-                  className="p-2.5 rounded-xl bg-black/60 hover:bg-black/80 text-white border border-white/20 backdrop-blur-md transition focus-visible:ring-2 focus-visible:ring-amber-400 outline-none"
+                  className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-md border border-white/15 bg-black/70 text-white backdrop-blur-md transition-colors hover:bg-black/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
                 >
-                  <SwitchCamera className="w-4 h-4" />
+                  <SwitchCamera className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
 
+          {/* Retículas discretas en las esquinas cuando la cámara no está activa */}
+          {cameraState !== 'active' && (
+            <>
+              <div className="tech-auth-grid pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
+              <div className="pointer-events-none absolute inset-3.5" aria-hidden="true">
+                <span className="absolute left-0 top-0 h-3.5 w-3.5 border-l border-t border-white/15" />
+                <span className="absolute right-0 top-0 h-3.5 w-3.5 border-r border-t border-white/15" />
+                <span className="absolute bottom-0 left-0 h-3.5 w-3.5 border-b border-l border-white/15" />
+                <span className="absolute bottom-0 right-0 h-3.5 w-3.5 border-b border-r border-white/15" />
+              </div>
+            </>
+          )}
+
           {/* Estado iniciando */}
           {cameraState === 'starting' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-300 p-4 text-center">
-              <Camera className="w-8 h-8 text-amber-400 animate-pulse" />
-              <p className="text-xs font-semibold">Iniciando cámara…</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-5 text-center">
+              <span
+                className="h-6 w-6 animate-spin rounded-full border-2 border-[#FEC926] border-t-transparent"
+                aria-hidden="true"
+              />
+              <p className="text-xs font-medium text-neutral-300">Iniciando cámara…</p>
             </div>
           )}
 
           {/* Solicitud explícita de permiso de cámara */}
           {cameraState === 'permission-prompt' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-200 p-5 text-center bg-slate-900/95">
-              <div className="p-3 rounded-2xl bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                <Camera className="w-7 h-7" />
-              </div>
-              <div className="space-y-1 max-w-xs">
-                <p className="text-xs font-bold text-white">Permiso de cámara requerido</p>
-                <p className="text-[11px] leading-relaxed text-slate-300">
-                  Necesitamos acceso a tu cámara para leer el código QR del equipo.
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+              <Camera className="h-7 w-7 text-[#FEC926]" strokeWidth={1.6} aria-hidden="true" />
+              <div className="max-w-[260px] space-y-1">
+                <p className="text-sm font-semibold text-white">Permiso de cámara requerido</p>
+                <p className="text-xs leading-relaxed text-neutral-400">
+                  Habilita la cámara para leer la etiqueta QR del equipo.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => startCamera(selectedDeviceId)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-xs font-extrabold text-black transition focus-visible:ring-2 focus-visible:ring-white outline-none"
+                className="client-action inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-md bg-[#FEC926] px-4 py-2 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#f5bf18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
               >
-                <Camera className="w-4 h-4" />
-                Permitir acceso a la cámara
+                <Camera className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Permitir cámara</span>
               </button>
             </div>
           )}
 
           {/* Permiso de cámara denegado o bloqueado */}
           {cameraState === 'permission-denied' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-slate-200 p-4 text-center bg-slate-900/95 overflow-y-auto">
-              <AlertCircle className="w-7 h-7 text-amber-400 shrink-0" />
-              <div className="space-y-1.5 max-w-xs">
-                <p className="text-xs font-bold text-white">Acceso a la cámara bloqueado</p>
-                <p className="text-[11px] leading-relaxed text-slate-300">
-                  {cameraError || 'El permiso de cámara fue denegado.'} Habilítalo en los{' '}
-                  <span className="font-semibold text-white">permisos del sitio</span> en tu navegador o en{' '}
-                  <span className="font-semibold text-white">Ajustes &gt; Aplicaciones &gt; Permisos &gt; Cámara</span>{' '}
-                  en Android.
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 overflow-y-auto p-6 text-center">
+              <AlertCircle className="h-6 w-6 shrink-0 text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+              <div className="max-w-[280px] space-y-1.5">
+                <p className="text-sm font-semibold text-white">Acceso a la cámara bloqueado</p>
+                <p className="text-xs leading-relaxed text-neutral-400">
+                  {cameraError || 'El permiso de cámara fue denegado.'} Actívalo en los{' '}
+                  <span className="font-medium text-neutral-200">permisos del sitio</span> o en{' '}
+                  <span className="font-medium text-neutral-200">Ajustes &gt; Aplicaciones &gt; Cámara</span>.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => startCamera(selectedDeviceId)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-xs font-extrabold text-black transition focus-visible:ring-2 focus-visible:ring-white outline-none"
+                className="client-action inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md bg-[#FEC926] px-4 py-2 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#f5bf18]"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Reintentar permiso
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Reintentar permiso</span>
               </button>
             </div>
           )}
 
           {/* Estado error de cámara */}
           {cameraState === 'error' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-slate-200 p-5 text-center bg-slate-900/95">
-              <AlertCircle className="w-8 h-8 text-amber-400" />
-              <p className="text-xs leading-relaxed text-slate-300">{cameraError}</p>
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 p-6 text-center">
+              <AlertCircle className="h-6 w-6 text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+              <p className="max-w-[280px] text-xs leading-relaxed text-neutral-300">{cameraError}</p>
               <button
                 type="button"
                 onClick={() => startCamera(selectedDeviceId)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-700 transition"
+                className="client-action inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-white/[0.08]"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Reintentar cámara
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>Reintentar cámara</span>
               </button>
             </div>
           )}
@@ -529,9 +551,9 @@ export default function QrScannerModal({ isOpen, onClose, onScanSuccess, rawPayl
         {scanError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl bg-red-950/80 border border-red-700/70 px-3 py-2.5 text-xs text-red-200"
+            className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-950/40 px-3.5 py-2.5 text-xs text-red-200"
           >
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" strokeWidth={1.75} aria-hidden="true" />
             <span>{scanError}</span>
           </div>
         )}

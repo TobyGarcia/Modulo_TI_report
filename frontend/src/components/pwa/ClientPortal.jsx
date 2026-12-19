@@ -4,9 +4,9 @@ import HelpdeskBoard from '../HelpdeskBoard';
 import PortalShell from './PortalShell';
 import TechAuthStage from '../auth/TechAuthStage';
 import { toApiUrl } from '../../utils/apiBaseUrl';
-import { Inbox, PlusCircle, ShieldCheck } from 'lucide-react';
+import { Inbox, PlusCircle } from 'lucide-react';
 
-export default function ClientPortal({ onBackRole, onAdminAccess }) {
+export default function ClientPortal() {
   const [session, setSession] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null');
@@ -55,23 +55,8 @@ export default function ClientPortal({ onBackRole, onAdminAccess }) {
   }, []);
 
   if (!session?.token) {
-    const staffAction = onBackRole || onAdminAccess;
     return (
-      <TechAuthStage
-        title="Mesa de Ayuda"
-        footer={
-          staffAction ? (
-            <button
-              type="button"
-              onClick={staffAction}
-              className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-md text-xs font-medium text-neutral-400 transition-colors hover:bg-white/[0.04] hover:text-white"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Acceso personal TI</span>
-            </button>
-          ) : null
-        }
-      >
+      <TechAuthStage title="Mesa de Ayuda">
         {error && (
           <p
             role="alert"
