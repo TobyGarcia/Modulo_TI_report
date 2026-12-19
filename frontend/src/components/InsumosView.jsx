@@ -19,6 +19,7 @@ import {
   ArrowDownLeft,
   Boxes,
   Info,
+  Wrench,
   X
 } from 'lucide-react';
 import { getAuthToken } from '../utils/authStorage';
@@ -460,79 +461,130 @@ export default function InsumosView({ token: tokenProp, user }) {
   // -------------------------------------------------------------
   // RENDERIZADO
   // -------------------------------------------------------------
+  const filterSelectClass =
+    'w-full rounded-md border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-900 outline-none transition-colors focus:border-stone-950 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100 dark:focus:border-[#FEC926]';
+  const iconActionBtnClass =
+    'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-white/[0.08] dark:hover:text-white';
+
+  const headerCount =
+    activeTab === 'inventario'
+      ? `${insumos.length} ${insumos.length === 1 ? 'insumo' : 'insumos'}`
+      : activeTab === 'recetas'
+      ? `${recetas.length} ${recetas.length === 1 ? 'receta' : 'recetas'}`
+      : activeTab === 'movimientos'
+      ? `${movimientos.length} ${movimientos.length === 1 ? 'movimiento' : 'movimientos'}`
+      : null;
+
   return (
-    <div className="insumos-theme p-4 lg:p-6 space-y-6 max-w-[1600px] mx-auto">
-      {/* Encabezado Principal */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-gradient-to-r dark:from-neutral-900 dark:via-neutral-900 dark:to-black p-6 rounded-2xl border border-gray-200 dark:border-amber-900/40 shadow-sm dark:shadow-xl">
-        <div className="flex items-center space-x-4">
-          <div className="bg-[#e6b520] p-3 rounded-2xl text-black shadow-lg shadow-amber-500/20">
-            <Package className="w-7 h-7 stroke-[2.5]" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-white flex flex-wrap items-center gap-2">
-              Inventario de Insumos
-              <span className="text-amber-800 dark:text-[#e6b520] text-sm font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">Control & Recetas</span>
-              <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#e6b520] text-black shadow-sm">Beta</span>
+    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+      {/* Encabezado editorial */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-stone-950 sm:text-2xl dark:text-white">
+              Insumos y consumibles
             </h1>
-            <p className="text-xs text-gray-500 dark:text-neutral-400 font-medium mt-0.5">
-              Administración de materiales, recetas de mantenimiento y control de consumos por área.
-            </p>
+            {headerCount && (
+              <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                {headerCount}
+              </span>
+            )}
           </div>
+          <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+            Stock por base, recetas de mantenimiento y bitácora de consumos
+          </p>
         </div>
 
-        {/* Pestañas de Navegación del Módulo */}
-        <div className="flex flex-wrap items-center bg-neutral-950 p-1.5 rounded-xl border border-neutral-800 gap-1">
+        {activeTab === 'inventario' && (
           <button
+            type="button"
+            onClick={handleOpenAddInsumo}
+            className={`${MODAL_BTN_PRIMARY} w-full sm:w-auto`}
+          >
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>Nuevo insumo</span>
+          </button>
+        )}
+
+        {activeTab === 'recetas' && (
+          <button
+            type="button"
+            onClick={handleOpenAddReceta}
+            className={`${MODAL_BTN_PRIMARY} w-full sm:w-auto`}
+          >
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>Nueva receta</span>
+          </button>
+        )}
+      </header>
+
+      {/* Pestañas planas con línea inferior */}
+      <div className="border-b border-stone-200 dark:border-neutral-800">
+        <div role="tablist" aria-label="Secciones de insumos" className="-mb-px flex items-center gap-6 overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'inventario'}
             onClick={() => setActiveTab('inventario')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-xs font-semibold transition-colors sm:text-sm ${
               activeTab === 'inventario'
-                ? 'bg-[#e6b520] text-black shadow'
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                ? 'border-[#FEC926] text-stone-950 dark:text-white'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
             }`}
           >
-            <Boxes className="w-4 h-4" />
-            <span>Materiales / Stock</span>
+            <Boxes className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Materiales</span>
             {totalBajoStockCount > 0 && (
-              <span className="ml-1 bg-red-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full animate-pulse">
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-red-600 dark:text-red-400">
+                <AlertTriangle className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                 {totalBajoStockCount}
               </span>
             )}
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'recetas'}
             onClick={() => setActiveTab('recetas')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-xs font-semibold transition-colors sm:text-sm ${
               activeTab === 'recetas'
-                ? 'bg-[#e6b520] text-black shadow'
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                ? 'border-[#FEC926] text-stone-950 dark:text-white'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
             }`}
           >
-            <BookOpen className="w-4 h-4" />
-            <span>Recetas Mantenimiento</span>
+            <BookOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Recetas</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'reportes'}
             onClick={() => setActiveTab('reportes')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-xs font-semibold transition-colors sm:text-sm ${
               activeTab === 'reportes'
-                ? 'bg-[#e6b520] text-black shadow'
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                ? 'border-[#FEC926] text-stone-950 dark:text-white'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
             }`}
           >
-            <TrendingUp className="w-4 h-4" />
-            <span>Consumos por Área</span>
+            <TrendingUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Consumos por área</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'movimientos'}
             onClick={() => setActiveTab('movimientos')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-xs font-semibold transition-colors sm:text-sm ${
               activeTab === 'movimientos'
-                ? 'bg-[#e6b520] text-black shadow'
-                : 'text-neutral-400 hover:text-white hover:bg-neutral-800'
+                ? 'border-[#FEC926] text-stone-950 dark:text-white'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
             }`}
           >
-            <Layers className="w-4 h-4" />
-            <span>Movimientos / Bitácora</span>
+            <Layers className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Movimientos</span>
           </button>
         </div>
       </div>
@@ -542,167 +594,327 @@ export default function InsumosView({ token: tokenProp, user }) {
       {/* ------------------------------------------------------------- */}
       {activeTab === 'inventario' && (
         <div className="space-y-4">
-          {/* Barra de Filtros y Acciones */}
-          <div className="bg-neutral-900/80 p-4 rounded-xl border border-neutral-800 flex flex-col md:flex-row items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-              <div className="relative flex-1 md:w-72">
-                <Search className="w-4 h-4 absolute left-3 top-3 text-neutral-400" />
+          {/* Barra de filtros */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:flex lg:flex-1 lg:flex-wrap lg:items-center">
+              <div className="relative min-w-0 sm:col-span-2 lg:w-72 lg:flex-none">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
                 <input
                   type="text"
-                  placeholder="Buscar por código, nombre..."
+                  placeholder="Buscar por código o nombre…"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-neutral-950 text-white text-xs pl-9 pr-4 py-2.5 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
+                  className="w-full rounded-md border border-stone-300 bg-white py-2 pl-9 pr-8 text-xs text-stone-950 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950 sm:text-sm dark:border-neutral-800 dark:bg-[#141416] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-[#FEC926]"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Limpiar búsqueda"
+                    className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-stone-400 hover:text-stone-900 dark:text-neutral-500 dark:hover:text-white"
+                  >
+                    <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
-              <select
-                value={categoriaFilter}
-                onChange={(e) => setCategoriaFilter(e.target.value)}
-                className="bg-neutral-950 text-neutral-300 text-xs px-3 py-2.5 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
-              >
-                <option value="">Todas las Categorías</option>
-                {categoriasUnicas.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <div className="lg:w-52">
+                <select
+                  aria-label="Filtrar por categoría"
+                  value={categoriaFilter}
+                  onChange={(e) => setCategoriaFilter(e.target.value)}
+                  className={filterSelectClass}
+                >
+                  <option value="">Todas las categorías</option>
+                  {categoriasUnicas.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-              <select value={centroStock} onChange={(e) => setCentroStock(e.target.value)}
-                className="bg-neutral-950 text-neutral-300 text-xs px-3 py-2.5 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500">
-                <option value="PERU">Base Perú</option>
-                <option value="YL">Base YL</option>
-              </select>
-
-              <button
-                onClick={() => setSoloBajoStock(!solobajoStock)}
-                className={`flex items-center space-x-1.5 px-3 py-2.5 rounded-lg text-xs font-semibold border transition ${
-                  solobajoStock
-                    ? 'bg-red-950/60 border-red-600 text-red-300'
-                    : 'bg-neutral-950 border-neutral-800 text-neutral-400 hover:text-white'
-                }`}
-              >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                <span>Sólo Bajo Stock</span>
-              </button>
+              <div className="lg:w-36">
+                <select
+                  aria-label="Base de almacén"
+                  value={centroStock}
+                  onChange={(e) => setCentroStock(e.target.value)}
+                  className={filterSelectClass}
+                >
+                  <option value="PERU">Base Perú</option>
+                  <option value="YL">Base YL</option>
+                </select>
+              </div>
             </div>
 
             <button
-              onClick={handleOpenAddInsumo}
-              className="w-full md:w-auto flex items-center justify-center space-x-2 bg-[#e6b520] hover:bg-amber-400 text-black text-xs font-bold px-4 py-2.5 rounded-lg transition shadow"
+              type="button"
+              role="switch"
+              aria-checked={solobajoStock}
+              onClick={() => setSoloBajoStock(!solobajoStock)}
+              className="inline-flex cursor-pointer items-center justify-between gap-2.5 self-start rounded-md border border-stone-200 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50 lg:self-auto dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-300 dark:hover:bg-white/[0.04]"
             >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>Nuevo Insumo</span>
+              <span className="inline-flex items-center gap-1.5">
+                <AlertTriangle className={`h-3.5 w-3.5 ${solobajoStock ? 'text-red-600 dark:text-red-400' : 'text-stone-400 dark:text-neutral-500'}`} strokeWidth={1.75} aria-hidden="true" />
+                <span>Solo bajo stock</span>
+              </span>
+              <span
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                  solobajoStock ? 'bg-red-500' : 'bg-stone-300 dark:bg-neutral-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                    solobajoStock ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                  }`}
+                />
+              </span>
             </button>
           </div>
 
-          {/* Tabla de Insumos */}
-          <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-lg">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-neutral-300">
-                <thead className="bg-neutral-950 text-neutral-400 uppercase font-mono font-medium border-b border-neutral-800">
-                  <tr>
-                    <th className="px-4 py-3.5">Código</th>
-                    <th className="px-4 py-3.5">Material / Insumo</th>
-                    <th className="px-4 py-3.5">Categoría</th>
-                    <th className="px-4 py-3.5">Medida</th>
-                    <th className="px-4 py-3.5 text-center">Presentación</th>
-                    <th className="px-4 py-3.5 text-center">Stock {centroStock === 'PERU' ? 'Base Perú' : 'Base YL'}</th>
-                    <th className="px-4 py-3.5 text-center">Stock Mín.</th>
-                    <th className="px-4 py-3.5 text-center">Estado Stock</th>
-                    <th className="px-4 py-3.5 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-800/60 font-medium">
-                  {loading ? (
-                    <tr>
-                      <td colSpan="9" className="text-center py-8 text-neutral-500">
-                        Cargando catálogo de insumos...
-                      </td>
-                    </tr>
-                  ) : insumos.length === 0 ? (
-                    <tr>
-                      <td colSpan="9" className="text-center py-8 text-neutral-500">
-                        No se encontraron insumos con stock registrado en {centroStock === 'PERU' ? 'Base Perú' : 'Base YL'}.
-                      </td>
-                    </tr>
-                  ) : (
-                    insumos.map((item) => {
-                      const stockVal = parseFloat(item.stock_actual);
-                      const minVal = parseFloat(item.stock_minimo);
-                      const esBajo = stockVal <= minVal;
-                      const esAgotado = stockVal === 0;
+          {/* Superficie principal de materiales */}
+          <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+            {loading ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center text-xs text-stone-500 dark:text-neutral-400">
+                <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-[#FEC926] dark:border-neutral-700 dark:border-t-[#FEC926]" />
+                <span>Cargando insumos…</span>
+              </div>
+            ) : insumos.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+                <Package className="h-8 w-8 text-stone-300 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
+                <p className="text-sm font-medium text-stone-900 dark:text-white">Sin insumos registrados</p>
+                <p className="text-xs text-stone-500 dark:text-neutral-400">
+                  No se encontraron materiales en {centroStock === 'PERU' ? 'Base Perú' : 'Base YL'} con los filtros actuales.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Móvil y tablet (< lg) */}
+                <div className="divide-y divide-stone-200 lg:hidden dark:divide-neutral-800">
+                  {insumos.map((item) => {
+                    const stockVal = parseFloat(item.stock_actual);
+                    const minVal = parseFloat(item.stock_minimo);
+                    const esBajo = stockVal <= minVal;
+                    const esAgotado = stockVal === 0;
 
-                      return (
-                        <tr key={item.id} className="hover:bg-neutral-800/50 transition">
-                          <td className="px-4 py-3 font-mono text-amber-400 font-bold">{item.codigo}</td>
-                          <td className="px-4 py-3">
-                            <p className="font-bold text-white leading-tight">{item.nombre}</p>
+                    return (
+                      <article key={item.id} className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-mono text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                              {item.codigo} · {item.categoria}
+                            </p>
+                            <p className="mt-0.5 text-sm font-semibold text-stone-950 dark:text-white">
+                              {item.nombre}
+                            </p>
                             {item.descripcion && (
-                              <p className="text-[11px] text-neutral-400 truncate max-w-xs">{item.descripcion}</p>
+                              <p className="mt-0.5 line-clamp-1 text-xs text-stone-500 dark:text-neutral-400">
+                                {item.descripcion}
+                              </p>
                             )}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span className="bg-neutral-800 text-neutral-300 px-2 py-0.5 rounded text-[11px]">
-                              {item.categoria}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 font-mono">{item.unidad_medida}</td>
-                          <td className="px-4 py-3 text-center font-mono text-neutral-200">
-                            {parseFloat(item.presentacion)}
-                          </td>
-                          <td className="px-4 py-3 text-center font-mono font-bold text-base">
-                            <span className={esAgotado ? 'text-red-500' : esBajo ? 'text-amber-400' : 'text-[#c68a1d]'}>
-                              {stockVal}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-center font-mono text-neutral-400">{minVal}</td>
-                          <td className="px-4 py-3 text-center">
+                          </div>
+
+                          <div className="shrink-0 text-right">
                             {esAgotado ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-red-950/80 text-red-400 border border-red-800">
-                                Agotado
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400">
+                                <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                <span>Agotado</span>
                               </span>
                             ) : esBajo ? (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-400 border border-amber-800">
-                                Reabastecer
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-[#FEC926]">
+                                <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                <span>Reabastecer</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-[#c68a1d] border border-amber-800">
-                                Suficiente
+                              <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                <span>Suficiente</span>
                               </span>
                             )}
-                          </td>
-                          <td className="px-4 py-3 text-right space-x-1">
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2 border-t border-stone-100 pt-2.5 text-xs dark:border-neutral-800/80">
+                          <div>
+                            <span className="block text-[11px] text-stone-500 dark:text-neutral-400">
+                              Stock {centroStock === 'PERU' ? 'Perú' : 'YL'}
+                            </span>
+                            <span className={`font-mono text-sm font-semibold tabular-nums ${
+                              esAgotado
+                                ? 'text-red-600 dark:text-red-400'
+                                : esBajo
+                                ? 'text-amber-700 dark:text-[#FEC926]'
+                                : 'text-stone-950 dark:text-white'
+                            }`}>
+                              {stockVal} {item.unidad_medida}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[11px] text-stone-500 dark:text-neutral-400">Mínimo</span>
+                            <span className="font-mono text-sm tabular-nums text-stone-700 dark:text-neutral-300">
+                              {minVal}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[11px] text-stone-500 dark:text-neutral-400">Presentación</span>
+                            <span className="font-mono text-sm tabular-nums text-stone-700 dark:text-neutral-300">
+                              {parseFloat(item.presentacion)} {item.unidad_medida}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2.5 dark:border-neutral-800/80">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenReabastecer(item)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                          >
+                            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Reabastecer</span>
+                          </button>
+
+                          <div className="flex items-center gap-1">
                             <button
-                              onClick={() => handleOpenReabastecer(item)}
-                              title="Reabastecer Almacén (+ Stock)"
-                              className="p-1.5 rounded-lg bg-black/60 hover:bg-amber-900/80 text-[#c68a1d] border border-amber-800/60 transition inline-flex items-center"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                            <button
+                              type="button"
                               onClick={() => handleOpenEditInsumo(item)}
-                              title="Editar Insumo"
-                              className="p-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-amber-400 border border-neutral-700 transition inline-flex items-center"
+                              className={iconActionBtnClass}
+                              title="Editar insumo"
+                              aria-label={`Editar ${item.nombre}`}
                             >
-                              <Edit className="w-3.5 h-3.5" />
+                              <Edit className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => handleDeleteInsumo(item.id)}
-                              title="Eliminar / Desactivar Insumo"
-                              className="p-1.5 rounded-lg bg-neutral-800 hover:bg-red-900/60 text-red-400 border border-neutral-700 transition inline-flex items-center"
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                              title="Eliminar insumo"
+                              aria-label={`Eliminar ${item.nombre}`}
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                             </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Escritorio (lg+) */}
+                <div className="hidden overflow-x-auto lg:block">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-stone-200 bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
+                      <tr>
+                        <th className="px-4 py-3">Código</th>
+                        <th className="px-4 py-3">Material / Insumo</th>
+                        <th className="px-4 py-3">Categoría</th>
+                        <th className="px-4 py-3">Medida</th>
+                        <th className="px-4 py-3 text-right">Presentación</th>
+                        <th className="px-4 py-3 text-right">Stock {centroStock === 'PERU' ? 'Perú' : 'YL'}</th>
+                        <th className="px-4 py-3 text-right">Mínimo</th>
+                        <th className="px-4 py-3">Estado</th>
+                        <th className="px-4 py-3 text-right">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-200 dark:divide-neutral-800/90">
+                      {insumos.map((item) => {
+                        const stockVal = parseFloat(item.stock_actual);
+                        const minVal = parseFloat(item.stock_minimo);
+                        const esBajo = stockVal <= minVal;
+                        const esAgotado = stockVal === 0;
+
+                        return (
+                          <tr key={item.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                            <td className="px-4 py-3.5 align-top whitespace-nowrap font-mono text-xs font-medium text-stone-600 dark:text-neutral-300">
+                              {item.codigo}
+                            </td>
+                            <td className="px-4 py-3.5 align-top">
+                              <div className="text-xs font-semibold text-stone-950 dark:text-white">{item.nombre}</div>
+                              {item.descripcion && (
+                                <div className="mt-0.5 max-w-xs truncate text-xs text-stone-500 dark:text-neutral-400">
+                                  {item.descripcion}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5 align-top text-xs text-stone-600 dark:text-neutral-400">
+                              {item.categoria}
+                            </td>
+                            <td className="px-4 py-3.5 align-top font-mono text-xs text-stone-600 dark:text-neutral-400">
+                              {item.unidad_medida}
+                            </td>
+                            <td className="px-4 py-3.5 align-top text-right font-mono text-xs tabular-nums text-stone-700 dark:text-neutral-300">
+                              {parseFloat(item.presentacion)}
+                            </td>
+                            <td className="px-4 py-3.5 align-top text-right font-mono text-sm font-semibold tabular-nums">
+                              <span className={
+                                esAgotado
+                                  ? 'text-red-600 dark:text-red-400'
+                                  : esBajo
+                                  ? 'text-amber-700 dark:text-[#FEC926]'
+                                  : 'text-stone-950 dark:text-white'
+                              }>
+                                {stockVal}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 align-top text-right font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                              {minVal}
+                            </td>
+                            <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                              {esAgotado ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Agotado</span>
+                                </span>
+                              ) : esBajo ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-[#FEC926]">
+                                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Reabastecer</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Suficiente</span>
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenReabastecer(item)}
+                                  title="Reabastecer almacén (+ stock)"
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-stone-200 bg-transparent px-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                                >
+                                  <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Entrada</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditInsumo(item)}
+                                  title="Editar insumo"
+                                  aria-label={`Editar ${item.nombre}`}
+                                  className={iconActionBtnClass}
+                                >
+                                  <Edit className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteInsumo(item.id)}
+                                  title="Eliminar / desactivar insumo"
+                                  aria-label={`Eliminar ${item.nombre}`}
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                >
+                                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -711,84 +923,109 @@ export default function InsumosView({ token: tokenProp, user }) {
       {/* PESTAÑA 2: RECETAS DE MANTENIMIENTO */}
       {/* ------------------------------------------------------------- */}
       {activeTab === 'recetas' && (
-        <div className="space-y-4">
-          <div className="bg-neutral-900/80 p-4 rounded-xl border border-neutral-800 flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-bold text-white">Recetas & Plantillas de Insumos</h2>
-              <p className="text-xs text-neutral-400">
-                Define la lista estándar de materiales requeridos según el tipo de mantenimiento.
-              </p>
+        <div className="space-y-5">
+          <form
+            onSubmit={crearServicio}
+            className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-white p-4 sm:flex-row sm:items-end dark:border-neutral-800 dark:bg-[#141416]"
+          >
+            <div className="min-w-0 flex-1">
+              <label className={MODAL_LABEL}>Nuevo tipo de servicio</label>
+              <input
+                required
+                maxLength={150}
+                value={servicioNombre}
+                onChange={e => setServicioNombre(e.target.value)}
+                placeholder="Ej. Limpieza interna y cambio de pasta térmica"
+                className={MODAL_FIELD}
+              />
             </div>
-            <button
-              onClick={handleOpenAddReceta}
-              className="flex items-center space-x-2 bg-[#e6b520] hover:bg-amber-400 text-black text-xs font-bold px-4 py-2.5 rounded-lg transition shadow"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>Nueva Receta</span>
+            <div className="sm:w-44">
+              <label className={MODAL_LABEL}>Categoría</label>
+              <select
+                value={servicioCategoria}
+                onChange={e => setServicioCategoria(e.target.value)}
+                className={MODAL_FIELD}
+              >
+                <option value="preventivo">Preventivo</option>
+                <option value="correctivo">Correctivo</option>
+                <option value="especializado">Especializado</option>
+              </select>
+            </div>
+            <button type="submit" className={`${MODAL_BTN_SECONDARY} shrink-0`}>
+              <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Crear servicio</span>
             </button>
-          </div>
-
-          <form onSubmit={crearServicio} className="bg-neutral-900 border border-neutral-800 p-4 rounded-xl flex flex-wrap items-end gap-3">
-            <label className="text-xs text-neutral-300">Nuevo tipo de servicio<input required maxLength={150} value={servicioNombre} onChange={e => setServicioNombre(e.target.value)} className="block bg-neutral-950 text-white border border-neutral-700 rounded-lg p-2 mt-1" /></label>
-            <label className="text-xs text-neutral-300">Categoría<select value={servicioCategoria} onChange={e => setServicioCategoria(e.target.value)} className="block bg-neutral-950 text-white border border-neutral-700 rounded-lg p-2 mt-1"><option value="preventivo">Preventivo</option><option value="correctivo">Correctivo</option><option value="especializado">Especializado</option></select></label>
-            <button className="bg-amber-400 text-black text-xs font-bold rounded-lg px-3 py-2">Crear servicio</button>
           </form>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {loadingRecetas ? (
-              <div className="col-span-full py-12 text-center text-neutral-500 text-xs">
-                Cargando recetas de mantenimiento...
-              </div>
-            ) : recetas.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-neutral-500 text-xs">
-                No hay recetas predefinidas. ¡Crea una nueva receta para agilizar la captura de insumos!
-              </div>
-            ) : (
-              recetas.map((receta) => (
-                <div
+          {loadingRecetas ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-lg border border-stone-200 bg-white py-16 text-xs text-stone-500 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-400">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-[#FEC926] dark:border-neutral-700 dark:border-t-[#FEC926]" />
+              <span>Cargando recetas…</span>
+            </div>
+          ) : recetas.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-stone-200 bg-white px-6 py-16 text-center dark:border-neutral-800 dark:bg-[#141416]">
+              <BookOpen className="h-8 w-8 text-stone-300 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
+              <p className="text-sm font-medium text-stone-900 dark:text-white">No hay recetas registradas</p>
+              <p className="text-xs text-stone-500 dark:text-neutral-400">
+                Crea una plantilla para agilizar la captura de insumos en mantenimientos.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {recetas.map((receta) => (
+                <article
                   key={receta.id}
-                  className="bg-neutral-900 border border-neutral-800 rounded-xl p-5 space-y-3 flex flex-col justify-between hover:border-amber-900/60 transition shadow-lg"
+                  className="flex flex-col justify-between rounded-lg border border-stone-200 bg-white p-5 transition-colors hover:border-stone-300 dark:border-neutral-800 dark:bg-[#141416] dark:hover:border-neutral-700"
                 >
                   <div>
-                    <div className="flex items-start justify-between">
-                      <span className="px-2.5 py-1 rounded-md text-[10px] font-extrabold uppercase font-mono bg-amber-500/10 text-amber-400 border border-amber-500/30">
-                        {receta.tipo_mantenimiento}
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium capitalize text-stone-500 dark:text-neutral-400">
+                        <Wrench className="h-3.5 w-3.5 text-amber-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                        <span>{receta.tipo_mantenimiento}</span>
                       </span>
-                      <div className="flex items-center space-x-1">
+                      <div className="flex items-center gap-0.5">
                         <button
+                          type="button"
                           onClick={() => handleOpenEditReceta(receta)}
-                          className="p-1 rounded bg-neutral-800 text-amber-400 hover:bg-neutral-700 transition"
-                          title="Editar Receta"
+                          className={iconActionBtnClass}
+                          title="Editar receta"
+                          aria-label={`Editar ${receta.nombre}`}
                         >
-                          <Edit className="w-3.5 h-3.5" />
+                          <Edit className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteReceta(receta.id)}
-                          className="p-1 rounded bg-neutral-800 text-red-400 hover:bg-red-900/50 transition"
-                          title="Eliminar Receta"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          title="Eliminar receta"
+                          aria-label={`Eliminar ${receta.nombre}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                       </div>
                     </div>
 
-                    <h3 className="text-base font-bold text-white mt-2 leading-snug">{receta.nombre}</h3>
+                    <h3 className="mt-2 text-sm font-semibold leading-snug text-stone-950 dark:text-white">
+                      {receta.nombre}
+                    </h3>
                     {receta.descripcion && (
-                      <p className="text-xs text-neutral-400 mt-1">{receta.descripcion}</p>
+                      <p className="mt-1 text-xs text-stone-500 dark:text-neutral-400">{receta.descripcion}</p>
                     )}
 
-                    <div className="mt-4 space-y-2 border-t border-neutral-800 pt-3">
-                      <p className="text-[11px] font-bold text-neutral-400 uppercase tracking-wider font-mono">
-                        Materiales Requeridos ({receta.insumos?.length || 0}):
+                    <div className="mt-4 border-t border-stone-200 pt-3 dark:border-neutral-800">
+                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+                        Materiales ({receta.insumos?.length || 0})
                       </p>
-                      <ul className="space-y-1.5">
+                      <ul className="divide-y divide-stone-100 dark:divide-neutral-800/80">
                         {(receta.insumos || []).map((item) => (
                           <li
                             key={item.id || item.insumo_id}
-                            className="flex items-center justify-between text-xs bg-neutral-950 p-2 rounded-lg border border-neutral-850"
+                            className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
                           >
-                            <span className="font-semibold text-neutral-200">{item.insumo_nombre}</span>
-                            <span className="font-mono text-amber-400 font-bold">
+                            <span className="truncate font-medium text-stone-800 dark:text-neutral-200">
+                              {item.insumo_nombre}
+                            </span>
+                            <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-[#FEC926]">
                               {parseFloat(item.cantidad)} {item.unidad_medida}
                             </span>
                           </li>
@@ -796,10 +1033,10 @@ export default function InsumosView({ token: tokenProp, user }) {
                       </ul>
                     </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -808,139 +1045,152 @@ export default function InsumosView({ token: tokenProp, user }) {
       {/* ------------------------------------------------------------- */}
       {activeTab === 'reportes' && (
         <div className="space-y-5">
-          {/* Filtros del Reporte */}
-          <div className="bg-neutral-900 p-4 rounded-xl border border-neutral-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          {/* Filtros del reporte */}
+          <div className="grid grid-cols-1 gap-3 rounded-lg border border-stone-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5 dark:border-neutral-800 dark:bg-[#141416]">
             <div>
-              <label className="block text-[11px] font-bold text-neutral-400 uppercase font-mono mb-1">
-                Fecha Inicio:
-              </label>
+              <label className={MODAL_LABEL}>Fecha inicio</label>
               <input
                 type="date"
                 value={filtrosReporte.fecha_inicio}
                 onChange={(e) => setFiltrosReporte({ ...filtrosReporte, fecha_inicio: e.target.value })}
-                className="w-full bg-neutral-950 text-white text-xs px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
+                className={MODAL_FIELD}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-neutral-400 uppercase font-mono mb-1">
-                Fecha Término:
-              </label>
+              <label className={MODAL_LABEL}>Fecha término</label>
               <input
                 type="date"
                 value={filtrosReporte.fecha_fin}
                 onChange={(e) => setFiltrosReporte({ ...filtrosReporte, fecha_fin: e.target.value })}
-                className="w-full bg-neutral-950 text-white text-xs px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
+                className={MODAL_FIELD}
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-neutral-400 uppercase font-mono mb-1">
-                Tipo Muestreo:
-              </label>
+              <label className={MODAL_LABEL}>Tipo de mantenimiento</label>
               <select
                 value={filtrosReporte.tipo_mantenimiento}
                 onChange={(e) => setFiltrosReporte({ ...filtrosReporte, tipo_mantenimiento: e.target.value })}
-                className="w-full bg-neutral-950 text-neutral-300 text-xs px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
+                className={MODAL_FIELD}
               >
-                <option value="">Todos los Tipos</option>
+                <option value="">Todos los tipos</option>
                 <option value="preventivo">Preventivo</option>
                 <option value="correctivo">Correctivo</option>
               </select>
             </div>
 
             <div>
-              <label htmlFor="centro-reporte" className="block text-[11px] font-bold text-neutral-400 uppercase font-mono mb-1">Almacén:</label>
-              <select id="centro-reporte" value={filtrosReporte.centro_reporte} onChange={(e) => { reporteRequest.current?.abort(); reporteRequest.current = null; setLoadingReporte(false); setReporteData(null); setErrorReporte(''); setFiltrosReporte({ ...filtrosReporte, centro_reporte: e.target.value }); }} className="w-full bg-neutral-950 text-neutral-300 text-xs px-3 py-2 rounded-lg border border-neutral-800">
+              <label htmlFor="centro-reporte" className={MODAL_LABEL}>Almacén</label>
+              <select
+                id="centro-reporte"
+                value={filtrosReporte.centro_reporte}
+                onChange={(e) => {
+                  reporteRequest.current?.abort();
+                  reporteRequest.current = null;
+                  setLoadingReporte(false);
+                  setReporteData(null);
+                  setErrorReporte('');
+                  setFiltrosReporte({ ...filtrosReporte, centro_reporte: e.target.value });
+                }}
+                className={MODAL_FIELD}
+              >
                 <option value="">Todos los almacenes</option>
                 <option value="PERU">Base Perú</option>
                 <option value="YL">Base YL</option>
                 <option value="SIN_IDENTIFICAR">Sin identificar</option>
               </select>
             </div>
-            <div className="flex items-end col-span-1">
+
+            <div className="flex items-end sm:col-span-2 lg:col-span-1">
               <button
+                type="button"
                 onClick={fetchReporteConsumo}
-                className="w-full flex items-center justify-center space-x-2 bg-[#e6b520] hover:bg-amber-400 text-black text-xs font-bold px-4 py-2.5 rounded-lg transition shadow"
+                className={`${MODAL_BTN_PRIMARY} w-full`}
               >
-                <Filter className="w-4 h-4" />
-                <span>Generar Reporte de Consumo</span>
+                <Filter className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Generar reporte</span>
               </button>
             </div>
           </div>
 
-          {errorReporte && <p role="alert" className="text-sm text-red-400">{errorReporte}</p>}
+          {errorReporte && (
+            <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+              {errorReporte}
+            </p>
+          )}
 
-          {/* Tarjetas resumen */}
+          {/* Resumen KPI plano */}
           {reporteData && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-xl flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-neutral-400 font-medium">Mantenimientos con Consumo</p>
-                  <h3 className="text-2xl font-black text-white mt-1">
-                    {reporteData.resumen?.total_mantenimientos || 0}
-                  </h3>
-                </div>
-                <div className="bg-amber-500/10 p-3 rounded-xl text-amber-400 border border-amber-500/20">
-                  <TrendingUp className="w-6 h-6" />
-                </div>
+            <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 dark:border-neutral-800 dark:bg-neutral-800">
+              <div className="bg-white p-4 dark:bg-[#141416]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                  <TrendingUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Mantenimientos con consumo</span>
+                </span>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-stone-950 dark:text-white">
+                  {reporteData.resumen?.total_mantenimientos || 0}
+                </p>
               </div>
-
-              <div className="bg-neutral-900 border border-neutral-800 p-5 rounded-xl flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-neutral-400 font-medium">Items de Insumo Utilizados</p>
-                  <h3 className="text-2xl font-black text-amber-400 mt-1">
-                    {reporteData.resumen?.total_registros_consumo || 0}
-                  </h3>
-                </div>
-                <div className="bg-amber-500/10 p-3 rounded-xl text-amber-400 border border-amber-500/20">
-                  <Boxes className="w-6 h-6" />
-                </div>
+              <div className="bg-white p-4 dark:bg-[#141416]">
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                  <Boxes className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Ítems de insumo utilizados</span>
+                </span>
+                <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-stone-950 dark:text-[#FEC926]">
+                  {reporteData.resumen?.total_registros_consumo || 0}
+                </p>
               </div>
             </div>
           )}
 
-          {/* Tablas de Desglose por Área y Top Insumos */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {/* Consumo por Área */}
-            <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden p-4 space-y-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[#e6b520]" />
-                <span>Consumo por Área / Departamento</span>
-              </h3>
+          {/* Tablas de desglose */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* Consumo por área */}
+            <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+              <div className="flex items-center gap-2 border-b border-stone-200 bg-[#FAFAF8] px-4 py-3 dark:border-neutral-800 dark:bg-[#111113]">
+                <Building2 className="h-4 w-4 text-stone-500 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-neutral-200">
+                  Consumo por área
+                </h3>
+              </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-neutral-300">
-                  <thead className="bg-neutral-950 text-neutral-400 uppercase font-mono border-b border-neutral-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:text-neutral-400">
                     <tr>
-                      <th className="px-3 py-2.5">Área</th>
-                      <th className="px-3 py-2.5">Almacén</th>
-                      <th className="px-3 py-2.5">Insumo</th>
-                      <th className="px-3 py-2.5 text-center">Mantenimientos</th>
-                      <th className="px-3 py-2.5 text-right">Unidades Consumidas</th>
+                      <th className="px-4 py-2.5">Área</th>
+                      <th className="px-4 py-2.5">Almacén</th>
+                      <th className="px-4 py-2.5">Insumo</th>
+                      <th className="px-4 py-2.5 text-right">Mant.</th>
+                      <th className="px-4 py-2.5 text-right">Consumido</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-800">
+                  <tbody className="divide-y divide-stone-200 dark:divide-neutral-800">
                     {loadingReporte ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-6 text-neutral-500">
-                          Cargando consumos por área...
+                        <td colSpan="5" className="px-4 py-8 text-center text-stone-500 dark:text-neutral-400">
+                          Cargando consumos por área…
                         </td>
                       </tr>
                     ) : !reporteData?.consumo_por_area || reporteData.consumo_por_area.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-6 text-neutral-500">
+                        <td colSpan="5" className="px-4 py-8 text-center text-stone-500 dark:text-neutral-400">
                           {reporteData ? 'No hay consumos registrados con estos filtros.' : 'Selecciona los filtros y genera el reporte.'}
                         </td>
                       </tr>
                     ) : (
                       reporteData.consumo_por_area.map((row, idx) => (
-                        <tr key={idx} className="hover:bg-neutral-800/40">
-                          <td className="px-3 py-2.5 font-bold text-white">{row.area}</td>
-                          <td className="px-3 py-2.5">{row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}</td>
-                          <td className="px-3 py-2.5">{row.insumo_nombre}</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{row.mantenimientos_count}</td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-[#c68a1d]">
+                        <tr key={idx} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                          <td className="px-4 py-3 font-semibold text-stone-950 dark:text-white">{row.area}</td>
+                          <td className="px-4 py-3 text-stone-600 dark:text-neutral-400">
+                            {row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}
+                          </td>
+                          <td className="px-4 py-3 text-stone-800 dark:text-neutral-200">{row.insumo_nombre}</td>
+                          <td className="px-4 py-3 text-right font-mono tabular-nums text-stone-600 dark:text-neutral-400">
+                            {row.mantenimientos_count}
+                          </td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-stone-950 dark:text-[#FEC926]">
                             {parseFloat(row.unidades_consumidas)} {row.unidad_medida}
                           </td>
                         </tr>
@@ -951,45 +1201,49 @@ export default function InsumosView({ token: tokenProp, user }) {
               </div>
             </div>
 
-            {/* Top Insumos Más Consumidos */}
-            <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden p-4 space-y-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Package className="w-4 h-4 text-[#e6b520]" />
-                <span>Consumo por Insumo</span>
-              </h3>
+            {/* Consumo por insumo */}
+            <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+              <div className="flex items-center gap-2 border-b border-stone-200 bg-[#FAFAF8] px-4 py-3 dark:border-neutral-800 dark:bg-[#111113]">
+                <Package className="h-4 w-4 text-stone-500 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-neutral-200">
+                  Consumo por insumo
+                </h3>
+              </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-neutral-300">
-                  <thead className="bg-neutral-950 text-neutral-400 uppercase font-mono border-b border-neutral-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-stone-200 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:text-neutral-400">
                     <tr>
-                      <th className="px-3 py-2.5">Código</th>
-                      <th className="px-3 py-2.5">Almacén</th>
-                      <th className="px-3 py-2.5">Insumo</th>
-                      <th className="px-3 py-2.5 text-center">Unidad</th>
-                      <th className="px-3 py-2.5 text-right">Cant. Consumida</th>
+                      <th className="px-4 py-2.5">Código</th>
+                      <th className="px-4 py-2.5">Almacén</th>
+                      <th className="px-4 py-2.5">Insumo</th>
+                      <th className="px-4 py-2.5">Unidad</th>
+                      <th className="px-4 py-2.5 text-right">Cantidad</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-800">
+                  <tbody className="divide-y divide-stone-200 dark:divide-neutral-800">
                     {loadingReporte ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-6 text-neutral-500">
-                          Cargando top insumos...
+                        <td colSpan="5" className="px-4 py-8 text-center text-stone-500 dark:text-neutral-400">
+                          Cargando consumo por insumo…
                         </td>
                       </tr>
                     ) : !reporteData?.top_insumos || reporteData.top_insumos.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-6 text-neutral-500">
+                        <td colSpan="5" className="px-4 py-8 text-center text-stone-500 dark:text-neutral-400">
                           {reporteData ? 'No hay consumos registrados con estos filtros.' : 'Selecciona los filtros y genera el reporte.'}
                         </td>
                       </tr>
                     ) : (
                       reporteData.top_insumos.map((row) => (
-                        <tr key={`${row.insumo_id}-${row.centro_stock_id || 'sin-centro'}`} className="hover:bg-neutral-800/40">
-                          <td className="px-3 py-2.5 font-mono text-amber-400 font-bold">{row.codigo}</td>
-                          <td className="px-3 py-2.5">{row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}</td>
-                          <td className="px-3 py-2.5 font-bold text-white">{row.nombre}</td>
-                          <td className="px-3 py-2.5 text-center font-mono">{row.unidad_medida}</td>
-                          <td className="px-3 py-2.5 text-right font-mono font-bold text-amber-400">
+                        <tr key={`${row.insumo_id}-${row.centro_stock_id || 'sin-centro'}`} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                          <td className="px-4 py-3 font-mono font-medium text-stone-600 dark:text-neutral-300">{row.codigo}</td>
+                          <td className="px-4 py-3 text-stone-600 dark:text-neutral-400">
+                            {row.centro_stock_id === 'PERU' ? 'Base Perú' : row.centro_stock_id === 'YL' ? 'Base YL' : 'Sin identificar'}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-stone-950 dark:text-white">{row.nombre}</td>
+                          <td className="px-4 py-3 font-mono text-stone-600 dark:text-neutral-400">{row.unidad_medida}</td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-stone-950 dark:text-[#FEC926]">
                             {parseFloat(row.cantidad_consumida)}
                           </td>
                         </tr>
@@ -1007,78 +1261,106 @@ export default function InsumosView({ token: tokenProp, user }) {
       {/* PESTAÑA 4: HISTORIAL DE MOVIMIENTOS */}
       {/* ------------------------------------------------------------- */}
       {activeTab === 'movimientos' && (
-        <div className="bg-neutral-900 border border-neutral-800 rounded-xl overflow-hidden shadow-lg p-4 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-white flex items-center gap-2">
-              <Layers className="w-5 h-5 text-[#e6b520]" />
-              <span>Bitácora de Entradas y Salidas de Inventario</span>
-            </h3>
-            <button
-              onClick={fetchMovimientos}
-              className="p-2 rounded-lg bg-neutral-800 text-neutral-300 hover:text-white transition"
-              title="Refrescar Bitácora"
-            >
-              <RefreshCw className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-neutral-300">
-              <thead className="bg-neutral-950 text-neutral-400 uppercase font-mono border-b border-neutral-800">
-                <tr>
-                  <th className="px-4 py-3">Fecha</th>
-                  <th className="px-4 py-3">Insumo</th>
-                  <th className="px-4 py-3 text-center">Tipo Movimiento</th>
-                  <th className="px-4 py-3 text-center">Cantidad</th>
-                  <th className="px-4 py-3">Motivo / Mantenimiento</th>
-                  <th className="px-4 py-3">Usuario</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-800 font-medium">
-                {loadingMovimientos ? (
-                  <tr>
-                    <td colSpan="6" className="text-center py-8 text-neutral-500">
-                      Cargando movimientos de almacén...
-                    </td>
-                  </tr>
-                ) : movimientos.length === 0 ? (
-                  <tr>
-                    <td colSpan="6" className="text-center py-8 text-neutral-500">
-                      No hay registro de movimientos de insumos.
-                    </td>
-                  </tr>
-                ) : (
-                  movimientos.map((m) => (
-                    <tr key={m.id} className="hover:bg-neutral-800/40">
-                      <td className="px-4 py-3 font-mono text-neutral-400">
-                        {new Date(m.created_at).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-bold text-white">{m.insumo_nombre}</p>
-                        <span className="font-mono text-[10px] text-amber-400">{m.insumo_codigo}</span>
-                      </td>
-                      <td className="px-4 py-3 text-center">
+        <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+          {loadingMovimientos ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-xs text-stone-500 dark:text-neutral-400">
+              <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-[#FEC926] dark:border-neutral-700 dark:border-t-[#FEC926]" />
+              <span>Cargando movimientos…</span>
+            </div>
+          ) : movimientos.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+              <Layers className="h-8 w-8 text-stone-300 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
+              <p className="text-sm font-medium text-stone-900 dark:text-white">Sin movimientos registrados</p>
+              <p className="text-xs text-stone-500 dark:text-neutral-400">
+                Las entradas y salidas de almacén aparecerán aquí automáticamente.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Móvil (< md) */}
+              <div className="divide-y divide-stone-200 md:hidden dark:divide-neutral-800">
+                {movimientos.map((m) => (
+                  <article key={m.id} className="space-y-2 p-4 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-stone-950 dark:text-white">{m.insumo_nombre}</p>
+                        <p className="font-mono text-[11px] text-stone-500 dark:text-neutral-400">{m.insumo_codigo}</p>
+                      </div>
+                      <div className="shrink-0 text-right">
                         {m.tipo_movimiento === 'entrada' ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-black/80 text-[#c68a1d] border border-amber-800">
-                            <ArrowDownLeft className="w-3 h-3" /> Entrada
+                          <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                            <ArrowDownLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>+{parseFloat(m.cantidad)} {m.unidad_medida}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 text-amber-400 border border-amber-800">
-                            <ArrowUpRight className="w-3 h-3" /> Salida
+                          <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-[#FEC926]">
+                            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>-{parseFloat(m.cantidad)} {m.unidad_medida}</span>
                           </span>
                         )}
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono font-bold text-base">
-                        {parseFloat(m.cantidad)} {m.unidad_medida}
-                      </td>
-                      <td className="px-4 py-3 text-neutral-300">{m.motivo || '-'}</td>
-                      <td className="px-4 py-3 font-mono text-neutral-400">{m.usuario_nombre || 'Sistema'}</td>
+                      </div>
+                    </div>
+                    {m.motivo && (
+                      <p className="text-stone-600 dark:text-neutral-300">{m.motivo}</p>
+                    )}
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-neutral-400">
+                      <span>{m.usuario_nombre || 'Sistema'}</span>
+                      <span className="font-mono">{new Date(m.created_at).toLocaleString()}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {/* Escritorio (md+) */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-stone-200 bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
+                    <tr>
+                      <th className="px-4 py-3">Fecha</th>
+                      <th className="px-4 py-3">Insumo</th>
+                      <th className="px-4 py-3">Tipo</th>
+                      <th className="px-4 py-3 text-right">Cantidad</th>
+                      <th className="px-4 py-3">Motivo / Referencia</th>
+                      <th className="px-4 py-3">Usuario</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200 dark:divide-neutral-800/90">
+                    {movimientos.map((m) => (
+                      <tr key={m.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                        <td className="px-4 py-3.5 whitespace-nowrap font-mono text-xs text-stone-500 dark:text-neutral-400">
+                          {new Date(m.created_at).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="text-xs font-semibold text-stone-950 dark:text-white">{m.insumo_nombre}</div>
+                          <div className="font-mono text-[11px] text-stone-500 dark:text-neutral-400">{m.insumo_codigo}</div>
+                        </td>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          {m.tipo_movimiento === 'entrada' ? (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                              <ArrowDownLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>Entrada</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-[#FEC926]">
+                              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>Salida</span>
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-stone-950 dark:text-white">
+                          {parseFloat(m.cantidad)} {m.unidad_medida}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-stone-700 dark:text-neutral-300">{m.motivo || '—'}</td>
+                        <td className="px-4 py-3.5 whitespace-nowrap text-xs text-stone-500 dark:text-neutral-400">
+                          {m.usuario_nombre || 'Sistema'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       )}
 

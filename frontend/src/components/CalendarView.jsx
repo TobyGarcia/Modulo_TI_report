@@ -157,27 +157,40 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
     month === todayObj.getMonth() &&
     year === todayObj.getFullYear();
 
+  const selectClass =
+    'rounded-md border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-900 outline-none transition-colors focus:border-stone-950 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100 dark:focus:border-[#FEC926]';
+
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden space-y-4 p-4 sm:p-6">
-      {/* Barra Superior del Calendario: Mes, Año, Selector y Navegación */}
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border-b pb-4">
-        <div className="flex items-center space-x-3">
-          <div className="p-2.5 bg-amber-50 text-amber-800 rounded-xl">
-            <CalendarIcon className="w-6 h-6" />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-gray-900">
-              {monthNames[month]} <span className="text-amber-800">{year}</span>
+    <div className="space-y-4 overflow-hidden rounded-lg border border-stone-200 bg-white p-4 sm:p-5 dark:border-neutral-800 dark:bg-[#141416]">
+      {/* Barra superior del calendario */}
+      <div className="flex flex-col justify-between gap-3 border-b border-stone-200 pb-4 sm:flex-row sm:items-center dark:border-neutral-800">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-lg font-semibold tracking-tight text-stone-950 dark:text-white">
+              {monthNames[month]} <span className="font-mono text-stone-500 dark:text-[#FEC926]">{year}</span>
             </h2>
-            <p className="text-xs text-gray-500">Ciclo de vida y programación de mantenimientos por fecha y hora</p>
+            <div className="flex items-center gap-3 text-xs">
+              <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                <CheckCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-mono tabular-nums">{monthStats.hechos}</span> hechos
+              </span>
+              <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-[#FEC926]">
+                <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-mono tabular-nums">{monthStats.pendientes}</span> pendientes
+              </span>
+            </div>
           </div>
+          <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+            Haz clic en cualquier día para agendar o en una cita para editarla
+          </p>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Seleccionar mes"
             value={month}
             onChange={(e) => setCurrentDate(new Date(year, parseInt(e.target.value, 10), 1))}
-            className="text-xs p-2 border rounded-xl bg-gray-50 font-semibold text-gray-700 focus:bg-white"
+            className={selectClass}
           >
             {monthNames.map((mName, idx) => (
               <option key={idx} value={idx}>{mName}</option>
@@ -185,9 +198,10 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
           </select>
 
           <select
+            aria-label="Seleccionar año"
             value={year}
             onChange={(e) => setCurrentDate(new Date(parseInt(e.target.value, 10), month, 1))}
-            className="text-xs p-2 border rounded-xl bg-gray-50 font-semibold text-gray-700 focus:bg-white"
+            className={`${selectClass} font-mono`}
           >
             {[year - 1, year, year + 1, year + 2].map((yVal) => (
               <option key={yVal} value={yVal}>{yVal}</option>
@@ -195,38 +209,43 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
           </select>
 
           <button
+            type="button"
             onClick={handleToday}
-            className="px-3 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-semibold rounded-xl transition-colors"
+            className="inline-flex h-[34px] cursor-pointer items-center rounded-md border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
           >
             Hoy
           </button>
 
-          <div className="flex items-center space-x-1 border rounded-xl p-1 bg-gray-50">
+          <div className="inline-flex items-center rounded-md border border-stone-300 bg-white dark:border-neutral-700 dark:bg-transparent">
             <button
+              type="button"
               onClick={handlePrevMonth}
-              className="p-1 hover:bg-white rounded-lg text-gray-600 transition-colors"
-              title="Mes Anterior"
+              className="inline-flex h-[32px] w-8 cursor-pointer items-center justify-center rounded-l-md text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+              title="Mes anterior"
+              aria-label="Mes anterior"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
             <button
+              type="button"
               onClick={handleNextMonth}
-              className="p-1 hover:bg-white rounded-lg text-gray-600 transition-colors"
-              title="Mes Siguiente"
+              className="inline-flex h-[32px] w-8 cursor-pointer items-center justify-center rounded-r-md border-l border-stone-200 text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+              title="Mes siguiente"
+              aria-label="Mes siguiente"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Filtrador del Calendario: Estado, Equipo, Base y Empresa */}
-      <div className="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3 space-y-3">
+      {/* Filtros del calendario */}
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-stone-700 mr-1">
-              <Filter className="w-3.5 h-3.5 text-amber-800" />
-              Estado:
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+              <Filter className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Estado</span>
             </span>
             {[
               { id: 'todos', label: 'Todos' },
@@ -240,10 +259,10 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
                   key={tab.id}
                   type="button"
                   onClick={() => setStatusFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     active
-                      ? 'bg-[#1c1917] text-[#e6b520] shadow-sm'
-                      : 'bg-white text-stone-700 border border-stone-200 hover:bg-amber-100/70'
+                      ? 'bg-[#111112] font-semibold text-white dark:bg-[#FEC926] dark:text-neutral-950'
+                      : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-800 dark:bg-transparent dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -252,24 +271,24 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
             })}
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-semibold">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1c1917] text-[#e6b520]">
-              <CheckCircle className="w-3 h-3" />
-              {monthStats.hechos} hechos
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
-              <Clock className="w-3 h-3" />
-              {monthStats.pendientes} pendientes
-            </span>
-          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Limpiar filtros</span>
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <select
             value={equipoFilter}
             onChange={(e) => setEquipoFilter(e.target.value)}
             aria-label="Filtrar por equipo"
-            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-amber-600 outline-none"
+            className={`w-full ${selectClass}`}
           >
             <option value="">Todos los equipos</option>
             {equipoOptions.map(([id, label]) => (
@@ -281,7 +300,7 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
             value={baseFilter}
             onChange={(e) => setBaseFilter(e.target.value)}
             aria-label="Filtrar por base"
-            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-amber-600 outline-none"
+            className={`w-full ${selectClass}`}
           >
             <option value="">Todas las bases</option>
             {baseOptions.map((base) => (
@@ -293,42 +312,30 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
             value={empresaFilter}
             onChange={(e) => setEmpresaFilter(e.target.value)}
             aria-label="Filtrar por empresa"
-            className="w-full rounded-xl border border-amber-200 bg-white px-3 py-2 text-xs font-medium text-stone-800 focus:ring-2 focus:ring-amber-600 outline-none"
+            className={`w-full ${selectClass}`}
           >
             <option value="">Todas las empresas</option>
             {empresaOptions.map((empresa) => (
               <option key={empresa} value={empresa}>{empresa}</option>
             ))}
           </select>
-
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-bold text-stone-700 hover:bg-stone-100 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              Limpiar filtros
-            </button>
-          )}
         </div>
       </div>
 
-      {/* Grid del Calendario (Días de la semana y Celdas) */}
+      {/* Cuadrícula del calendario */}
       <div className="overflow-x-auto pb-1 no-scrollbar">
-        <div className="min-w-[640px] space-y-4">
-          <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center text-xs font-bold text-gray-600 uppercase tracking-wider py-2 bg-gray-50 rounded-xl border">
+        <div className="min-w-[660px] overflow-hidden rounded-lg border border-stone-200 dark:border-neutral-800">
+          <div className="grid grid-cols-7 border-b border-stone-200 bg-[#FAFAF8] text-center text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
             {dayNames.map((d, idx) => (
-              <div key={idx} className={idx >= 5 ? 'text-stone-800' : 'text-gray-700'}>
+              <div key={idx} className={`py-2.5 ${idx >= 5 ? 'text-stone-400 dark:text-neutral-500' : ''}`}>
                 {d}
               </div>
             ))}
           </div>
 
-          {/* Celdas de Días del Mes */}
-          <div className="grid grid-cols-7 gap-1 sm:gap-2">
+          <div className="grid grid-cols-7 gap-px bg-stone-200 dark:bg-neutral-800">
             {blankDays.map((_, idx) => (
-              <div key={`blank-${idx}`} className="h-28 bg-gray-50/40 rounded-xl border border-dashed border-gray-100" />
+              <div key={`blank-${idx}`} className="h-28 bg-[#FAFAF8]/70 sm:h-32 dark:bg-[#111113]/80" />
             ))}
 
             {daysArray.map((dayNum) => {
@@ -342,14 +349,18 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
               return (
                 <div
                   key={`day-${dayNum}`}
-                  className={`h-28 sm:h-32 p-1.5 rounded-xl border flex flex-col justify-between transition-all group hover:border-amber-600 hover:shadow-md ${
-                    isCurrentDay ? 'bg-amber-50/40 border-amber-300 ring-2 ring-amber-600/20' : 'bg-white border-gray-200'
+                  className={`group flex h-28 flex-col justify-between p-1.5 transition-colors sm:h-32 ${
+                    isCurrentDay
+                      ? 'bg-[#FEC926]/[0.08] dark:bg-[#FEC926]/[0.07]'
+                      : 'bg-white hover:bg-stone-50/70 dark:bg-[#141416] dark:hover:bg-[#18181b]'
                   }`}
                 >
-                  <div className="flex justify-between items-center text-xs">
+                  <div className="flex items-center justify-between text-xs">
                     <span
-                      className={`font-bold w-6 h-6 flex items-center justify-center rounded-full ${
-                        isCurrentDay ? 'bg-[#1c1917] text-white shadow-sm' : 'text-gray-800'
+                      className={`inline-flex h-6 w-6 items-center justify-center rounded-md font-mono text-xs font-semibold ${
+                        isCurrentDay
+                          ? 'bg-[#FEC926] text-neutral-950'
+                          : 'text-stone-700 dark:text-neutral-300'
                       }`}
                     >
                       {dayNum}
@@ -358,56 +369,59 @@ export default function CalendarView({ mantenimientos, equipos = [], onSelectDat
                     <button
                       type="button"
                       onClick={() => onSelectDate(dateFormattedStr)}
-                      className="opacity-0 group-hover:opacity-100 text-amber-800 hover:bg-amber-100 p-1 rounded-md transition-opacity"
+                      className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-stone-400 opacity-0 transition-opacity hover:bg-stone-200/70 hover:text-stone-950 group-hover:opacity-100 dark:text-neutral-500 dark:hover:bg-white/[0.08] dark:hover:text-white"
                       title="Agendar en este día"
+                      aria-label={`Agendar mantenimiento el ${dateFormattedStr}`}
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
 
-                  <div className="flex-1 overflow-y-auto space-y-1 my-1 pr-0.5 no-scrollbar">
+                  <div className="my-1 flex-1 space-y-1 overflow-y-auto pr-0.5 no-scrollbar">
                     {maintsForDay.map((m) => {
                       const isCancelado = m.estado === 'cancelado';
                       const isProgramado = m.estado === 'programado';
                       const isHecho = ['completado', 'realizado'].includes(m.estado);
 
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={m.id}
                           onClick={() => onSelectMaintenance(m)}
-                          className={`p-1 rounded-lg text-[10px] leading-tight cursor-pointer border transition-all ${
+                          className={`block w-full cursor-pointer rounded border-l-2 px-1.5 py-1 text-left text-[10px] leading-tight transition-colors ${
                             isCancelado
-                              ? 'bg-red-50/80 border-red-200 text-red-700 line-through opacity-75 hover:bg-red-100'
+                              ? 'border-red-500 bg-red-50/70 text-red-700 line-through opacity-75 hover:bg-red-100/80 dark:bg-red-950/30 dark:text-red-400'
                               : isHecho
-                                ? 'bg-[#1c1917] border-[#1c1917] text-[#e6b520] hover:bg-neutral-800'
-                                : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
+                                ? 'border-emerald-500 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/80 dark:bg-emerald-950/30 dark:text-emerald-300'
+                                : 'border-[#FEC926] bg-stone-100 text-stone-900 hover:bg-stone-200/70 dark:bg-white/[0.06] dark:text-neutral-100 dark:hover:bg-white/[0.1]'
                           }`}
                         >
-                          <div className="font-bold flex justify-between items-center">
-                            <span className="truncate max-w-[70px]">{m.hostname || 'Equipo'}</span>
-                            <span className="text-[9px] opacity-80 font-mono">{m.hora_programada || 'Pend.'}</span>
+                          <div className="flex items-center justify-between gap-1 font-mono font-semibold">
+                            <span className="truncate">{m.hostname || 'Equipo'}</span>
+                            <span className="shrink-0 text-[9px] font-normal opacity-75">{m.hora_programada || '—'}</span>
                           </div>
-                          <div className="flex items-center space-x-0.5 text-[9px] mt-0.5 opacity-90">
+                          <div className="mt-0.5 flex items-center gap-1 text-[9px] opacity-85">
                             {isCancelado ? (
-                              <X className="w-2.5 h-2.5 text-red-600 shrink-0" />
+                              <X className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                             ) : isProgramado ? (
-                              <Clock className="w-2.5 h-2.5 shrink-0" />
+                              <Clock className="h-2.5 w-2.5 shrink-0 text-amber-700 dark:text-[#FEC926]" strokeWidth={2} aria-hidden="true" />
                             ) : (
-                              <CheckCircle className="w-2.5 h-2.5 text-[#e6b520] shrink-0" />
+                              <CheckCircle className="h-2.5 w-2.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={2} aria-hidden="true" />
                             )}
-                            <span className="capitalize truncate">
+                            <span className="truncate capitalize">
                               {isCancelado ? 'Cancelado' : isHecho ? `Hecho · ${m.tipo_mantenimiento}` : m.tipo_mantenimiento}
                             </span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
 
                   {maintsForDay.length === 0 && (
                     <button
+                      type="button"
                       onClick={() => onSelectDate(dateFormattedStr)}
-                      className="w-full py-0.5 text-[10px] text-gray-400 hover:text-amber-800 hover:bg-amber-50 rounded font-medium border border-transparent hover:border-amber-100 transition-colors"
+                      className="w-full cursor-pointer rounded py-0.5 text-[10px] font-medium text-stone-400 opacity-0 transition-opacity hover:bg-stone-100 hover:text-stone-800 group-hover:opacity-100 dark:text-neutral-500 dark:hover:bg-white/[0.06] dark:hover:text-neutral-200"
                     >
                       + Agendar
                     </button>
