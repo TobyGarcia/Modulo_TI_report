@@ -463,11 +463,13 @@ export default function HelpdeskBoard({
   function toggleNoEquipment(event) {
     const checked = event.target.checked;
     setNoEquipment(checked);
-    if (checked) {
-      run(async () => {
-        await action('equipo', { no_aplica: true, motivo: 'No requiere equipo físico' });
-        setNotice('Registrado: esta solicitud no requiere equipo físico.');
-      });
+    if (checked && !ticket?.sin_equipo_motivo) {
+      setBusy(true);
+      setError('');
+      action('equipo', { no_aplica: true, motivo: 'No requiere equipo físico' })
+        .then(updated => { setTicket(updated); setNotice('Registrado: esta solicitud no requiere equipo físico.'); })
+        .catch(error => setError(error.message || 'No fue posible registrar la opción.'))
+        .finally(() => setBusy(false));
     }
   }
 
