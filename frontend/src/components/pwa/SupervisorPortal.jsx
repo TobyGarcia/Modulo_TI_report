@@ -8,7 +8,16 @@ import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
 import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
 import TicketsManagementView from '../TicketsManagementView';
-import Modal from '../ui/Modal';
+import Modal, {
+  MODAL_BTN_DANGER,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from '../ui/Modal';
 import { useDialog } from '../ui/DialogProvider';
 import { playAlertChime, speakMessage, unlockAudio } from '../../utils/voiceNotifier';
 import { ticketBoardLabel } from '../../utils/ticketBoard';
@@ -733,83 +742,66 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             isOpen={Boolean(ticketToAssign)}
             onClose={() => setTicketToAssign(null)}
             titleId="supervisor-assign-title"
-            overlayClassName="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-            className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-amber-600 animate-scale-up"
+            className={`${MODAL_PANEL} max-w-sm`}
           >
-              <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-                <h3 id="supervisor-assign-title" className="font-extrabold text-sm text-slate-800">
-                  Aprobar y Asignar Ticket
-                </h3>
-                <button type="button" onClick={() => setTicketToAssign(null)} aria-label="Cerrar" className="p-1 rounded-lg hover:bg-slate-100">
-                  <X className="w-4 h-4 text-slate-400" />
-                </button>
-              </div>
+            <ModalHeader
+              title="Aprobar y asignar ticket"
+              titleId="supervisor-assign-title"
+              subtitle={ticketToAssign.folio}
+              subtitleMono
+              onClose={() => setTicketToAssign(null)}
+            />
 
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Técnico Responsable *
-                  </label>
-                  <select
-                    value={selectedTecnicoId}
-                    onChange={(e) => setSelectedTecnicoId(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  >
-                    <option value="">Selecciona un técnico...</option>
-                    {tecnicosList.map((tec) => (
-                      <option key={tec.id} value={tec.id}>
-                        {tec.nombre} ({tec.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Prioridad Oficial
-                  </label>
-                  <select
-                    value={asignPrioridad}
-                    onChange={(e) => setAsignPrioridad(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  >
-                    <option value="baja">Baja</option>
-                    <option value="media">Media</option>
-                    <option value="alta">Alta</option>
-                    <option value="critica">Crítica (Urgente)</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Fecha Programada de Atención
-                  </label>
-                  <input
-                    type="date"
-                    value={asignFecha}
-                    onChange={(e) => setAsignFecha(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setTicketToAssign(null)}
-                  className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition"
+            <div className="space-y-4 p-5">
+              <div>
+                <label className={MODAL_LABEL}>Técnico responsable *</label>
+                <select
+                  value={selectedTecnicoId}
+                  onChange={(e) => setSelectedTecnicoId(e.target.value)}
+                  className={MODAL_FIELD}
                 >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  disabled={assigning}
-                  onClick={handleConfirmAssign}
-                  className="flex-1 py-2 bg-amber-800 hover:bg-amber-800 text-white font-bold rounded-xl text-xs shadow-md transition"
-                >
-                  {assigning ? 'Asignando...' : 'Aprobar'}
-                </button>
+                  <option value="">Selecciona un técnico...</option>
+                  {tecnicosList.map((tec) => (
+                    <option key={tec.id} value={tec.id}>
+                      {tec.nombre} ({tec.role})
+                    </option>
+                  ))}
+                </select>
               </div>
+
+              <div>
+                <label className={MODAL_LABEL}>Prioridad oficial</label>
+                <select
+                  value={asignPrioridad}
+                  onChange={(e) => setAsignPrioridad(e.target.value)}
+                  className={MODAL_FIELD}
+                >
+                  <option value="baja">Baja</option>
+                  <option value="media">Media</option>
+                  <option value="alta">Alta</option>
+                  <option value="critica">Crítica (Urgente)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className={MODAL_LABEL}>Fecha programada de atención</label>
+                <input
+                  type="date"
+                  value={asignFecha}
+                  onChange={(e) => setAsignFecha(e.target.value)}
+                  className={MODAL_FIELD}
+                />
+              </div>
+            </div>
+
+            <ModalFooter>
+              <button type="button" onClick={() => setTicketToAssign(null)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
+              <button type="button" disabled={assigning} onClick={handleConfirmAssign} className={MODAL_BTN_PRIMARY}>
+                {assigning ? 'Asignando…' : 'Aprobar'}
+              </button>
+            </ModalFooter>
           </Modal>
         )}
 
@@ -819,18 +811,19 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
             isOpen={Boolean(ticketToReject)}
             onClose={() => setTicketToReject(null)}
             titleId="supervisor-reject-title"
-            overlayClassName="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
-            className="bg-white rounded-3xl p-5 max-w-sm w-full space-y-4 shadow-2xl border border-red-400 animate-scale-up"
+            className={`${MODAL_PANEL} max-w-sm`}
           >
-              <div className="flex justify-between items-center">
-                <h3 id="supervisor-reject-title" className="font-extrabold text-sm text-slate-800">
-                  Rechazar Ticket: {ticketToReject.folio}
-                </h3>
-                <button type="button" onClick={() => setTicketToReject(null)} aria-label="Cerrar" className="p-1 rounded-lg hover:bg-slate-100">
-                  <X className="w-4 h-4 text-slate-400" />
-                </button>
-              </div>
-              <p className="text-xs text-slate-500">
+            <ModalHeader
+              title="Rechazar ticket"
+              titleId="supervisor-reject-title"
+              subtitle={ticketToReject.folio}
+              subtitleMono
+              tone="danger"
+              onClose={() => setTicketToReject(null)}
+            />
+
+            <div className="space-y-3 p-5">
+              <p className="text-xs leading-relaxed text-stone-600 dark:text-neutral-400">
                 Indica el motivo por el cual no procede esta solicitud. El solicitante podrá ver este mensaje.
               </p>
 
@@ -839,25 +832,19 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 required
                 value={motivoRechazo}
                 onChange={(e) => setMotivoRechazo(e.target.value)}
-                placeholder="ej. El equipo no pertenece a la flotilla corporativa o se requiere solicitud formal de compra..."
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-red-500"
+                placeholder="Ej. El equipo no pertenece a la flotilla corporativa..."
+                className={`${MODAL_FIELD} resize-y`}
               />
+            </div>
 
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setTicketToReject(null)}
-                  className="flex-1 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs transition"
-                >
-                  Cancelar
-                </button>
-                <button
-                  disabled={rejecting}
-                  onClick={handleConfirmReject}
-                  className="flex-1 py-2 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs shadow-md transition"
-                >
-                  {rejecting ? 'Rechazando...' : 'Confirmar Rechazo'}
-                </button>
-              </div>
+            <ModalFooter>
+              <button type="button" onClick={() => setTicketToReject(null)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
+              <button type="button" disabled={rejecting} onClick={handleConfirmReject} className={MODAL_BTN_DANGER}>
+                {rejecting ? 'Rechazando…' : 'Confirmar rechazo'}
+              </button>
+            </ModalFooter>
           </Modal>
         )}
       </main>

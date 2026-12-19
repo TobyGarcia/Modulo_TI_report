@@ -4,6 +4,17 @@ import { generarFormatoSalidaPDF } from '../utils/pdfGenerator';
 import SignatureCanvas from './SignatureCanvas';
 import Pagination from './Pagination';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function SalidasView({ token, currentUser }) {
   const [salidas, setSalidas] = useState([]);
@@ -551,46 +562,43 @@ export default function SalidasView({ token, currentUser }) {
 
       {/* MODAL CREAR / EDITAR PASE DE SALIDA */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl border border-gray-100 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            {/* Header del Modal */}
-            <div className="bg-amber-500 text-white px-6 py-4 rounded-t-2xl flex justify-between items-center sticky top-0 z-10">
-              <div className="flex items-center space-x-2">
-                <FileText className="w-5 h-5" />
-                <h3 className="font-extrabold text-base">
-                  {editingSalida ? 'Editar Solicitud de Salida (Formato SGI R1PTI3)' : 'Nueva Solicitud de Salida de Equipo Informático (R1PTI3)'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-amber-100 hover:text-white p-1 rounded-lg transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          titleId="salida-modal-title"
+          className={`${MODAL_PANEL} max-w-4xl`}
+        >
+          <ModalHeader
+            title={editingSalida ? 'Editar solicitud de salida' : 'Nueva solicitud de salida de equipo'}
+            titleId="salida-modal-title"
+            subtitle="Formato SGI R1PTI3"
+            icon={FileText}
+            onClose={() => setIsModalOpen(false)}
+          />
 
-            <form onSubmit={handleSaveSalida} className="p-6 space-y-6 text-xs">
+          <form onSubmit={handleSaveSalida} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
               {error && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 flex items-center space-x-2">
-                  <ShieldAlert className="w-4 h-4 flex-shrink-0" />
+                <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+                  <ShieldAlert className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>{error}</span>
                 </div>
               )}
 
-              {/* SECCIÓN 0: AUTOPOBLAR DESDE CATALOGO DE EMPLEADOS O EQUIPOS */}
-              <div className="bg-amber-50/70 p-4 rounded-xl border border-amber-200/80 space-y-3">
-                <p className="font-bold text-amber-900 flex items-center space-x-1.5 text-xs">
-                  <RefreshCw className="w-3.5 h-3.5 text-amber-700" />
-                  <span>Autopoblar datos desde Inventario o Personal Registrado:</span>
+              {/* SECCIÓN 0: AUTOPOBLAR DESDE CATÁLOGO DE EMPLEADOS O EQUIPOS */}
+              <div className="space-y-3 border-b border-stone-200 pb-5 dark:border-neutral-800">
+                <p className={`${MODAL_SECTION_TITLE} flex items-center gap-2`}>
+                  <RefreshCw className="h-3.5 w-3.5 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Autopoblar desde inventario o personal registrado</span>
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-semibold text-amber-900 mb-1">Seleccionar Personal Registrado:</label>
+                    <label className={MODAL_LABEL}>Personal registrado</label>
                     <select
                       onChange={(e) => handleSelectEmpleado(e.target.value)}
-                      className="w-full bg-white border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-500"
+                      className={MODAL_FIELD}
                     >
-                      <option value="">-- Seleccionar Empleado --</option>
+                      <option value="">-- Seleccionar empleado --</option>
                       {empleadosList.map(e => (
                         <option key={e.id} value={e.id}>{e.nombre} ({e.area || 'General'})</option>
                       ))}
@@ -598,12 +606,12 @@ export default function SalidasView({ token, currentUser }) {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-amber-900 mb-1">Seleccionar Equipo de Inventario:</label>
+                    <label className={MODAL_LABEL}>Equipo de inventario</label>
                     <select
                       onChange={(e) => handleSelectEquipo(e.target.value)}
-                      className="w-full bg-white border border-amber-300 rounded-xl p-2 text-xs focus:ring-2 focus:ring-amber-500"
+                      className={MODAL_FIELD}
                     >
-                      <option value="">-- Seleccionar Equipo (Hostname / Serial) --</option>
+                      <option value="">-- Seleccionar equipo (hostname / serial) --</option>
                       {equiposList.map(eq => (
                         <option key={eq.id} value={eq.id}>[{eq.serial}] {eq.hostname || eq.modelo} ({eq.personal_asignado || 'Resguardo'})</option>
                       ))}
@@ -613,221 +621,227 @@ export default function SalidasView({ token, currentUser }) {
               </div>
 
               {/* SECCIÓN 1: METADATOS Y TIPO DE SOLICITUD */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">No. Requisición (Opcional):</label>
+                  <label className={MODAL_LABEL}>No. requisición (opcional)</label>
                   <input
                     type="text"
                     value={formData.requisicion}
                     onChange={(e) => setFormData({ ...formData, requisicion: e.target.value })}
                     placeholder="Ej. REQ-2026-042"
-                    className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    className={`${MODAL_FIELD} font-mono`}
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Fecha de Solicitud:</label>
+                  <label className={MODAL_LABEL}>Fecha de solicitud</label>
                   <input
                     type="date"
                     value={formData.fecha_solicitud}
                     onChange={(e) => setFormData({ ...formData, fecha_solicitud: e.target.value })}
-                    className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    className={MODAL_FIELD}
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Tipo de Solicitud de Salida:</label>
-                  <div className="flex items-center space-x-4 pt-1">
-                    <label className="flex items-center space-x-1.5 cursor-pointer">
+                  <label className={MODAL_LABEL}>Tipo de solicitud de salida</label>
+                  <div className="flex flex-wrap items-center gap-4 pt-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-800 dark:text-neutral-200">
                       <input
                         type="radio"
                         name="tipo_solicitud"
                         checked={formData.tipo_solicitud === 'temporal'}
                         onChange={() => handleTipoSolicitudChange('temporal')}
-                        className="text-amber-600 focus:ring-amber-500"
+                        className="accent-[#FEC926]"
                       />
-                      <span className="font-semibold text-gray-800">Temporal</span>
+                      <span>Temporal</span>
                     </label>
 
-                    <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-800 dark:text-neutral-200">
                       <input
                         type="radio"
                         name="tipo_solicitud"
                         checked={formData.tipo_solicitud === 'permanente'}
                         onChange={() => handleTipoSolicitudChange('permanente')}
-                        className="text-amber-600 focus:ring-amber-500"
+                        className="accent-[#FEC926]"
                       />
-                      <span className="font-semibold text-stone-800 bg-stone-200 px-2 py-0.5 rounded-full text-[10px]">Permanente (6 Meses)</span>
+                      <span>Permanente (6 meses)</span>
                     </label>
                   </div>
                 </div>
               </div>
 
               {/* SECCIÓN 2: DATOS DEL SOLICITANTE */}
-              <div className="space-y-3 pt-2 border-t border-gray-100">
-                <h4 className="font-extrabold text-gray-900 text-xs uppercase tracking-wider text-amber-700">Información del Solicitante</h4>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4 border-t border-stone-200 pt-5 dark:border-neutral-800">
+                <h4 className={MODAL_SECTION_TITLE}>Información del solicitante</h4>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Nombre del Solicitante *:</label>
+                    <label className={MODAL_LABEL}>Nombre del solicitante *</label>
                     <input
                       type="text"
                       value={formData.solicitante_nombre}
                       onChange={(e) => setFormData({ ...formData, solicitante_nombre: e.target.value })}
                       placeholder="Nombre completo del empleado"
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      className={MODAL_FIELD}
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Correo Electrónico:</label>
+                    <label className={MODAL_LABEL}>Correo electrónico</label>
                     <input
                       type="email"
                       value={formData.solicitante_email}
                       onChange={(e) => setFormData({ ...formData, solicitante_email: e.target.value })}
                       placeholder="ejemplo@itzoilandgas.com"
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      className={MODAL_FIELD}
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Jefe Inmediato:</label>
+                    <label className={MODAL_LABEL}>Jefe inmediato</label>
                     <input
                       type="text"
                       value={formData.jefe_inmediato}
                       onChange={(e) => setFormData({ ...formData, jefe_inmediato: e.target.value })}
                       placeholder="Nombre del jefe directo"
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      className={MODAL_FIELD}
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Departamento:</label>
+                    <label className={MODAL_LABEL}>Departamento</label>
                     <input
                       type="text"
                       value={formData.departamento}
                       onChange={(e) => setFormData({ ...formData, departamento: e.target.value })}
-                      placeholder="Área o Departamento"
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      placeholder="Área o departamento"
+                      className={MODAL_FIELD}
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Puesto del Solicitante:</label>
+                    <label className={MODAL_LABEL}>Puesto del solicitante</label>
                     <input
                       type="text"
                       value={formData.solicitante_puesto}
                       onChange={(e) => setFormData({ ...formData, solicitante_puesto: e.target.value })}
-                      placeholder="Puesto u Operación"
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      placeholder="Puesto u operación"
+                      className={MODAL_FIELD}
                     />
                   </div>
                 </div>
               </div>
 
               {/* SECCIÓN 3: PERIODO DE SALIDA */}
-              <div className="space-y-3 pt-2 border-t border-gray-100">
-                <h4 className="font-extrabold text-gray-900 text-xs uppercase tracking-wider text-amber-700">Periodo de Salida del Equipo</h4>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4 border-t border-stone-200 pt-5 dark:border-neutral-800">
+                <h4 className={MODAL_SECTION_TITLE}>Periodo de salida del equipo</h4>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Fecha de Inicio del Periodo:</label>
+                    <label className={MODAL_LABEL}>Fecha de inicio del periodo</label>
                     <input
                       type="date"
                       value={formData.fecha_inicio}
                       onChange={(e) => setFormData({ ...formData, fecha_inicio: e.target.value })}
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      className={MODAL_FIELD}
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-gray-700 mb-1">Fecha de Término del Periodo:</label>
+                    <label className={MODAL_LABEL}>Fecha de término del periodo</label>
                     <input
                       type="date"
                       value={formData.fecha_termino}
                       onChange={(e) => setFormData({ ...formData, fecha_termino: e.target.value })}
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                      className={MODAL_FIELD}
                     />
-                    <p className="text-[10px] text-gray-400 mt-1">* Para pase permanente se asigna por defecto renovación a 6 meses.</p>
+                    <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                      Para pase permanente se asigna por defecto renovación a 6 meses.
+                    </p>
                   </div>
                 </div>
               </div>
 
               {/* SECCIÓN 4: TABLA DINÁMICA DE EQUIPOS Y GADGETS */}
-              <div className="space-y-3 pt-2 border-t border-gray-100">
-                <div className="flex justify-between items-center">
-                  <h4 className="font-extrabold text-gray-900 text-xs uppercase tracking-wider text-amber-700">Equipos Informáticos y Gadgets que Solicitan Salida</h4>
+              <div className="space-y-3 border-t border-stone-200 pt-5 dark:border-neutral-800">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h4 className={MODAL_SECTION_TITLE}>Equipos y accesorios que solicitan salida</h4>
                   <button
                     type="button"
                     onClick={handleAddItem}
-                    className="flex items-center space-x-1 px-3 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl font-bold text-[11px] transition"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
                   >
-                    <PlusCircle className="w-3.5 h-3.5" />
-                    <span>+ Agregar Accesorio / Gadget</span>
+                    <PlusCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Agregar accesorio</span>
                   </button>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {formData.equipos_json.map((item, idx) => (
-                    <div key={idx} className="grid grid-cols-12 gap-2 bg-gray-50 p-2.5 rounded-xl border border-gray-200 items-center">
-                      <div className="col-span-2 sm:col-span-1">
-                        <label className="block text-[10px] font-bold text-gray-500">Cant.</label>
+                    <div
+                      key={idx}
+                      className="grid grid-cols-12 items-end gap-2.5 rounded-md border border-stone-200 bg-[#FAFAF8] p-3 dark:border-neutral-800 dark:bg-[#111113]"
+                    >
+                      <div className="col-span-3 sm:col-span-1">
+                        <label className={MODAL_LABEL}>Cant.</label>
                         <input
                           type="number"
                           min="1"
                           value={item.cantidad}
                           onChange={(e) => handleItemChange(idx, 'cantidad', parseInt(e.target.value, 10) || 1)}
-                          className="w-full p-1.5 bg-white border border-gray-300 rounded-lg text-center font-bold"
+                          className={`${MODAL_FIELD} px-2 text-center font-mono font-semibold`}
                         />
                       </div>
 
-                      <div className="col-span-10 sm:col-span-3">
-                        <label className="block text-[10px] font-bold text-gray-500">Tipo de Equipo / Accesorio</label>
+                      <div className="col-span-9 sm:col-span-3">
+                        <label className={MODAL_LABEL}>Tipo de equipo / accesorio</label>
                         <input
                           type="text"
                           value={item.tipo_equipo}
                           onChange={(e) => handleItemChange(idx, 'tipo_equipo', e.target.value)}
-                          placeholder="Ej. Laptop, Mouse Bluetooth, Teclado..."
-                          className="w-full p-1.5 bg-white border border-gray-300 rounded-lg"
+                          placeholder="Ej. Laptop, mouse, teclado..."
+                          className={MODAL_FIELD}
                           required
                         />
                       </div>
 
                       <div className="col-span-6 sm:col-span-4">
-                        <label className="block text-[10px] font-bold text-gray-500">Modelo / Número de Serie</label>
+                        <label className={MODAL_LABEL}>Modelo / número de serie</label>
                         <input
                           type="text"
                           value={item.modelo_serial}
                           onChange={(e) => handleItemChange(idx, 'modelo_serial', e.target.value)}
-                          placeholder="Modelo / Serial"
-                          className="w-full p-1.5 bg-white border border-gray-300 rounded-lg"
+                          placeholder="Modelo / serial"
+                          className={`${MODAL_FIELD} font-mono`}
                         />
                       </div>
 
                       <div className="col-span-5 sm:col-span-3">
-                        <label className="block text-[10px] font-bold text-gray-500">Marca</label>
+                        <label className={MODAL_LABEL}>Marca</label>
                         <input
                           type="text"
                           value={item.marca}
                           onChange={(e) => handleItemChange(idx, 'marca', e.target.value)}
                           placeholder="Marca"
-                          className="w-full p-1.5 bg-white border border-gray-300 rounded-lg"
+                          className={MODAL_FIELD}
                         />
                       </div>
 
-                      <div className="col-span-1 text-center pt-3">
+                      <div className="col-span-1 flex justify-end pb-0.5">
                         {formData.equipos_json.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(idx)}
-                            className="p-1 text-red-500 hover:bg-red-50 rounded-lg transition"
+                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                             title="Eliminar ítem"
+                            aria-label="Eliminar ítem"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                           </button>
                         )}
                       </div>
@@ -837,59 +851,72 @@ export default function SalidasView({ token, currentUser }) {
               </div>
 
               {/* SECCIÓN 5: DIRECCIÓN DE RESGUARDO & OBSERVACIONES */}
-              <div className="space-y-3 pt-2 border-t border-gray-100">
+              <div className="space-y-4 border-t border-stone-200 pt-5 dark:border-neutral-800">
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Lugar en donde estará en resguardo (Dirección completa) *:</label>
+                  <label className={MODAL_LABEL}>Lugar donde estará en resguardo (dirección completa) *</label>
                   <textarea
                     rows={2}
                     value={formData.direccion_resguardo}
                     onChange={(e) => setFormData({ ...formData, direccion_resguardo: e.target.value })}
                     placeholder="Dirección del domicilio de resguardo o base foránea"
-                    className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    className={`${MODAL_FIELD} resize-y`}
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-gray-700 mb-1">Observaciones (Estado del equipo y accesorios):</label>
+                  <label className={MODAL_LABEL}>Observaciones (estado del equipo y accesorios)</label>
                   <textarea
                     rows={2}
                     value={formData.observaciones}
                     onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
-                    placeholder="Detalles sobre el estado físico, accesorios adicionales (cargador, mochila, funda, estuche...)"
-                    className="w-full p-2 bg-gray-50 border border-gray-200 rounded-xl"
+                    placeholder="Detalles sobre el estado físico y accesorios adicionales (cargador, mochila, funda...)"
+                    className={`${MODAL_FIELD} resize-y`}
                   />
                 </div>
               </div>
 
               {/* SECCIÓN 6: FIRMAS DIGITALES O IMPRESIÓN EN BLANCO */}
-              <div className="space-y-3 pt-2 border-t border-gray-100">
-                <div className="flex justify-between items-center">
-                  <h4 className="font-extrabold text-gray-900 text-xs uppercase tracking-wider text-amber-700">Firmas de Conformidad</h4>
-                  
-                  <label className="flex items-center space-x-2 cursor-pointer bg-gray-100 px-3 py-1 rounded-xl text-[11px] font-bold">
-                    <input
-                      type="checkbox"
-                      checked={useDigitalSignatures}
-                      onChange={(e) => setUseDigitalSignatures(e.target.checked)}
-                      className="text-amber-600 rounded focus:ring-amber-500"
-                    />
-                    <span>Capturar Firmas Digitales en Pantalla</span>
-                  </label>
+              <div className="space-y-4 border-t border-stone-200 pt-5 dark:border-neutral-800">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h4 className={MODAL_SECTION_TITLE}>Firmas de conformidad</h4>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={useDigitalSignatures}
+                    onClick={() => setUseDigitalSignatures((prev) => !prev)}
+                    className="inline-flex cursor-pointer items-center gap-2.5 text-left"
+                  >
+                    <span className="text-xs font-medium text-stone-700 dark:text-neutral-300">
+                      Capturar firmas digitales en pantalla
+                    </span>
+                    <span
+                      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
+                        useDigitalSignatures ? 'bg-[#FEC926]' : 'bg-stone-300 dark:bg-neutral-700'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                          useDigitalSignatures ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                        }`}
+                      />
+                    </span>
+                  </button>
                 </div>
 
                 {useDigitalSignatures ? (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-gray-50 p-4 rounded-xl border border-gray-200">
+                  <div className="grid grid-cols-1 gap-4 border-t border-stone-200 pt-4 md:grid-cols-3 dark:border-neutral-800">
                     <div>
                       <SignatureCanvas
-                        label="Firma Solicitante (Empleado)"
+                        label="Firma solicitante (empleado)"
                         onSave={(dataUrl) => setFormData(prev => ({ ...prev, firma_empleado: dataUrl }))}
                         initialSignature={formData.firma_empleado}
                       />
                     </div>
                     <div>
                       <SignatureCanvas
-                        label="Vo. Bo. Gerente / Coordinador"
+                        label="Vo. Bo. gerente / coordinador"
                         onSave={(dataUrl) => setFormData(prev => ({ ...prev, firma_jefe: dataUrl }))}
                         initialSignature={formData.firma_jefe}
                       />
@@ -903,51 +930,41 @@ export default function SalidasView({ token, currentUser }) {
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-[11px] flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <Printer className="w-4 h-4 text-amber-600 flex-shrink-0" />
-                      <span>Modo Firma Física activado: El PDF se generará con las áreas de firma en blanco para impresos y firma autógrafa en papel.</span>
-                    </div>
+                  <div className="flex items-start gap-2.5 border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
+                    <Printer className="mt-0.5 h-4 w-4 shrink-0 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Modo firma física activado: el PDF se generará con las áreas de firma en blanco para firma autógrafa en papel.</span>
                   </div>
                 )}
               </div>
 
-              {/* Botones del Modal */}
-              <div className="flex items-center justify-end space-x-3 pt-4 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition"
-                >
-                  Cancelar
-                </button>
+            </div>
 
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={async (e) => {
-                    const saved = await handleSaveSalida(e);
-                    if (saved) {
-                      handleDownloadPDF(saved, !useDigitalSignatures);
-                    }
-                  }}
-                  className="px-4 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold rounded-xl transition flex items-center space-x-1.5 disabled:opacity-50"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>{submitting ? 'Guardando...' : 'Guardar y Descargar PDF'}</span>
-                </button>
+            <ModalFooter>
+              <button type="button" onClick={() => setIsModalOpen(false)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white font-extrabold rounded-xl transition shadow-md disabled:opacity-50"
-                >
-                  {submitting ? 'Guardando...' : 'Guardar Solicitud'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={async (e) => {
+                  const saved = await handleSaveSalida(e);
+                  if (saved) {
+                    handleDownloadPDF(saved, !useDigitalSignatures);
+                  }
+                }}
+                className={MODAL_BTN_DARK}
+              >
+                <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{submitting ? 'Guardando…' : 'Guardar y descargar PDF'}</span>
+              </button>
+
+              <button type="submit" disabled={submitting} className={MODAL_BTN_PRIMARY}>
+                {submitting ? 'Guardando…' : 'Guardar solicitud'}
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
     </div>
   );

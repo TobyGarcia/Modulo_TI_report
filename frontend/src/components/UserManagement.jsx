@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Users, UserPlus, Trash2, Shield, X, Save, AlertCircle, Mail, Edit3, KeyRound, Lock } from 'lucide-react';
 import Pagination from './Pagination';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function UserManagement({ token, currentUser }) {
   const [users, setUsers] = useState([]);
@@ -265,76 +274,86 @@ export default function UserManagement({ token, currentUser }) {
 
       {/* Modal Crear / Editar Usuario */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
-            <div className="flex justify-between items-center bg-[#1c1917] px-6 py-4 text-white">
-              <h2 className="text-lg font-bold flex items-center space-x-2">
-                <UserPlus className="w-5 h-5" />
-                <span>{editingUser ? 'Editar Usuario TI' : 'Crear Nuevo Usuario TI'}</span>
-              </h2>
-              <button onClick={() => setIsModalOpen(false)} className="hover:bg-[#1c1917] p-1 rounded-lg">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          titleId="user-mgmt-modal-title"
+          className={`${MODAL_PANEL} max-w-md`}
+        >
+          <ModalHeader
+            title={editingUser ? 'Editar usuario TI' : 'Crear usuario TI'}
+            titleId="user-mgmt-modal-title"
+            icon={UserPlus}
+            onClose={() => setIsModalOpen(false)}
+          />
 
-            <form onSubmit={handleSaveUser} className="p-6 space-y-4">
-              {formData.role !== 'cliente' && <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Nombre Completo *</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.nombre}
-                  onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
-                  placeholder="ej. Carlos Pérez"
-                />
-              </div>}
+          <form onSubmit={handleSaveUser} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {formData.role !== 'cliente' && (
+                <div>
+                  <label className={MODAL_LABEL}>Nombre completo *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.nombre}
+                    onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
+                    className={MODAL_FIELD}
+                    placeholder="Ej. Carlos Pérez"
+                  />
+                </div>
+              )}
 
-              {formData.role !== 'cliente' && <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Nombre de Usuario (Username) *</label>
-                <input
-                  type="text"
-                  required
-                  value={formData.username}
-                  onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-600 outline-none"
-                  placeholder="ej. cperez"
-                />
-              </div>}
+              {formData.role !== 'cliente' && (
+                <div>
+                  <label className={MODAL_LABEL}>Nombre de usuario *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.username}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    className={`${MODAL_FIELD} font-mono`}
+                    placeholder="Ej. cperez"
+                  />
+                </div>
+              )}
 
-              {formData.role !== 'cliente' && <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Email / Correo M365 (Opcional)</label>
-                <input
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-600 outline-none"
-                  placeholder="ej. cperez@itz.com.mx"
-                />
-              </div>}
+              {formData.role !== 'cliente' && (
+                <div>
+                  <label className={MODAL_LABEL}>Correo M365 (opcional)</label>
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className={`${MODAL_FIELD} font-mono`}
+                    placeholder="Ej. cperez@itz.com.mx"
+                  />
+                </div>
+              )}
 
-              {formData.role !== 'cliente' && <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  {editingUser ? 'Nueva Contraseña (dejar en blanco para no cambiar)' : 'Contraseña *'}
-                </label>
-                <input
-                  type="password"
-                  required={!editingUser}
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
-                  placeholder="••••••••"
-                />
-              </div>}
+              {formData.role !== 'cliente' && (
+                <div>
+                  <label className={MODAL_LABEL}>
+                    {editingUser ? 'Nueva contraseña (dejar en blanco para no cambiar)' : 'Contraseña *'}
+                  </label>
+                  <input
+                    type="password"
+                    required={!editingUser}
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    className={MODAL_FIELD}
+                    placeholder="••••••••"
+                  />
+                </div>
+              )}
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Rol de Usuario</label>
+                <label className={MODAL_LABEL}>Rol de usuario</label>
                 <select
                   value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className={MODAL_FIELD}
                 >
-                  <option value="admin">Administrador (Acceso Completo)</option>
+                  <option value="admin">Administrador (Acceso completo)</option>
                   <option value="supervisor">Supervisor</option>
                   <option value="tecnico">Técnico</option>
                   <option value="cliente">Cliente (acceso por PIN)</option>
@@ -342,35 +361,40 @@ export default function UserManagement({ token, currentUser }) {
               </div>
 
               {formData.role === 'cliente' && (
-                <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
-                  <label className="block text-xs font-semibold text-amber-950">Empleado asociado *</label>
-                  <select required disabled={Boolean(editingUser)} value={formData.empleado_id} onChange={(e) => setFormData({ ...formData, empleado_id: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-amber-600 outline-none disabled:bg-slate-100">
+                <div className="space-y-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                  <label className={MODAL_LABEL}>Empleado asociado *</label>
+                  <select
+                    required
+                    disabled={Boolean(editingUser)}
+                    value={formData.empleado_id}
+                    onChange={(e) => setFormData({ ...formData, empleado_id: e.target.value })}
+                    className={MODAL_FIELD}
+                  >
                     <option value="">Selecciona un empleado...</option>
-                    {employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.nombre} · {employee.area || 'General'}</option>)}
+                    {employees.map((employee) => (
+                      <option key={employee.id} value={employee.id}>
+                        {employee.nombre} · {employee.area || 'General'}
+                      </option>
+                    ))}
                   </select>
-                  <p className="text-[11px] text-amber-950">{editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 4 dígitos, asociado a los equipos que tenga asignados este empleado.'}</p>
+                  <p className="text-xs text-stone-500 dark:text-neutral-400">
+                    {editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 4 dígitos asociado a sus equipos.'}
+                  </p>
                 </div>
               )}
+            </div>
 
-              <div className="flex justify-end space-x-3 pt-4 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-sm text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-lg shadow"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>{editingUser ? 'Guardar Cambios' : 'Crear Usuario'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <ModalFooter>
+              <button type="button" onClick={() => setIsModalOpen(false)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
+              <button type="submit" className={MODAL_BTN_PRIMARY}>
+                <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>{editingUser ? 'Guardar cambios' : 'Crear usuario'}</span>
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
     </div>
   );

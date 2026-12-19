@@ -22,6 +22,16 @@ import {
   X
 } from 'lucide-react';
 import { getAuthToken } from '../utils/authStorage';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 const PRESET_CATEGORIAS = [
   'General',
@@ -1076,39 +1086,40 @@ export default function InsumosView({ token: tokenProp, user }) {
       {/* MODAL: CREAR / EDITAR INSUMO */}
       {/* ------------------------------------------------------------- */}
       {showInsumoModal && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-              <h3 className="text-base font-bold text-white">
-                {editingInsumo ? 'Editar Insumo' : 'Registrar Nuevo Insumo / Material'}
-              </h3>
-              <button
-                onClick={() => setShowInsumoModal(false)}
-                className="p-1 rounded font-bold text-neutral-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={showInsumoModal}
+          onClose={() => setShowInsumoModal(false)}
+          titleId="insumo-form-modal-title"
+          className={`${MODAL_PANEL} max-w-lg`}
+        >
+          <ModalHeader
+            title={editingInsumo ? 'Editar insumo' : 'Registrar nuevo insumo'}
+            titleId="insumo-form-modal-title"
+            subtitle="Catálogo de insumos y consumibles TI"
+            icon={Package}
+            onClose={() => setShowInsumoModal(false)}
+          />
 
-            <form onSubmit={handleSaveInsumo} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleSaveInsumo} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Código (Autogenerado opcional):</label>
+                  <label className={MODAL_LABEL}>Código (autogenerado opcional)</label>
                   <input
                     type="text"
                     placeholder="Ej: INS-0001"
                     value={insumoForm.codigo}
                     onChange={(e) => setInsumoForm({ ...insumoForm, codigo: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-mono"
+                    className={`${MODAL_FIELD} font-mono`}
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Categoría *:</label>
+                  <label className={MODAL_LABEL}>Categoría *</label>
                   <select
                     value={insumoForm.categoria}
                     onChange={(e) => setInsumoForm({ ...insumoForm, categoria: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-medium"
+                    className={MODAL_FIELD}
                   >
                     {PRESET_CATEGORIAS.map((cat) => (
                       <option key={cat} value={cat}>
@@ -1120,24 +1131,24 @@ export default function InsumosView({ token: tokenProp, user }) {
               </div>
 
               <div>
-                <label className="block font-bold text-neutral-300 font-mono mb-1">Nombre del Material / Insumo *:</label>
+                <label className={MODAL_LABEL}>Nombre del material / insumo *</label>
                 <input
                   type="text"
                   required
-                  placeholder="Ej: Alcohol Isopropílico, Pasta Térmica Arctic MX-4"
+                  placeholder="Ej: Alcohol isopropílico, Pasta térmica Arctic MX-4"
                   value={insumoForm.nombre}
                   onChange={(e) => setInsumoForm({ ...insumoForm, nombre: e.target.value })}
-                  className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-bold"
+                  className={MODAL_FIELD}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Unidad de Medida *:</label>
+                  <label className={MODAL_LABEL}>Unidad de medida *</label>
                   <select
                     value={insumoForm.unidad_medida}
                     onChange={(e) => setInsumoForm({ ...insumoForm, unidad_medida: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-medium"
+                    className={MODAL_FIELD}
                   >
                     {PRESET_UNIDADES_MEDIDA.map((u) => (
                       <option key={u} value={u}>
@@ -1148,114 +1159,129 @@ export default function InsumosView({ token: tokenProp, user }) {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Presentación (Unidad en números):</label>
+                  <label className={MODAL_LABEL}>Presentación (cantidad por envase)</label>
                   <input
                     type="number"
                     step="0.01"
                     required
-                    placeholder="Ej: 500 para bote 500ml, 1 para pza"
+                    placeholder="Ej: 500 para 500 ml, 1 para pza"
                     value={insumoForm.presentacion}
                     onChange={(e) => setInsumoForm({ ...insumoForm, presentacion: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-mono"
+                    className={`${MODAL_FIELD} font-mono`}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Stock Actual (Existencias):</label>
+                  <label className={MODAL_LABEL}>Stock actual (existencias)</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={insumoForm.stock_actual}
-                  disabled={Boolean(editingInsumo)}
+                    disabled={Boolean(editingInsumo)}
                     onChange={(e) => setInsumoForm({ ...insumoForm, stock_actual: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-mono font-bold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Stock Mínimo (Alerta):</label>
+                  <label className={MODAL_LABEL}>Stock mínimo (alerta)</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={insumoForm.stock_minimo}
                     onChange={(e) => setInsumoForm({ ...insumoForm, stock_minimo: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-mono"
+                    className={`${MODAL_FIELD} font-mono`}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold text-neutral-300 font-mono mb-1">Descripción / Observaciones:</label>
+                <label className={MODAL_LABEL}>Descripción / observaciones</label>
                 <textarea
                   rows="2"
                   value={insumoForm.descripcion}
                   onChange={(e) => setInsumoForm({ ...insumoForm, descripcion: e.target.value })}
-                  className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
-                ></textarea>
+                  className={`${MODAL_FIELD} resize-y`}
+                />
               </div>
+            </div>
 
-              <div className="flex justify-end space-x-2 pt-2 border-t border-neutral-800">
-                <button
-                  type="button"
-                  onClick={() => setShowInsumoModal(false)}
-                  className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg transition font-bold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#e6b520] hover:bg-amber-400 text-black font-bold rounded-lg transition shadow"
-                >
-                  {editingInsumo ? 'Guardar Cambios' : 'Registrar Insumo'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <ModalFooter>
+              <button
+                type="button"
+                onClick={() => setShowInsumoModal(false)}
+                className={MODAL_BTN_SECONDARY}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className={MODAL_BTN_PRIMARY}
+              >
+                {editingInsumo ? 'Guardar cambios' : 'Registrar insumo'}
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
 
       {/* ------------------------------------------------------------- */}
       {/* MODAL: REABASTECER ALMACÉN */}
       {/* ------------------------------------------------------------- */}
       {showReabastecerModal && reabastecerItem && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Plus className="w-5 h-5 text-[#c68a1d]" />
-                <span>Reabastecer Almacén</span>
-              </h3>
-              <button
-                onClick={() => setShowReabastecerModal(false)}
-                className="p-1 rounded text-neutral-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={showReabastecerModal && Boolean(reabastecerItem)}
+          onClose={() => setShowReabastecerModal(false)}
+          titleId="reabastecer-modal-title"
+          className={`${MODAL_PANEL} max-w-md`}
+        >
+          <ModalHeader
+            title="Reabastecer almacén"
+            titleId="reabastecer-modal-title"
+            subtitle={reabastecerItem.nombre}
+            icon={Plus}
+            onClose={() => setShowReabastecerModal(false)}
+          />
 
-            <div className="bg-neutral-950 p-3 rounded-xl border border-neutral-800 text-xs space-y-1">
-              <p className="font-bold text-white">{reabastecerItem.nombre}</p>
-              <p className="text-neutral-400 font-mono">
-                Código: <span className="text-amber-400 font-bold">{reabastecerItem.codigo}</span> | Stock Actual: <span className="text-[#c68a1d] font-bold">{parseFloat(reabastecerItem.stock_actual)} {reabastecerItem.unidad_medida}</span>
-              </p>
-            </div>
+          <form onSubmit={handleSaveReabastecer} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              <div className="grid grid-cols-2 gap-3 border-b border-stone-200 pb-3.5 text-xs dark:border-neutral-800">
+                <div>
+                  <span className="block text-[11px] font-medium uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+                    Código
+                  </span>
+                  <span className="mt-0.5 block font-mono font-semibold text-stone-950 dark:text-white">
+                    {reabastecerItem.codigo}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-medium uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+                    Stock actual
+                  </span>
+                  <span className="mt-0.5 block font-mono font-semibold text-stone-950 dark:text-[#FEC926]">
+                    {parseFloat(reabastecerItem.stock_actual)} {reabastecerItem.unidad_medida}
+                  </span>
+                </div>
+              </div>
 
-            <form onSubmit={handleSaveReabastecer} className="space-y-4 text-xs">
               <div>
-                <label className="block font-bold text-neutral-300 font-mono mb-1">Cantidad expresada en:</label>
-                <select value={reabastecerForm.modo_cantidad || 'unidades'} onChange={(e) => setReabastecerForm({ ...reabastecerForm, modo_cantidad: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800">
+                <label className={MODAL_LABEL}>Cantidad expresada en</label>
+                <select
+                  value={reabastecerForm.modo_cantidad || 'unidades'}
+                  onChange={(e) => setReabastecerForm({ ...reabastecerForm, modo_cantidad: e.target.value })}
+                  className={MODAL_FIELD}
+                >
                   <option value="unidades">Unidades de {reabastecerItem.unidad_medida}</option>
                   <option value="presentaciones">Presentaciones de {reabastecerItem.presentacion} {reabastecerItem.unidad_medida}</option>
                 </select>
               </div>
+
               <div>
-                <label className="block font-bold text-neutral-300 font-mono mb-1">
-                  Cantidad a ingresar *:
-                </label>
+                <label className={MODAL_LABEL}>Cantidad a ingresar *</label>
                 <input
                   type="number"
                   step="0.01"
@@ -1263,90 +1289,107 @@ export default function InsumosView({ token: tokenProp, user }) {
                   required
                   value={reabastecerForm.cantidad}
                   onChange={(e) => setReabastecerForm({ ...reabastecerForm, cantidad: e.target.value })}
-                  className="w-full bg-neutral-950 text-white text-base px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-600 font-mono font-bold"
+                  className={`${MODAL_FIELD} font-mono text-base font-semibold`}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-neutral-300">Número de lote (opcional)
-                  <input value={reabastecerForm.numero_lote || ''} onChange={(e) => setReabastecerForm({ ...reabastecerForm, numero_lote: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800" />
-                </label>
-                <label className="text-neutral-300">Proveedor (opcional)
-                  <input value={reabastecerForm.proveedor || ''} onChange={(e) => setReabastecerForm({ ...reabastecerForm, proveedor: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800" />
-                </label>
-                <label className="text-neutral-300">Caducidad (opcional)
-                  <input type="date" value={reabastecerForm.fecha_caducidad || ''} onChange={(e) => setReabastecerForm({ ...reabastecerForm, fecha_caducidad: e.target.value })} className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800" />
-                </label>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className={MODAL_LABEL}>Número de lote (opcional)</label>
+                  <input
+                    value={reabastecerForm.numero_lote || ''}
+                    onChange={(e) => setReabastecerForm({ ...reabastecerForm, numero_lote: e.target.value })}
+                    className={MODAL_FIELD}
+                  />
+                </div>
+                <div>
+                  <label className={MODAL_LABEL}>Proveedor (opcional)</label>
+                  <input
+                    value={reabastecerForm.proveedor || ''}
+                    onChange={(e) => setReabastecerForm({ ...reabastecerForm, proveedor: e.target.value })}
+                    className={MODAL_FIELD}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={MODAL_LABEL}>Caducidad (opcional)</label>
+                  <input
+                    type="date"
+                    value={reabastecerForm.fecha_caducidad || ''}
+                    onChange={(e) => setReabastecerForm({ ...reabastecerForm, fecha_caducidad: e.target.value })}
+                    className={MODAL_FIELD}
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block font-bold text-neutral-300 font-mono mb-1">Motivo / Referencia:</label>
+                <label className={MODAL_LABEL}>Motivo / referencia</label>
                 <input
                   type="text"
                   value={reabastecerForm.motivo}
                   onChange={(e) => setReabastecerForm({ ...reabastecerForm, motivo: e.target.value })}
-                  className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-600"
+                  className={MODAL_FIELD}
                 />
               </div>
+            </div>
 
-              <div className="flex justify-end space-x-2 pt-2 border-t border-neutral-800">
-                <button
-                  type="button"
-                  onClick={() => setShowReabastecerModal(false)}
-                  className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg transition font-bold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-amber-800 hover:bg-amber-700 text-white font-bold rounded-lg transition shadow"
-                >
-                  Confirmar Entrada
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <ModalFooter>
+              <button
+                type="button"
+                onClick={() => setShowReabastecerModal(false)}
+                className={MODAL_BTN_SECONDARY}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className={MODAL_BTN_PRIMARY}
+              >
+                Confirmar entrada
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
 
       {/* ------------------------------------------------------------- */}
       {/* MODAL: CREAR / EDITAR RECETA DE MANTENIMIENTO */}
       {/* ------------------------------------------------------------- */}
       {showRecetaModal && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-              <h3 className="text-base font-bold text-white">
-                {editingReceta ? 'Editar Receta de Mantenimiento' : 'Crear Nueva Receta / Plantilla'}
-              </h3>
-              <button
-                onClick={() => setShowRecetaModal(false)}
-                className="p-1 rounded text-neutral-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={showRecetaModal}
+          onClose={() => setShowRecetaModal(false)}
+          titleId="receta-modal-title"
+          className={`${MODAL_PANEL} max-w-xl`}
+        >
+          <ModalHeader
+            title={editingReceta ? 'Editar receta de mantenimiento' : 'Nueva receta / plantilla'}
+            titleId="receta-modal-title"
+            subtitle="Consumo estándar de materiales por procedimiento"
+            icon={BookOpen}
+            onClose={() => setShowRecetaModal(false)}
+          />
 
-            <form onSubmit={handleSaveReceta} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleSaveReceta} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Nombre de la Receta *:</label>
+                  <label className={MODAL_LABEL}>Nombre de la receta *</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ej: Preventivo Laptop Estándar"
+                    placeholder="Ej: Preventivo laptop estándar"
                     value={recetaForm.nombre}
                     onChange={(e) => setRecetaForm({ ...recetaForm, nombre: e.target.value })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500 font-bold"
+                    className={MODAL_FIELD}
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-300 font-mono mb-1">Tipo de Mantenimiento:</label>
+                  <label className={MODAL_LABEL}>Tipo de mantenimiento</label>
                   <select
                     value={recetaForm.tipo_mantenimiento}
                     onChange={(e) => setRecetaForm({ ...recetaForm, tipo_mantenimiento: e.target.value, servicio_id: '' })}
-                    className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
+                    className={MODAL_FIELD}
                   >
                     <option value="preventivo">Preventivo</option>
                     <option value="correctivo">Correctivo</option>
@@ -1355,43 +1398,50 @@ export default function InsumosView({ token: tokenProp, user }) {
                 </div>
               </div>
 
-              <label className="block text-neutral-300 font-bold">Servicio asociado (opcional)
-                <select value={recetaForm.servicio_id || ''} onChange={e => setRecetaForm({ ...recetaForm, servicio_id: e.target.value })} className="block w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 mt-1">
+              <div>
+                <label className={MODAL_LABEL}>Servicio asociado (opcional)</label>
+                <select
+                  value={recetaForm.servicio_id || ''}
+                  onChange={e => setRecetaForm({ ...recetaForm, servicio_id: e.target.value })}
+                  className={MODAL_FIELD}
+                >
                   <option value="">Sin servicio asociado</option>
-                  {servicios.filter(s => s.categoria === recetaForm.tipo_mantenimiento).map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
+                  {servicios.filter(s => s.categoria === recetaForm.tipo_mantenimiento).map(s => (
+                    <option key={s.id} value={s.id}>{s.nombre}</option>
+                  ))}
                 </select>
-              </label>
+              </div>
 
               <div>
-                <label className="block font-bold text-neutral-300 font-mono mb-1">Descripción de la Plantilla:</label>
+                <label className={MODAL_LABEL}>Descripción de la plantilla</label>
                 <textarea
                   rows="2"
                   placeholder="Detalles sobre cuándo aplicar esta receta..."
                   value={recetaForm.descripcion}
                   onChange={(e) => setRecetaForm({ ...recetaForm, descripcion: e.target.value })}
-                  className="w-full bg-neutral-950 text-white px-3 py-2 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
-                ></textarea>
+                  className={`${MODAL_FIELD} resize-y`}
+                />
               </div>
 
               {/* Lista de Insumos Requeridos */}
-              <div className="space-y-2 border-t border-neutral-800 pt-3">
-                <div className="flex items-center justify-between">
-                  <label className="font-bold text-white font-mono uppercase text-[11px]">
-                    Insumos y Cantidades Requeridas:
-                  </label>
+              <div className="space-y-2.5 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={MODAL_SECTION_TITLE}>
+                    Insumos y cantidades requeridas
+                  </span>
                   <button
                     type="button"
                     onClick={handleAddInsumoToReceta}
-                    className="flex items-center space-x-1 px-2.5 py-1 bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded-md font-bold transition text-[11px]"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Añadir Material</span>
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Añadir material</span>
                   </button>
                 </div>
 
                 {recetaForm.insumos.length === 0 ? (
-                  <p className="text-neutral-500 text-center py-4 bg-neutral-950 rounded-xl border border-neutral-850">
-                    No has agregado insumos a esta receta. Haz clic en "Añadir Material".
+                  <p className="rounded-md border border-dashed border-stone-300 py-5 text-center text-xs text-stone-500 dark:border-neutral-700 dark:text-neutral-400">
+                    No has agregado insumos a esta receta. Haz clic en «Añadir material».
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -1400,12 +1450,12 @@ export default function InsumosView({ token: tokenProp, user }) {
                       return (
                         <div
                           key={idx}
-                          className="flex items-center gap-2 bg-neutral-950 p-2.5 rounded-xl border border-neutral-800"
+                          className="flex flex-wrap items-center gap-2 rounded-md border border-stone-200 bg-[#FAFAF8] p-2 sm:flex-nowrap dark:border-neutral-800 dark:bg-[#111113]"
                         >
                           <select
                             value={item.insumo_id}
                             onChange={(e) => handleInsumoChangeInReceta(idx, 'insumo_id', e.target.value)}
-                            className="flex-1 bg-neutral-900 text-white text-xs px-2.5 py-1.5 rounded-lg border border-neutral-800 focus:outline-none focus:border-amber-500"
+                            className={`${MODAL_FIELD} min-w-0 flex-1 text-xs`}
                           >
                             {insumos.map((ins) => (
                               <option key={ins.id} value={ins.id}>
@@ -1414,16 +1464,16 @@ export default function InsumosView({ token: tokenProp, user }) {
                             ))}
                           </select>
 
-                          <div className="w-28 flex items-center space-x-1">
+                          <div className="flex w-28 shrink-0 items-center gap-1.5">
                             <input
                               type="number"
                               step="0.01"
                               min="0.01"
                               value={item.cantidad}
                               onChange={(e) => handleInsumoChangeInReceta(idx, 'cantidad', e.target.value)}
-                              className="w-full bg-neutral-900 text-white text-xs px-2.5 py-1.5 rounded-lg border border-neutral-800 text-center font-mono font-bold"
+                              className={`${MODAL_FIELD} px-2 text-center font-mono text-xs font-semibold`}
                             />
-                            <span className="text-[10px] text-neutral-400 font-mono truncate">
+                            <span className="truncate font-mono text-[11px] text-stone-500 dark:text-neutral-400">
                               {selectedInsumo?.unidad_medida || 'Pza'}
                             </span>
                           </div>
@@ -1431,9 +1481,10 @@ export default function InsumosView({ token: tokenProp, user }) {
                           <button
                             type="button"
                             onClick={() => handleRemoveInsumoFromReceta(idx)}
-                            className="p-1.5 rounded bg-neutral-900 text-red-400 hover:bg-red-950 transition"
+                            aria-label="Eliminar material"
+                            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                           </button>
                         </div>
                       );
@@ -1441,25 +1492,25 @@ export default function InsumosView({ token: tokenProp, user }) {
                   </div>
                 )}
               </div>
+            </div>
 
-              <div className="flex justify-end space-x-2 pt-2 border-t border-neutral-800">
-                <button
-                  type="button"
-                  onClick={() => setShowRecetaModal(false)}
-                  className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded-lg transition font-bold"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#e6b520] hover:bg-amber-400 text-black font-bold rounded-lg transition shadow"
-                >
-                  {editingReceta ? 'Guardar Receta' : 'Crear Receta'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <ModalFooter>
+              <button
+                type="button"
+                onClick={() => setShowRecetaModal(false)}
+                className={MODAL_BTN_SECONDARY}
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className={MODAL_BTN_PRIMARY}
+              >
+                {editingReceta ? 'Guardar receta' : 'Crear receta'}
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
     </div>
   );

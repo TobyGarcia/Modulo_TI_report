@@ -7,39 +7,24 @@ import {
   RefreshCw,
   Upload,
   UserPlus,
-  X,
 } from 'lucide-react';
-import Modal from './ui/Modal';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
-const ACTION_BADGES = {
-  crear: {
-    label: 'Nuevo',
-    className: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800',
-  },
-  actualizar_correo: {
-    label: 'Actualiza correo',
-    className: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800',
-  },
-  sin_cambios: {
-    label: 'Sin cambios',
-    className: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800',
-  },
-  duplicado_csv: {
-    label: 'Duplicado CSV',
-    className: 'bg-gray-100 text-gray-600 border-gray-200 dark:bg-neutral-800 dark:text-neutral-400 dark:border-neutral-700',
-  },
-  conflicto_correo: {
-    label: 'Conflicto correo',
-    className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
-  },
-  ambiguo: {
-    label: 'Ambiguo',
-    className: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800',
-  },
-  invalido: {
-    label: 'Inválido',
-    className: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800',
-  },
+const ACTION_TONES = {
+  crear: { label: 'Nuevo', className: 'text-blue-700 dark:text-blue-400' },
+  actualizar_correo: { label: 'Actualiza correo', className: 'text-[#855C00] dark:text-[#FEC926]' },
+  sin_cambios: { label: 'Sin cambios', className: 'text-emerald-700 dark:text-emerald-400' },
+  duplicado_csv: { label: 'Duplicado CSV', className: 'text-stone-500 dark:text-neutral-400' },
+  conflicto_correo: { label: 'Conflicto correo', className: 'text-red-700 dark:text-red-400' },
+  ambiguo: { label: 'Ambiguo', className: 'text-orange-700 dark:text-orange-400' },
+  invalido: { label: 'Inválido', className: 'text-red-700 dark:text-red-400' },
 };
 
 export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, token }) {
@@ -139,37 +124,25 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
       isOpen={isOpen}
       onClose={handleClose}
       titleId="employee-import-title"
-      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-      className="bg-white dark:bg-neutral-900 text-gray-900 dark:text-neutral-100 border border-gray-200 dark:border-neutral-800 rounded-2xl shadow-2xl max-w-3xl w-full overflow-hidden"
+      className={`${MODAL_PANEL} max-w-3xl`}
     >
-      <div className="flex justify-between items-center bg-black px-6 py-4 text-white border-b border-amber-900/40">
-        <div className="flex items-center gap-2.5">
-          <FileSpreadsheet className="w-5 h-5 text-[#e6b520]" />
-          <h2 id="employee-import-title" className="text-base sm:text-lg font-bold">
-            Importar Personal y Actualizar Correos (CSV)
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={handleClose}
-          aria-label="Cerrar"
-          className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-neutral-800 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+      <ModalHeader
+        title="Importar personal y correos (CSV)"
+        titleId="employee-import-title"
+        subtitle="Evita duplicados y actualiza correos corporativos"
+        icon={FileSpreadsheet}
+        onClose={handleClose}
+      />
 
-      <div className="p-6 space-y-4 max-h-[78vh] overflow-y-auto">
-        {!result ? (
-          <>
-            <p className="text-sm text-gray-600 dark:text-neutral-400">
-              Arrastra un archivo <code className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-neutral-800 text-xs font-mono">.csv</code> con columnas{' '}
-              <strong className="text-gray-800 dark:text-neutral-200">Nombre</strong> y{' '}
-              <strong className="text-gray-800 dark:text-neutral-200">Correo / Email</strong>. Si la persona ya existe (por No. Empleado o nombre),{' '}
-              <span className="font-semibold text-amber-700 dark:text-amber-400">se evitarán duplicados y solo se actualizará su correo</span>.
+      {!result ? (
+        <>
+          <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+            <p className="text-sm leading-relaxed text-stone-600 dark:text-neutral-400">
+              Carga un archivo <code className="rounded bg-stone-100 px-1.5 py-0.5 font-mono text-xs dark:bg-neutral-800">.csv</code> con columnas{' '}
+              <strong className="font-semibold text-stone-900 dark:text-white">Nombre</strong> y{' '}
+              <strong className="font-semibold text-stone-900 dark:text-white">Correo / Email</strong>. Si la persona ya existe, solo se actualizará su correo.
             </p>
 
-            {/* Zona Drag & Drop */}
             <div
               onDragEnter={handleDragOver}
               onDragOver={handleDragOver}
@@ -184,10 +157,10 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
                   fileInputRef.current?.click();
                 }
               }}
-              className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
+              className={`cursor-pointer rounded-md border border-dashed p-6 text-center transition-colors ${
                 isDragging
-                  ? 'border-[#e6b520] bg-amber-50/70 dark:bg-amber-950/30 scale-[1.01]'
-                  : 'border-gray-300 dark:border-neutral-700 hover:border-[#c68a1d] dark:hover:border-[#e6b520] bg-gray-50/50 dark:bg-neutral-950/40'
+                  ? 'border-[#FEC926] bg-[#FAF7EA] dark:bg-[#FEC926]/10'
+                  : 'border-stone-300 bg-[#FAFAF8] hover:border-stone-500 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:hover:border-[#FEC926]/60'
               }`}
             >
               <input
@@ -197,24 +170,20 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
                 className="hidden"
                 onChange={(e) => selectFile(e.target.files?.[0])}
               />
-              <Upload
-                className={`w-10 h-10 mx-auto mb-2 transition-colors ${
-                  isDragging ? 'text-[#c68a1d] dark:text-[#e6b520]' : 'text-amber-700 dark:text-[#e6b520]'
-                }`}
-              />
+              <Upload className="mx-auto mb-2 h-7 w-7 text-stone-400 dark:text-neutral-500" strokeWidth={1.5} aria-hidden="true" />
               {file ? (
                 <div className="space-y-1">
-                  <p className="text-sm font-bold text-gray-900 dark:text-neutral-100">{file.name}</p>
-                  <p className="text-xs text-gray-500 dark:text-neutral-400">
+                  <p className="text-sm font-semibold text-stone-950 dark:text-white">{file.name}</p>
+                  <p className="text-xs text-stone-500 dark:text-neutral-400">
                     {(file.size / 1024).toFixed(1)} KB · Haz clic o arrastra otro archivo para reemplazar
                   </p>
                 </div>
               ) : (
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-gray-800 dark:text-neutral-200">
+                  <p className="text-sm font-medium text-stone-900 dark:text-white">
                     Arrastra tu archivo CSV aquí o haz clic para seleccionarlo
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-neutral-400">
+                  <p className="text-xs text-stone-500 dark:text-neutral-400">
                     Columnas opcionales: No. Empleado, Área, Empresa, Puesto
                   </p>
                 </div>
@@ -223,42 +192,42 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
 
             {preview && (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
-                  <div className="rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 p-3">
-                    <strong className="block text-xl text-blue-700 dark:text-blue-300">{preview.creados}</strong>
-                    <span className="text-blue-800 dark:text-blue-200 font-medium">Nuevos</span>
+                <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-stone-200 bg-stone-200 text-center sm:grid-cols-4 dark:border-neutral-800 dark:bg-neutral-800">
+                  <div className="bg-[#FAFAF8] p-3 dark:bg-[#111113]">
+                    <span className="block text-[11px] text-stone-500 dark:text-neutral-400">Nuevos</span>
+                    <strong className="mt-1 block font-mono text-lg font-semibold tabular-nums text-blue-700 dark:text-blue-400">{preview.creados}</strong>
                   </div>
-                  <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-3">
-                    <strong className="block text-xl text-amber-800 dark:text-amber-300">{preview.actualizados}</strong>
-                    <span className="text-amber-900 dark:text-amber-200 font-medium">Actualizan correo</span>
+                  <div className="bg-[#FAFAF8] p-3 dark:bg-[#111113]">
+                    <span className="block text-[11px] text-stone-500 dark:text-neutral-400">Actualizan correo</span>
+                    <strong className="mt-1 block font-mono text-lg font-semibold tabular-nums text-[#855C00] dark:text-[#FEC926]">{preview.actualizados}</strong>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3">
-                    <strong className="block text-xl text-emerald-700 dark:text-emerald-300">{preview.sin_cambios}</strong>
-                    <span className="text-emerald-800 dark:text-emerald-200 font-medium">Sin cambios</span>
+                  <div className="bg-[#FAFAF8] p-3 dark:bg-[#111113]">
+                    <span className="block text-[11px] text-stone-500 dark:text-neutral-400">Sin cambios</span>
+                    <strong className="mt-1 block font-mono text-lg font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{preview.sin_cambios}</strong>
                   </div>
-                  <div className="rounded-xl bg-gray-100 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 p-3">
-                    <strong className="block text-xl text-gray-700 dark:text-neutral-200">{preview.omitidos}</strong>
-                    <span className="text-gray-600 dark:text-neutral-400 font-medium">Omitidos</span>
+                  <div className="bg-[#FAFAF8] p-3 dark:bg-[#111113]">
+                    <span className="block text-[11px] text-stone-500 dark:text-neutral-400">Omitidos</span>
+                    <strong className="mt-1 block font-mono text-lg font-semibold tabular-nums text-stone-600 dark:text-neutral-300">{preview.omitidos}</strong>
                   </div>
                 </div>
 
-                <div className="border border-gray-200 dark:border-neutral-800 rounded-xl divide-y divide-gray-200 dark:divide-neutral-800 max-h-64 overflow-y-auto">
+                <div className="max-h-64 divide-y divide-stone-100 overflow-y-auto rounded-md border border-stone-200 dark:divide-neutral-800/80 dark:border-neutral-800">
                   {preview.registros.map((row) => {
-                    const badge = ACTION_BADGES[row.accion] || ACTION_BADGES.invalido;
+                    const tone = ACTION_TONES[row.accion] || ACTION_TONES.invalido;
                     return (
                       <div
                         key={`${row.linea}-${row.nombre}-${row.email}`}
-                        className="p-3 text-xs flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-neutral-800/50"
+                        className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                       >
                         <div className="min-w-0">
-                          <div className="font-semibold text-gray-900 dark:text-neutral-100 truncate">
+                          <div className="truncate font-semibold text-stone-950 dark:text-white">
                             Fila {row.linea}: {row.nombre}
                             {row.no_empleado ? ` · ID ${row.no_empleado}` : ''}
                           </div>
-                          <div className="text-gray-500 dark:text-neutral-400 truncate mt-0.5">{row.detalle}</div>
+                          <div className="mt-0.5 truncate text-stone-500 dark:text-neutral-400">{row.detalle}</div>
                         </div>
-                        <span className={`shrink-0 px-2 py-0.5 rounded-lg border text-[11px] font-bold ${badge.className}`}>
-                          {badge.label}
+                        <span className={`shrink-0 text-xs font-medium ${tone.className}`}>
+                          {tone.label}
                         </span>
                       </div>
                     );
@@ -270,90 +239,72 @@ export default function EmployeeImportModal({ isOpen, onClose, onImportSuccess, 
             {error && (
               <div
                 role="alert"
-                className="flex gap-2 items-center rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 p-3 text-xs font-medium text-red-700 dark:text-red-300"
+                className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300"
               >
-                <AlertCircle className="w-4 h-4 shrink-0" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>{error}</span>
               </div>
             )}
+          </div>
 
-            <div className="flex justify-end gap-2.5 border-t border-gray-200 dark:border-neutral-800 pt-4">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-gray-700 dark:text-neutral-200 text-xs font-semibold transition"
-              >
-                Cancelar
+          <ModalFooter>
+            <button type="button" onClick={handleClose} className={MODAL_BTN_SECONDARY}>
+              Cancelar
+            </button>
+            {!preview ? (
+              <button type="button" onClick={() => sendImport('preview')} disabled={loading || !file} className={MODAL_BTN_DARK}>
+                {loading ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                <span>{loading ? 'Analizando…' : 'Analizar CSV'}</span>
               </button>
-              {!preview ? (
-                <button
-                  type="button"
-                  onClick={() => sendImport('preview')}
-                  disabled={loading || !file}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-[#e6b520] border border-amber-900/40 text-xs font-bold disabled:opacity-50 transition"
-                >
-                  {loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
-                  <span>{loading ? 'Analizando...' : 'Analizar CSV'}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => sendImport('commit')}
-                  disabled={loading || !canCommit}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-50 transition"
-                >
-                  {loading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <UserPlus className="w-3.5 h-3.5" />}
-                  <span>{loading ? 'Aplicando...' : 'Confirmar cambios'}</span>
-                </button>
-              )}
-            </div>
-          </>
-        ) : (
-          <div className="space-y-4">
-            <div className="text-center space-y-1.5 py-2">
-              <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-600 dark:text-emerald-400" />
-              <h3 className="text-lg font-bold text-gray-900 dark:text-neutral-100">Importación completada</h3>
-              <p className="text-xs text-gray-600 dark:text-neutral-400">
-                Nuevos: <strong>{result.creados}</strong> · Correos actualizados: <strong>{result.actualizados}</strong> · Sin cambios:{' '}
-                <strong>{result.sin_cambios}</strong> · Omitidos: <strong>{result.omitidos}</strong>
+            ) : (
+              <button type="button" onClick={() => sendImport('commit')} disabled={loading || !canCommit} className={MODAL_BTN_PRIMARY}>
+                {loading ? <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" /> : <UserPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                <span>{loading ? 'Aplicando…' : 'Confirmar cambios'}</span>
+              </button>
+            )}
+          </ModalFooter>
+        </>
+      ) : (
+        <>
+          <div className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+            <div className="space-y-1.5 py-2 text-center">
+              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" strokeWidth={1.5} aria-hidden="true" />
+              <h3 className="text-base font-semibold text-stone-950 dark:text-white">Importación completada</h3>
+              <p className="text-xs text-stone-500 dark:text-neutral-400">
+                Nuevos: <strong className="font-mono text-stone-900 dark:text-white">{result.creados}</strong> · Correos actualizados:{' '}
+                <strong className="font-mono text-stone-900 dark:text-white">{result.actualizados}</strong> · Sin cambios:{' '}
+                <strong className="font-mono text-stone-900 dark:text-white">{result.sin_cambios}</strong> · Omitidos:{' '}
+                <strong className="font-mono text-stone-900 dark:text-white">{result.omitidos}</strong>
               </p>
             </div>
 
-            <div className="border border-gray-200 dark:border-neutral-800 rounded-xl divide-y divide-gray-200 dark:divide-neutral-800 max-h-60 overflow-y-auto">
+            <div className="max-h-60 divide-y divide-stone-100 overflow-y-auto rounded-md border border-stone-200 dark:divide-neutral-800/80 dark:border-neutral-800">
               {result.registros?.map((row) => {
-                const badge = ACTION_BADGES[row.accion] || ACTION_BADGES.invalido;
+                const tone = ACTION_TONES[row.accion] || ACTION_TONES.invalido;
                 return (
-                  <div key={`${row.linea}-${row.nombre}`} className="p-2.5 text-xs flex justify-between items-center gap-3">
-                    <span className="truncate font-medium text-gray-800 dark:text-neutral-200">
-                      {row.nombre} <span className="text-gray-400">· {row.detalle}</span>
+                  <div key={`${row.linea}-${row.nombre}`} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+                    <span className="truncate font-medium text-stone-900 dark:text-neutral-200">
+                      {row.nombre} <span className="text-stone-400">· {row.detalle}</span>
                     </span>
-                    <span className={`shrink-0 px-2 py-0.5 rounded-lg border text-[11px] font-bold ${badge.className}`}>
-                      {badge.label}
+                    <span className={`shrink-0 font-medium ${tone.className}`}>
+                      {tone.label}
                     </span>
                   </div>
                 );
               })}
             </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={reset}
-                className="px-4 py-2 rounded-xl bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 dark:hover:bg-neutral-700 text-xs font-semibold"
-              >
-                Cargar otro archivo
-              </button>
-              <button
-                type="button"
-                onClick={handleClose}
-                className="px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-[#e6b520] border border-amber-900/40 text-xs font-bold"
-              >
-                Listo
-              </button>
-            </div>
           </div>
-        )}
-      </div>
+
+          <ModalFooter>
+            <button type="button" onClick={reset} className={MODAL_BTN_SECONDARY}>
+              Cargar otro archivo
+            </button>
+            <button type="button" onClick={handleClose} className={MODAL_BTN_PRIMARY}>
+              Listo
+            </button>
+          </ModalFooter>
+        </>
+      )}
     </Modal>
   );
 }

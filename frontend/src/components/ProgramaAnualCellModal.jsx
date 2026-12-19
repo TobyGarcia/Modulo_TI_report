@@ -1,6 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CalendarPlus, CheckCircle2, Edit3, Save, X } from 'lucide-react';
-import Modal from './ui/Modal';
+import { Calendar, CalendarPlus, CheckCircle2, Edit3, Save } from 'lucide-react';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 import { MONTH_NAMES, TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
 
 function formatDisplayDate(iso) {
@@ -61,223 +71,196 @@ export default function ProgramaAnualCellModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabel={`Celda ${categoria.nombre} ${monthLabel} Semana ${weekInfo.semana}`}
-      className="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden border border-stone-200"
+      titleId="programa-anual-cell-title"
+      className={`${MODAL_PANEL} max-w-xl`}
     >
-      {/* Header */}
-      <div className="bg-[#1c1917] text-white px-5 py-4 flex items-center justify-between border-b-2 border-[#e6b520]">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-md bg-[#e6b520] text-[#1c1917] text-[11px] font-extrabold font-mono">
-              {catCode}
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-stone-800 text-amber-300 border border-amber-500/40 text-[10px] font-extrabold uppercase">
-              Base {base}
-            </span>
-            <h3 className="text-sm font-bold text-white">{categoria.nombre}</h3>
-          </div>
-          <p className="text-xs text-stone-300 mt-1">
-            {monthLabel} {anio} · Semana {weekInfo.semana} ({formatDisplayDate(weekInfo.startDate)} – {formatDisplayDate(weekInfo.endDate)})
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1.5 rounded-lg text-stone-400 hover:text-white hover:bg-stone-800 transition-colors"
-          aria-label="Cerrar"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
+      <ModalHeader
+        title={`${catCode} · ${categoria.nombre}`}
+        titleId="programa-anual-cell-title"
+        subtitle={`Base ${base} · ${monthLabel} ${anio} · Semana ${weekInfo.semana} (${formatDisplayDate(weekInfo.startDate)} – ${formatDisplayDate(weekInfo.endDate)})`}
+        icon={Calendar}
+        onClose={onClose}
+      />
 
-      <form onSubmit={handleSubmit} className="p-5 space-y-4 max-h-[75vh] overflow-y-auto no-scrollbar">
-        {/* Selector de Tarea Planificada (P) */}
-        <div>
-          <label className="block text-xs font-bold text-[#1c1917] mb-2">
-            Tarea Planificada (P) — SGI R1PTI1
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setPlanTarea('')}
-              className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-all ${
-                planTarea === ''
-                  ? 'bg-[#1c1917] text-[#e6b520] border-[#1c1917] shadow-sm'
-                  : 'bg-stone-50 text-stone-600 border-stone-200 hover:border-stone-400'
-              }`}
-            >
-              Sin planificar (vacío)
-            </button>
-            {TAREAS_R1PTI1.map((t) => (
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+          {/* Selector de Tarea Planificada (P) */}
+          <section className="space-y-2.5">
+            <h3 className={MODAL_SECTION_TITLE}>Tarea planificada (P) — SGI R1PTI1</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
-                key={t.codigo}
                 type="button"
-                onClick={() => setPlanTarea(t.codigo)}
-                className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-all ${
-                  planTarea === t.codigo
-                    ? 'bg-[#e6b520] text-[#1c1917] border-[#c68a1d] font-bold shadow-sm'
-                    : 'bg-white text-stone-700 border-stone-200 hover:border-[#c68a1d]'
+                onClick={() => setPlanTarea('')}
+                className={`cursor-pointer rounded-md border px-3 py-2 text-left text-xs transition-colors ${
+                  planTarea === ''
+                    ? 'border-stone-950 bg-[#111112] font-semibold text-white dark:border-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                    : 'border-stone-200 bg-white font-medium text-stone-700 hover:border-stone-400 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-300 dark:hover:border-neutral-600'
                 }`}
               >
-                {t.label}
+                Sin planificar (vacío)
               </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Override manual de R */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-[#1c1917] mb-1">
-              Real manual (R) <span className="font-normal text-stone-500">(opcional)</span>
-            </label>
-            <input
-              type="text"
-              maxLength={20}
-              value={realManual}
-              onChange={(e) => setRealManual(e.target.value)}
-              placeholder={completedList.length > 0 ? `Auto: ${completedList.length}` : 'Ej. 1, 2, OK'}
-              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#e6b520] focus:border-[#1c1917] outline-none text-[#1c1917]"
-            />
-            <p className="text-[10px] text-stone-500 mt-1">
-              Si se deja vacío, se calcula automáticamente de mantenimientos completados.
-            </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[#1c1917] mb-1">
-              Notas de celda
-            </label>
-            <textarea
-              rows={2}
-              value={notas}
-              onChange={(e) => setNotas(e.target.value)}
-              placeholder="Observaciones de la semana..."
-              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#e6b520] focus:border-[#1c1917] outline-none text-[#1c1917] resize-none"
-            />
-          </div>
-        </div>
-
-        {/* Citas programadas en esta semana (Plan derivado del Calendario) */}
-        <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-[#1c1917] flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-[#96640e]" />
-              Citas programadas en esta semana ({plannedList.length})
-            </span>
-          </div>
-          {plannedList.length === 0 ? (
-            <p className="text-xs text-stone-500 italic">
-              No hay citas agendadas en el calendario para esta categoría en esta semana.
-            </p>
-          ) : (
-            <ul className="space-y-1.5 max-h-40 overflow-y-auto no-scrollbar">
-              {plannedList.map((m) => {
-                const isPending = String(m.estado || '').toLowerCase() === 'programado';
-                return (
-                  <li key={`plan-${m.id}`} className="text-xs bg-white p-2 rounded-lg border border-amber-200 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold font-mono text-[#1c1917]">{m.hostname || 'Equipo'}</span>
-                        <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                            isPending
-                              ? 'bg-amber-100 text-[#96640e]'
-                              : 'bg-emerald-100 text-emerald-800'
-                          }`}
-                        >
-                          {isPending ? 'Pendiente' : 'Completado'}
-                        </span>
-                        {m.tarea_r1pti1 && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-700">
-                            T{m.tarea_r1pti1}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-stone-600 mt-0.5">
-                        {formatDisplayDate(m.fecha_programada)}
-                        {m.hora_programada ? ` · ${m.hora_programada}` : ''}
-                        {m.tecnico_nombre ? ` · ${m.tecnico_nombre}` : ''}
-                      </p>
-                    </div>
-                    {onEditMaintenance && (
-                      <button
-                        type="button"
-                        onClick={() => onEditMaintenance(m)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#1c1917] hover:bg-stone-800 text-[#e6b520] text-[11px] font-bold flex items-center gap-1 shrink-0 transition-colors"
-                      >
-                        <Edit3 className="w-3 h-3" />
-                        <span>Editar / Reprogramar</span>
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-
-        {/* Mantenimientos completados en esa semana */}
-        <div className="bg-stone-50 border border-stone-200 rounded-xl p-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-[#1c1917] flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#96640e]" />
-              Mantenimientos completados esta semana ({completedList.length})
-            </span>
-          </div>
-          {completedList.length === 0 ? (
-            <p className="text-xs text-stone-500 italic">
-              No hay mantenimientos completados registrados en esta categoría para esta semana.
-            </p>
-          ) : (
-            <ul className="space-y-1.5 max-h-32 overflow-y-auto no-scrollbar">
-              {completedList.map((m) => (
-                <li key={m.id} className="text-xs bg-white p-2 rounded-lg border border-stone-200 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="font-bold font-mono text-[#1c1917]">{m.hostname || 'Equipo'}</span>
-                    <span className="text-stone-500 ml-1.5">· {m.tecnico_nombre || 'TI'}</span>
-                    {m.trabajo_realizado && (
-                      <p className="text-[11px] text-stone-600 truncate">{m.trabajo_realizado}</p>
-                    )}
-                  </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-[#96640e] shrink-0">
-                    {formatDisplayDate(m.fecha_realizado || m.fecha_programada)}
-                  </span>
-                </li>
+              {TAREAS_R1PTI1.map((t) => (
+                <button
+                  key={t.codigo}
+                  type="button"
+                  onClick={() => setPlanTarea(t.codigo)}
+                  className={`cursor-pointer rounded-md border px-3 py-2 text-left text-xs transition-colors ${
+                    planTarea === t.codigo
+                      ? 'border-[#FEC926] bg-[#FAF7EA] font-semibold text-stone-950 dark:border-[#FEC926] dark:bg-[#FEC926]/15 dark:text-[#FEC926]'
+                      : 'border-stone-200 bg-white font-medium text-stone-700 hover:border-stone-400 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-300 dark:hover:border-neutral-600'
+                  }`}
+                >
+                  {t.label}
+                </button>
               ))}
-            </ul>
-          )}
+            </div>
+          </section>
+
+          {/* Override manual de R y notas */}
+          <div className="grid grid-cols-1 gap-4 border-t border-stone-200 pt-4 sm:grid-cols-2 dark:border-neutral-800">
+            <div>
+              <label htmlFor="cell-real-manual" className={MODAL_LABEL}>
+                Real manual (R) <span className="font-normal text-stone-400">(opcional)</span>
+              </label>
+              <input
+                id="cell-real-manual"
+                type="text"
+                maxLength={20}
+                value={realManual}
+                onChange={(e) => setRealManual(e.target.value)}
+                placeholder={completedList.length > 0 ? `Auto: ${completedList.length}` : 'Ej. 1, 2, OK'}
+                className={MODAL_FIELD}
+              />
+              <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                Si se deja vacío, se calcula automáticamente con los completados.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="cell-notas" className={MODAL_LABEL}>
+                Notas de celda
+              </label>
+              <textarea
+                id="cell-notas"
+                rows={2}
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
+                placeholder="Observaciones de la semana..."
+                className={`${MODAL_FIELD} resize-none`}
+              />
+            </div>
+          </div>
+
+          {/* Citas programadas */}
+          <section className="space-y-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
+            <div className="flex items-center justify-between">
+              <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-white">
+                <Calendar className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                <span>Citas programadas esta semana</span>
+              </h3>
+              <span className="font-mono text-xs tabular-nums text-stone-400">{plannedList.length}</span>
+            </div>
+
+            {plannedList.length === 0 ? (
+              <p className="py-2 text-xs text-stone-500 dark:text-neutral-400">
+                No hay citas agendadas para esta categoría en esta semana.
+              </p>
+            ) : (
+              <ul className="max-h-40 divide-y divide-stone-100 overflow-y-auto dark:divide-neutral-800/80">
+                {plannedList.map((m) => {
+                  const isPending = String(m.estado || '').toLowerCase() === 'programado';
+                  return (
+                    <li key={`plan-${m.id}`} className="flex items-center justify-between gap-2 py-2.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="font-mono font-semibold text-stone-950 dark:text-white">{m.hostname || 'Equipo'}</span>
+                          <span className={`font-medium ${isPending ? 'text-[#855C00] dark:text-[#FEC926]' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                            · {isPending ? 'Pendiente' : 'Completado'}
+                          </span>
+                          {m.tarea_r1pti1 && (
+                            <span className="font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                              · T{m.tarea_r1pti1}
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] tabular-nums text-stone-500 dark:text-neutral-400">
+                          {formatDisplayDate(m.fecha_programada)}
+                          {m.hora_programada ? ` · ${m.hora_programada}` : ''}
+                          {m.tecnico_nombre ? ` · ${m.tecnico_nombre}` : ''}
+                        </p>
+                      </div>
+                      {onEditMaintenance && (
+                        <button
+                          type="button"
+                          onClick={() => onEditMaintenance(m)}
+                          className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-stone-300 px-2.5 py-1.5 text-[11px] font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                        >
+                          <Edit3 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Editar</span>
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          {/* Mantenimientos completados */}
+          <section className="space-y-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
+            <div className="flex items-center justify-between">
+              <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-white">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
+                <span>Completados esta semana</span>
+              </h3>
+              <span className="font-mono text-xs tabular-nums text-stone-400">{completedList.length}</span>
+            </div>
+
+            {completedList.length === 0 ? (
+              <p className="py-2 text-xs text-stone-500 dark:text-neutral-400">
+                No hay mantenimientos completados registrados en esta semana.
+              </p>
+            ) : (
+              <ul className="max-h-32 divide-y divide-stone-100 overflow-y-auto dark:divide-neutral-800/80">
+                {completedList.map((m) => (
+                  <li key={m.id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-mono font-semibold text-stone-950 dark:text-white">{m.hostname || 'Equipo'}</span>
+                      <span className="ml-1.5 text-stone-500 dark:text-neutral-400">· {m.tecnico_nombre || 'TI'}</span>
+                      {m.trabajo_realizado && (
+                        <p className="truncate text-[11px] text-stone-500 dark:text-neutral-400">{m.trabajo_realizado}</p>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-stone-500 dark:text-neutral-400">
+                      {formatDisplayDate(m.fecha_realizado || m.fecha_programada)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
 
-        {/* Footer actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-stone-200">
+        <ModalFooter className="justify-between">
           <button
             type="button"
             onClick={() => onScheduleInCalendar(categoria, weekInfo.startDate)}
-            className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-[#e6b520] text-[#96640e] hover:text-[#1c1917] border border-amber-300 text-xs font-bold flex items-center gap-1.5 transition-colors"
+            className={MODAL_BTN_SECONDARY}
           >
-            <CalendarPlus className="w-4 h-4" />
-            <span>Agendar en Calendario</span>
+            <CalendarPlus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Agendar en calendario</span>
           </button>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-xl border border-stone-300 text-stone-700 hover:bg-stone-100 text-xs font-bold transition-colors"
-            >
+            <button type="button" onClick={onClose} className={MODAL_BTN_SECONDARY}>
               Cancelar
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 rounded-xl bg-[#1c1917] hover:bg-stone-800 text-[#e6b520] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              <span>{saving ? 'Guardando...' : 'Guardar Celda'}</span>
+            <button type="submit" disabled={saving} className={MODAL_BTN_PRIMARY}>
+              <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>{saving ? 'Guardando…' : 'Guardar celda'}</span>
             </button>
           </div>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

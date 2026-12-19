@@ -1,6 +1,12 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { RotateCcw, Check, Edit3, X, PenTool } from 'lucide-react';
-import Modal from './ui/Modal';
+import { RotateCcw, Check, PenTool } from 'lucide-react';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function SignatureCanvas({
   label = 'Firma',
@@ -35,7 +41,7 @@ export default function SignatureCanvas({
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#1c1917'; // Slate-900
+      ctx.strokeStyle = '#111112';
 
       if (currentSignature) {
         const img = new Image();
@@ -115,26 +121,26 @@ export default function SignatureCanvas({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex justify-between items-center text-xs font-semibold text-gray-700">
-        <span className="flex items-center space-x-1">
-          <Edit3 className="w-3.5 h-3.5 text-amber-800" />
+      <div className="flex items-center justify-between gap-2 text-xs font-medium text-stone-700 dark:text-neutral-300">
+        <span className="inline-flex items-center gap-1.5">
+          <PenTool className="h-3.5 w-3.5 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
           <span>{label}</span>
         </span>
         {currentSignature ? (
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setIsOpenModal(true)}
-              className="text-amber-800 hover:text-amber-950 text-[11px] font-bold bg-amber-50 px-2 py-0.5 rounded border border-amber-200"
+              className="cursor-pointer text-xs font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
             >
               Modificar
             </button>
             <button
               type="button"
               onClick={handleRemoveSignature}
-              className="text-red-600 hover:text-red-700 flex items-center space-x-1 text-[11px] font-medium bg-red-50 px-2 py-0.5 rounded border border-red-100"
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-red-600 transition-colors hover:text-red-700 dark:text-red-400"
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
               <span>Borrar</span>
             </button>
           </div>
@@ -142,30 +148,31 @@ export default function SignatureCanvas({
       </div>
 
       {currentSignature ? (
-        <div
+        <button
+          type="button"
           onClick={() => setIsOpenModal(true)}
-          className="relative border-2 border-amber-200 rounded-xl bg-white p-2 flex items-center justify-center cursor-pointer hover:border-amber-600 transition-colors shadow-sm group"
+          className="group relative flex w-full cursor-pointer items-center justify-center rounded-md border border-stone-300 bg-white p-2.5 transition-colors hover:border-stone-500 dark:border-neutral-700"
         >
-          <img src={currentSignature} alt={label} className="max-h-24 object-contain" />
-          <div className="absolute inset-0 bg-black/5 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs font-bold text-amber-950 bg-white/80 rounded-xl">
+          <img src={currentSignature} alt={label} className="max-h-20 object-contain" />
+          <span className="absolute inset-0 flex items-center justify-center rounded-md bg-white/85 text-xs font-semibold text-stone-950 opacity-0 transition-opacity group-hover:opacity-100">
             Clic para editar firma
-          </div>
-        </div>
+          </span>
+        </button>
       ) : (
         <button
           type="button"
           onClick={() => setIsOpenModal(true)}
-          className="w-full border-2 border-dashed border-gray-300 hover:border-amber-600 rounded-xl bg-gray-50 hover:bg-amber-50/50 p-4 transition flex flex-col items-center justify-center space-y-1 group"
+          className="group flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-md border border-dashed border-stone-300 bg-[#FAFAF8] px-4 py-4 text-left transition-colors hover:border-stone-500 hover:bg-stone-50 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:hover:border-[#FEC926]/60 dark:hover:bg-white/[0.04]"
         >
-          <div className="bg-amber-100 text-amber-800 p-2 rounded-full group-hover:scale-110 transition-transform">
-            <PenTool className="w-5 h-5" />
+          <PenTool className="h-4 w-4 shrink-0 text-stone-400 transition-colors group-hover:text-stone-900 dark:text-neutral-500 dark:group-hover:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+          <div className="min-w-0">
+            <span className="block text-xs font-semibold text-stone-800 dark:text-neutral-200">
+              Capturar firma manuscrita
+            </span>
+            <span className="block text-[11px] text-stone-500 dark:text-neutral-500">
+              Abrir lienzo para dibujar firma
+            </span>
           </div>
-          <span className="text-xs font-bold text-gray-700 group-hover:text-amber-950">
-            Capturar Firma Manuscrita
-          </span>
-          <span className="text-[10px] text-gray-400">
-            Abrir canvas para dibujar firma
-          </span>
         </button>
       )}
 
@@ -175,79 +182,67 @@ export default function SignatureCanvas({
           isOpen={isOpenModal}
           onClose={() => setIsOpenModal(false)}
           titleId="signature-modal-title"
-          overlayClassName="fixed inset-0 z-[60] flex items-center justify-center p-3 bg-black/70 backdrop-blur-sm animate-fade-in"
-          className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-gray-100"
+          overlayClassName="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 sm:p-4"
+          className={`${MODAL_PANEL} max-w-lg rounded-xl`}
         >
-            <div className="bg-black p-4 text-white flex justify-between items-center">
-              <div className="flex items-center space-x-2">
-                <PenTool className="w-5 h-5 text-amber-400" />
-                <h3 id="signature-modal-title" className="font-bold text-sm">{label} - Captura Digital</h3>
-              </div>
+          <ModalHeader
+            title={label}
+            titleId="signature-modal-title"
+            subtitle="Dibuja tu firma con el mouse o dedo dentro del recuadro"
+            icon={PenTool}
+            onClose={() => setIsOpenModal(false)}
+          />
+
+          <div className="p-5">
+            <div className="relative overflow-hidden rounded-md border border-dashed border-stone-300 bg-white touch-none dark:border-neutral-600">
+              <canvas
+                ref={canvasRef}
+                onMouseDown={startDrawing}
+                onMouseMove={draw}
+                onMouseUp={stopDrawing}
+                onMouseLeave={stopDrawing}
+                onTouchStart={startDrawing}
+                onTouchMove={draw}
+                onTouchEnd={stopDrawing}
+                className="h-48 w-full cursor-crosshair bg-white"
+              />
+              {!hasDrawn && (
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center select-none text-xs text-stone-400">
+                  <span className="font-medium">Firma aquí</span>
+                  <span className="mt-0.5 text-[11px] text-stone-400">Pantalla táctil o mouse</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <ModalFooter className="justify-between">
+            <button
+              type="button"
+              onClick={handleClear}
+              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
+            >
+              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Limpiar</span>
+            </button>
+
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setIsOpenModal(false)}
-                aria-label="Cerrar"
-                className="p-1 hover:bg-white/20 rounded-lg text-white transition"
+                className={MODAL_BTN_SECONDARY}
               >
-                <X className="w-5 h-5" />
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveSignature}
+                className={MODAL_BTN_PRIMARY}
+              >
+                <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <span>Guardar firma</span>
               </button>
             </div>
-
-            <div className="p-4 space-y-3">
-              <p className="text-xs text-gray-500 text-center">
-                Dibuje su firma dentro del recuadro usando su dedo (en móvil/pantalla táctil) o mouse.
-              </p>
-
-              <div className="relative border-2 border-dashed border-amber-300 rounded-xl bg-gray-50 overflow-hidden touch-none">
-                <canvas
-                  ref={canvasRef}
-                  onMouseDown={startDrawing}
-                  onMouseMove={draw}
-                  onMouseUp={stopDrawing}
-                  onMouseLeave={stopDrawing}
-                  onTouchStart={startDrawing}
-                  onTouchMove={draw}
-                  onTouchEnd={stopDrawing}
-                  className="w-full h-48 cursor-crosshair bg-white"
-                />
-                {!hasDrawn && (
-                  <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center text-gray-400 text-xs select-none">
-                    <span className="font-medium">Dibuje aquí su firma manuscrita</span>
-                    <span className="text-[10px] text-gray-400 mt-0.5">(Táctil en pantalla o mouse)</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex justify-between items-center pt-2">
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  className="flex items-center space-x-1 px-3 py-2 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-xl transition"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Limpiar Firma</span>
-                </button>
-
-                <div className="flex space-x-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsOpenModal(false)}
-                    className="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition"
-                  >
-                    Cancelar
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveSignature}
-                    className="flex items-center space-x-1 px-4 py-2 text-xs font-bold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-xl shadow transition"
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>Guardar Firma</span>
-                  </button>
-                </div>
-              </div>
-            </div>
+          </ModalFooter>
         </Modal>
       )}
     </div>

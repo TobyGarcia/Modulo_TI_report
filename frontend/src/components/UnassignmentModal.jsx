@@ -1,7 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { X, LogOut, ArrowRightLeft, CheckCircle, Laptop, UserCheck, AlertCircle } from 'lucide-react';
+import { LogOut, ArrowRightLeft, CheckCircle2, User, AlertCircle } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
-import Modal from './ui/Modal';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function UnassignmentModal({ isOpen, onClose, equipment, token, onUnassignmentSuccess }) {
   const [motivo, setMotivo] = useState('Cambio de equipo');
@@ -10,7 +19,6 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
   const [firmaEmpleado, setFirmaEmpleado] = useState(null);
   const [firmaTi, setFirmaTi] = useState(null);
 
-  // Modo Reasignación directa
   const [isReassign, setIsReassign] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [nuevoEmpleadoId, setNuevoEmpleadoId] = useState('');
@@ -84,7 +92,6 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
         const dataRe = await resRe.json();
         onUnassignmentSuccess({ ...dataRe, isReassign: true });
       } else {
-        // Desasignación normal (pasar a Resguardo)
         const resDes = await fetch(`/api/asignaciones/equipos/${equipment.id}/desasignar`, {
           method: 'POST',
           headers: {
@@ -119,47 +126,48 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
       isOpen={isOpen}
       onClose={onClose}
       titleId="unassignment-modal-title"
-      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto animate-fade-in"
-      className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto border border-gray-100 max-h-[92vh] flex flex-col"
+      className={`${MODAL_PANEL} max-w-lg`}
     >
-        {/* Encabezado */}
-        <div className="bg-gradient-to-r from-amber-600 to-red-600 p-4 text-white flex justify-between items-center shrink-0">
-          <div className="flex items-center space-x-2">
-            <LogOut className="w-6 h-6 text-amber-200" />
-            <div>
-              <h2 id="unassignment-modal-title" className="font-bold text-base leading-tight">Desasignación / Reasignación</h2>
-              <p className="text-xs text-amber-100 font-mono">{equipment.hostname} ({equipment.serial})</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/20 transition flex items-center justify-center"
-            title="Cerrar ventana (X)"
-          >
-            <X className="w-6 h-6 font-bold" />
-          </button>
-        </div>
+      <ModalHeader
+        title="Desasignación / Reasignación"
+        titleId="unassignment-modal-title"
+        subtitle={`${equipment.hostname || 'Sin hostname'} · ${equipment.serial || 'Sin serie'}`}
+        subtitleMono
+        icon={LogOut}
+        onClose={onClose}
+      />
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {error && (
-            <div role="alert" className="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200 font-semibold">
-              {error}
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
-          <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 text-amber-900 font-medium">
-            <strong>Asignado actualmente a:</strong> {equipment.empleado_nombre || equipment.personal_asignado || 'N/A'}
+          {/* Asignado actual en barra editorial plana */}
+          <div className="flex items-center gap-2.5 border-y border-stone-200 py-3 text-sm dark:border-neutral-800">
+            <User className="h-4 w-4 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+            <span className="text-stone-500 dark:text-neutral-400">Asignado actualmente a:</span>
+            <span className="truncate font-semibold text-stone-950 dark:text-white">
+              {equipment.empleado_nombre || equipment.personal_asignado || 'N/A'}
+            </span>
           </div>
 
           {/* Motivo de Desasignación */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-gray-700 block">Motivo de Desasignación *</label>
+          <div>
+            <label htmlFor="unassign-motivo" className={MODAL_LABEL}>
+              Motivo de desasignación *
+            </label>
             <select
+              id="unassign-motivo"
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
-              className="w-full bg-white border border-gray-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-amber-500 outline-none"
+              className={MODAL_FIELD}
             >
               <option value="Cambio de equipo">Cambio de equipo (Por defecto)</option>
               <option value="Baja de empleado">Baja de empleado</option>
@@ -167,47 +175,65 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
               <option value="Devolución a inventario / Resguardo">Devolución a inventario / Resguardo</option>
               <option value="Otro">Otro motivo (Especificar)</option>
             </select>
+
+            {motivo === 'Otro' && (
+              <div className="mt-3">
+                <label htmlFor="unassign-motivo-custom" className={MODAL_LABEL}>
+                  Especifique el motivo *
+                </label>
+                <input
+                  id="unassign-motivo-custom"
+                  type="text"
+                  value={motivoCustom}
+                  onChange={(e) => setMotivoCustom(e.target.value)}
+                  placeholder="Escribe la razón de la desasignación..."
+                  required
+                  className={MODAL_FIELD}
+                />
+              </div>
+            )}
           </div>
 
-          {motivo === 'Otro' && (
-            <div>
-              <label className="font-bold text-gray-700 block mb-1">Especifique el motivo *</label>
-              <input
-                type="text"
-                value={motivoCustom}
-                onChange={(e) => setMotivoCustom(e.target.value)}
-                placeholder="Escriba la razón de la desasignación..."
-                required
-                className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-500 outline-none"
-              />
-            </div>
-          )}
-
-          {/* Opción de Reasignación Directa */}
-          <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-100 space-y-2">
-            <label className="flex items-center space-x-2 font-bold text-amber-950 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={isReassign}
-                onChange={(e) => setIsReassign(e.target.checked)}
-                className="rounded text-amber-800 focus:ring-amber-600 w-4 h-4"
-              />
-              <span className="flex items-center space-x-1">
-                <ArrowRightLeft className="w-4 h-4 text-amber-800" />
-                <span>¿Reasignar inmediatamente a otro personal?</span>
+          {/* Reasignación directa con interruptor limpio */}
+          <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-neutral-800">
+            <label className="inline-flex min-h-[36px] cursor-pointer items-center gap-3 select-none">
+              <span className="relative inline-flex shrink-0 items-center">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  aria-checked={isReassign}
+                  checked={isReassign}
+                  onChange={(e) => setIsReassign(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className="h-5 w-10 rounded-full bg-stone-300 transition-colors duration-150 peer-checked:bg-[#FEC926] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#c68a1d] dark:bg-neutral-700"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-5 peer-checked:bg-neutral-950"
+                />
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-800 dark:text-neutral-200">
+                <ArrowRightLeft className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                <span>Reasignar inmediatamente a otro personal</span>
               </span>
             </label>
 
             {isReassign && (
-              <div className="pt-2">
-                <label className="font-bold text-gray-700 block mb-1">Seleccionar Nuevo Empleado *</label>
+              <div>
+                <label htmlFor="unassign-new-emp" className={MODAL_LABEL}>
+                  Nuevo responsable *
+                </label>
                 <select
+                  id="unassign-new-emp"
                   value={nuevoEmpleadoId}
                   onChange={(e) => setNuevoEmpleadoId(e.target.value)}
                   required={isReassign}
-                  className="w-full bg-white border border-amber-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-amber-600 outline-none"
+                  className={MODAL_FIELD}
                 >
-                  <option value="">-- Seleccionar Nuevo Empleado --</option>
+                  <option value="">Selecciona al nuevo empleado</option>
                   {employees
                     .filter(emp => emp.id !== equipment.empleado_id)
                     .map(emp => (
@@ -222,53 +248,53 @@ export default function UnassignmentModal({ isOpen, onClose, equipment, token, o
 
           {/* Observaciones */}
           <div>
-            <label className="font-bold text-gray-700 block mb-1">Observaciones de la Devolución</label>
+            <label htmlFor="unassign-obs" className={MODAL_LABEL}>
+              Observaciones de la devolución
+            </label>
             <textarea
-              rows="2"
+              id="unassign-obs"
+              rows={2}
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               placeholder="Ej. Se recibe el equipo en buen estado con todos sus accesorios."
-              className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-amber-500 outline-none"
+              className={`${MODAL_FIELD} resize-y`}
             />
           </div>
 
           {/* Firmas Digitales */}
-          <SignatureCanvas
-            label="Firma de Entrega (Empleado)"
-            onSave={(dataUrl) => setFirmaEmpleado(dataUrl)}
-          />
+          <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-neutral-800">
+            <SignatureCanvas
+              label="Firma de entrega (Empleado)"
+              onSave={(dataUrl) => setFirmaEmpleado(dataUrl)}
+            />
 
-          <SignatureCanvas
-            label="Firma de Recepción (Personal TI)"
-            onSave={(dataUrl) => setFirmaTi(dataUrl)}
-          />
-
-          {/* Acciones */}
-          <div className="flex space-x-3 pt-3 border-t">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex-1 py-2.5 px-4 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5"
-            >
-              {submitting ? (
-                <span>Procesando...</span>
-              ) : (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  <span>{isReassign ? 'Reasignar y Generar PDFs' : 'Desasignar (Pasa a Resguardo)'}</span>
-                </>
-              )}
-            </button>
+            <SignatureCanvas
+              label="Firma de recepción (Personal TI)"
+              onSave={(dataUrl) => setFirmaTi(dataUrl)}
+            />
           </div>
-        </form>
+        </div>
+
+        <ModalFooter>
+          <button type="button" onClick={onClose} className={MODAL_BTN_SECONDARY}>
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className={isReassign ? MODAL_BTN_PRIMARY : MODAL_BTN_DARK}
+          >
+            <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>
+              {submitting
+                ? 'Procesando…'
+                : isReassign
+                  ? 'Reasignar y generar PDFs'
+                  : 'Desasignar (Resguardo)'}
+            </span>
+          </button>
+        </ModalFooter>
+      </form>
     </Modal>
   );
 }

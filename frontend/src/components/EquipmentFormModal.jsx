@@ -1,6 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Layers } from 'lucide-react';
-import Modal from './ui/Modal';
+import { Save, Layers } from 'lucide-react';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 import { getAuthToken } from '../utils/authStorage';
 
 const ATTRIBUTE_OPTIONS = {
@@ -225,9 +234,9 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
     const fieldClass = options.fullWidth ? 'md:col-span-3' : '';
     if (attribute.tipo === 'si_no') {
       return (
-        <label key={attribute.clave} className={`flex items-center gap-2 self-end pb-2 text-xs font-semibold text-gray-700 ${fieldClass}`}>
+        <label key={attribute.clave} className={`flex items-center gap-2 self-end pb-2 text-xs font-medium text-stone-700 dark:text-neutral-300 ${fieldClass}`}>
           <input type="checkbox" name={attribute.clave} checked={Boolean(value)}
-            onChange={handleCategoryAttributeChange} className="h-4 w-4 rounded border-gray-300" />
+            onChange={handleCategoryAttributeChange} className="h-4 w-4 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600" />
           {attribute.nombre}{attribute.requerido ? ' *' : ''}
         </label>
       );
@@ -235,12 +244,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
     if (attribute.clave === 'tipo_ups') {
       const selected = new Set(String(value).split(', ').filter(Boolean));
       return (
-        <fieldset key={attribute.clave} className={`rounded-lg border border-amber-100 bg-amber-50/40 p-3 ${fieldClass}`}>
-          <legend className="px-1 text-xs font-semibold text-gray-700">{attribute.nombre}</legend>
+        <fieldset key={attribute.clave} className={`rounded-md border border-stone-200 bg-[#FAFAF8] p-3 dark:border-neutral-800 dark:bg-[#111113] ${fieldClass}`}>
+          <legend className="px-1 text-xs font-medium text-stone-700 dark:text-neutral-300">{attribute.nombre}</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
             {ATTRIBUTE_OPTIONS.tipo_ups.map(option => (
-              <label key={option} className="flex items-center gap-1.5 text-xs text-gray-700">
-                <input type="checkbox" checked={selected.has(option)} onChange={handleCategoryMultiSelect(attribute.clave, option)} />
+              <label key={option} className="flex items-center gap-1.5 text-xs text-stone-700 dark:text-neutral-300">
+                <input type="checkbox" checked={selected.has(option)} onChange={handleCategoryMultiSelect(attribute.clave, option)} className="accent-[#FEC926]" />
                 {option}
               </label>
             ))}
@@ -250,16 +259,16 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
     }
     return (
       <div key={attribute.clave} className={fieldClass}>
-        <label className="mb-1 block text-xs font-semibold text-gray-700">{attribute.nombre}{attribute.requerido ? ' *' : ''}</label>
+        <label className={MODAL_LABEL}>{attribute.nombre}{attribute.requerido ? ' *' : ''}</label>
         {options.textarea ? (
           <textarea name={attribute.clave} rows={3} required={attribute.requerido} value={value}
             onChange={handleCategoryAttributeChange}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+            className={`${MODAL_FIELD} resize-y`}
             placeholder="Detalles adicionales, accesorios o historial del equipo..." />
         ) : ATTRIBUTE_OPTIONS[attribute.clave] ? (
           <select name={attribute.clave} required={attribute.requerido} value={value}
             onChange={handleCategoryAttributeChange}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white">
+            className={MODAL_FIELD}>
             <option value="">Selecciona una opción</option>
             {value && !ATTRIBUTE_OPTIONS[attribute.clave].includes(value) && (
               <option value={value}>{value}</option>
@@ -271,7 +280,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             step={attribute.tipo === 'numero' ? 'any' : undefined} name={attribute.clave}
             required={attribute.requerido} value={value} onChange={handleCategoryAttributeChange}
             onBlur={['ram_capacidad', 'disco_capacidad'].includes(attribute.clave) ? handleCategoryCapacityBlur(attribute.clave) : undefined}
-            className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none" />
+            className={MODAL_FIELD} />
         )}
       </div>
     );
@@ -282,35 +291,34 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
       isOpen={isOpen}
       onClose={onClose}
       titleId="equipment-form-modal-title"
-      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 overflow-y-auto animate-fade-in"
-      className="bg-white rounded-xl shadow-2xl max-w-4xl w-full my-8 overflow-hidden"
+      className={`${MODAL_PANEL} max-w-4xl`}
     >
-        <div className="flex justify-between items-center bg-[#1c1917] px-6 py-4 text-white">
-          <h2 id="equipment-form-modal-title" className="text-xl font-bold flex items-center space-x-2">
-            <Layers className="w-5 h-5 text-amber-300" />
-            <span>{equipmentToEdit ? 'Editar Equipo' : 'Nuevo Equipo de Inventario'}</span>
-          </h2>
-          <button type="button" onClick={onClose} aria-label="Cerrar" className="hover:bg-[#1c1917] p-1 rounded-lg transition">
-            <X className="w-6 h-6" />
-          </button>
-        </div>
+      <ModalHeader
+        title={equipmentToEdit ? 'Editar equipo' : 'Nuevo equipo de inventario'}
+        titleId="equipment-form-modal-title"
+        subtitle={equipmentToEdit ? `${equipmentToEdit.hostname || 'Sin hostname'} · ${equipmentToEdit.serial || 'Sin serie'}` : 'Registro de activo en inventario TI'}
+        subtitleMono={Boolean(equipmentToEdit)}
+        icon={Layers}
+        onClose={onClose}
+      />
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
           {/* Clasificación de Categoría & Datos Generales */}
           <div>
-            <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
-              Categoría del Equipo & Asignación
+            <h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>
+              Categoría del equipo y asignación
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-amber-950 mb-1">
-                  Tipo de Equipo / Categoría *
+                <label className="block text-xs font-medium text-stone-700 dark:text-neutral-300 mb-1.5">
+                  Tipo de equipo / Categoría *
                 </label>
                 <select
                   name="tipo_equipo_id"
                   value={formData.tipo_equipo_id || 1}
                   onChange={handleChange}
-                  className="w-full border-2 border-amber-200 rounded-lg px-3 py-2 text-sm font-bold bg-amber-50/50 focus:ring-2 focus:ring-amber-600 outline-none"
+                  className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-950 outline-none focus:border-stone-950 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:focus:border-[#FEC926]"
                 >
                   {catalogos.tipos_equipo.length > 0 ? (
                     catalogos.tipos_equipo.map(t => (
@@ -333,23 +341,23 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Ítem (Número)</label>
+                <label className={MODAL_LABEL}>Ítem (Número)</label>
                 <input
                   type="number"
                   name="item"
                   value={formData.item || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className={MODAL_FIELD}
                   placeholder="ej. 1"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Personal Asignado</label>
+                <label className={MODAL_LABEL}>Personal Asignado</label>
                 <select
                   value={formData.empleado_id || ''}
                   onChange={handleEmpleadoSelect}
-                  className="w-full border rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                  className={`${MODAL_FIELD} font-medium`}
                 >
                   <option value="">-- Sin asignar (Resguardo) --</option>
                   {empleados.map(emp => (
@@ -361,12 +369,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Empresa</label>
+                <label className={MODAL_LABEL}>Empresa</label>
                 <select
                   name="empresa"
                   value={formData.empresa || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                  className={MODAL_FIELD}
                 >
                   <option value="">Selecciona una empresa</option>
                   {formData.empresa && !catalogos.empresas.some(emp => (emp.acronimo || emp.nombre) === formData.empresa) && (
@@ -377,12 +385,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Ciudad / Base</label>
+                <label className={MODAL_LABEL}>Ciudad / Base</label>
                 <select
                   name="ciudad"
                   value={formData.ciudad || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                  className={MODAL_FIELD}
                 >
                   <option value="">Selecciona una base / ciudad</option>
                   {catalogos.bases.map(b => <option key={b.id} value={b.nombre}>{b.nombre}</option>)}
@@ -390,12 +398,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Área / Depto</label>
+                <label className={MODAL_LABEL}>Área / Depto</label>
                 <select
                   name="area"
                   value={formData.area || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                  className={MODAL_FIELD}
                 >
                   <option value="">Selecciona un área / departamento</option>
                   {catalogos.areas.map(a => <option key={a.id} value={a.nombre}>{a.nombre}</option>)}
@@ -406,7 +414,7 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
 
           {/* Especificaciones del Hardware Dinámicas según Categoría */}
           <div>
-            <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
+            <h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>
               Identificación y Hardware / Especificaciones
             </h3>
 
@@ -420,101 +428,101 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && (currentTipoId === 1 || currentTipoId === 6) && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Hostname (Nombre Red)</label>
+                  <label className={MODAL_LABEL}>Hostname (Nombre Red)</label>
                   <input
                     type="text"
                     name="hostname"
                     value={formData.hostname || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
+                    className={`${MODAL_FIELD} font-mono`}
                     placeholder="PC-SYS-001"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca</label>
+                  <label className={MODAL_LABEL}>Marca</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Dell, Lenovo, HP"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo</label>
+                  <label className={MODAL_LABEL}>Modelo</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Latitude 5420"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Sistema Operativo</label>
+                  <label className={MODAL_LABEL}>Sistema Operativo</label>
                   <input
                     type="text"
                     name="so"
                     value={formData.so || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Windows 11 Pro / Linux / N/A"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">CPU (Procesador)</label>
+                  <label className={MODAL_LABEL}>CPU (Procesador)</label>
                   <input
                     type="text"
                     name="cpu"
                     value={formData.cpu || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Intel i7 11th Gen"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Capacidad RAM</label>
+                  <label className={MODAL_LABEL}>Capacidad RAM</label>
                   <input
                     type="text"
                     name="ram_capacidad"
                     value={formData.ram_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="16 GB"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Capacidad Disco</label>
+                  <label className={MODAL_LABEL}>Capacidad Disco</label>
                   <input
                     type="text"
                     name="disco_capacidad"
                     value={formData.disco_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="512 GB SSD"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo GPU</label>
+                  <label className={MODAL_LABEL}>Tipo GPU</label>
                   <select
                     name="gpu_tipo"
                     value={formData.gpu_tipo || 'Integrada'}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                   >
                     <option value="Integrada">Integrada</option>
                     <option value="Dedicada">Dedicada</option>
@@ -527,48 +535,48 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && currentTipoId === 2 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
+                  <label className={MODAL_LABEL}>Marca *</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="HP, Epson, Canon, Brother"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo *</label>
+                  <label className={MODAL_LABEL}>Modelo *</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="LaserJet Pro M404dn"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo de Impresora</label>
+                  <label className={MODAL_LABEL}>Tipo de Impresora</label>
                   <select
                     name="tipo_impresora"
                     value={extraSpecs.tipo_impresora || 'Tóner'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                    className={MODAL_FIELD}
                   >
                     <option value="Tóner">Tóner (Láser)</option>
                     <option value="Cartucho">Cartucho</option>
@@ -583,59 +591,59 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && currentTipoId === 3 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
+                  <label className={MODAL_LABEL}>Marca *</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Dell, Samsung, LG, HP"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo *</label>
+                  <label className={MODAL_LABEL}>Modelo *</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="P2419H"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tamaño de Pantalla</label>
+                  <label className={MODAL_LABEL}>Tamaño de Pantalla</label>
                   <input
                     type="text"
                     name="tamano_pantalla"
                     value={extraSpecs.tamano_pantalla || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="24 pulgadas, 27 pulgadas..."
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Anclaje / Soporte</label>
+                  <label className={MODAL_LABEL}>Anclaje / Soporte</label>
                   <select
                     name="anclaje"
                     value={extraSpecs.anclaje || 'Base de mesa'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                    className={MODAL_FIELD}
                   >
                     <option value="Base de mesa">Base de mesa</option>
                     <option value="Anclaje de pared">Anclaje de pared</option>
@@ -649,48 +657,48 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && currentTipoId === 4 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
+                  <label className={MODAL_LABEL}>Marca *</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Cisco, Ubiquiti, TP-Link, Mikrotik"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo *</label>
+                  <label className={MODAL_LABEL}>Modelo *</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="UniFi AP AC Pro"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo de Dispositivo</label>
+                  <label className={MODAL_LABEL}>Tipo de Dispositivo</label>
                   <select
                     name="tipo_redes"
                     value={extraSpecs.tipo_redes || 'Access Point'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                    className={MODAL_FIELD}
                   >
                     <option value="Access Point">Access Point</option>
                     <option value="Router">Router</option>
@@ -706,55 +714,55 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && currentTipoId === 5 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
+                  <label className={MODAL_LABEL}>Marca *</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Logitech, Dell, Hikvision"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo *</label>
+                  <label className={MODAL_LABEL}>Modelo *</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="MX Master 3 / Docking Station WD19"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Capacidad de Disco (Si aplica / NVR)</label>
+                  <label className={MODAL_LABEL}>Capacidad de Disco (Si aplica / NVR)</label>
                   <input
                     type="text"
                     name="disco_capacidad"
                     value={formData.disco_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Ej. 2 TB (Si es NVR) / N/A"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo de accesorio</label>
-                  <select name="tipo_periferico" value={extraSpecs.tipo_periferico || 'Cámara'} onChange={handleExtraChange} className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white">
+                  <label className={MODAL_LABEL}>Tipo de accesorio</label>
+                  <select name="tipo_periferico" value={extraSpecs.tipo_periferico || 'Cámara'} onChange={handleExtraChange} className={MODAL_FIELD}>
                     <option value="Cámara">Cámara</option><option value="Teclado">Teclado</option><option value="Mouse">Mouse</option><option value="Docking Station">Docking Station</option><option value="NVR">NVR</option><option value="Otro">Otro</option>
                   </select>
                 </div>
@@ -765,105 +773,105 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && currentTipoId === 7 && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
+                  <label className={MODAL_LABEL}>Marca *</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Apple, Samsung, Xiaomi"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo *</label>
+                  <label className={MODAL_LABEL}>Modelo *</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Galaxy S21 / iPhone 13"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Sistema Operativo</label>
+                  <label className={MODAL_LABEL}>Sistema Operativo</label>
                   <select
                     name="so"
                     value={formData.so || 'Android'}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                    className={MODAL_FIELD}
                   >
                     <option value="Android">Android</option>
                     <option value="iOS">iOS</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">RAM</label>
+                  <label className={MODAL_LABEL}>RAM</label>
                   <input
                     type="text"
                     name="ram_capacidad"
                     value={formData.ram_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="4 GB, 6 GB, 8 GB"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Capacidad Almacenamiento</label>
+                  <label className={MODAL_LABEL}>Capacidad Almacenamiento</label>
                   <input
                     type="text"
                     name="disco_capacidad"
                     value={formData.disco_capacidad || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="128 GB, 256 GB"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Número de Teléfono (Si aplica)</label>
+                  <label className={MODAL_LABEL}>Número de Teléfono (Si aplica)</label>
                   <input
                     type="text"
                     name="numero_telefono"
                     value={extraSpecs.numero_telefono || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="ej. 9811234567"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">IMEI 1</label>
+                  <label className={MODAL_LABEL}>IMEI 1</label>
                   <input
                     type="text"
                     name="imei1"
                     value={extraSpecs.imei1 || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
+                    className={`${MODAL_FIELD} font-mono`}
                     placeholder="860123456789012"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">IMEI 2</label>
+                  <label className={MODAL_LABEL}>IMEI 2</label>
                   <input
                     type="text"
                     name="imei2"
                     value={extraSpecs.imei2 || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
+                    className={`${MODAL_FIELD} font-mono`}
                     placeholder="860123456789013"
                   />
                 </div>
@@ -874,59 +882,59 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             {categoryAttributes.length === 0 && currentTipoId === 8 && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Marca *</label>
+                  <label className={MODAL_LABEL}>Marca *</label>
                   <input
                     type="text"
                     name="marca"
                     value={formData.marca || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="APC, CyberPower, Tripp Lite"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Modelo *</label>
+                  <label className={MODAL_LABEL}>Modelo *</label>
                   <input
                     type="text"
                     name="modelo"
                     value={formData.modelo || ''}
                     onChange={handleChange}
                     required
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="Smart-UPS 1500VA"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Serial (Número de Serie) *</label>
+                  <label className={MODAL_LABEL}>Serial (Número de Serie) *</label>
                   <input
                     type="text"
                     name="serial"
                     required
                     value={formData.serial || ''}
                     onChange={handleChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono font-semibold"
+                    className={`${MODAL_FIELD} font-mono font-semibold`}
                     placeholder="SN12345678"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Capacidad en Watts / VA</label>
+                  <label className={MODAL_LABEL}>Capacidad en Watts / VA</label>
                   <input
                     type="text"
                     name="capacidad_watts"
                     value={extraSpecs.capacidad_watts || ''}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                    className={MODAL_FIELD}
                     placeholder="ej. 900W / 1500VA"
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">Tipo de UPS</label>
+                  <label className={MODAL_LABEL}>Tipo de UPS</label>
                   <select
                     name="tipo_ups"
                     value={extraSpecs.tipo_ups || 'Base'}
                     onChange={handleExtraChange}
-                    className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none bg-white"
+                    className={MODAL_FIELD}
                   >
                     <option value="Base">Base / Torre</option>
                     <option value="Rack">Rack Mount</option>
@@ -936,39 +944,56 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
             )}
 
             {currentTipoId === 1 && (
-              <section className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 md:col-span-3">
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-amber-950">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(formData.bitlocker_habilitado)}
-                    onChange={handleBitLockerToggle}
-                    className="h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500"
-                  />
-                  Este equipo tiene BitLocker habilitado
-                </label>
+              <section className="mt-4 space-y-3 border-t border-stone-200 pt-4 md:col-span-3 dark:border-neutral-800">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-stone-900 dark:text-white">
+                      Este equipo tiene BitLocker habilitado
+                    </p>
+                    <p className="text-xs text-stone-500 dark:text-neutral-400">
+                      Registra el identificador y la clave de recuperación de disco.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(formData.bitlocker_habilitado)}
+                    aria-label="Este equipo tiene BitLocker habilitado"
+                    onClick={() => handleBitLockerToggle({ target: { checked: !formData.bitlocker_habilitado } })}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                      formData.bitlocker_habilitado ? 'bg-[#FEC926]' : 'bg-stone-300 dark:bg-neutral-700'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                        formData.bitlocker_habilitado ? 'translate-x-[18px]' : 'translate-x-[3px]'
+                      }`}
+                    />
+                  </button>
+                </div>
                 {formData.bitlocker_habilitado && (
-                  <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Identificador BitLocker *</label>
+                      <label className={MODAL_LABEL}>Identificador BitLocker *</label>
                       <input
                         type="text"
                         name="bitlocker_identificador"
                         required
                         value={formData.bitlocker_identificador || ''}
                         onChange={handleChange}
-                        className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-500 outline-none"
+                        className={`${MODAL_FIELD} font-mono`}
                         placeholder="Identificador de clave de recuperación"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold text-gray-700">Clave de recuperación BitLocker *</label>
+                      <label className={MODAL_LABEL}>Clave de recuperación BitLocker *</label>
                       <input
                         type="text"
                         name="bitlocker_clave"
                         required
                         value={formData.bitlocker_clave || ''}
                         onChange={handleChange}
-                        className="w-full border rounded-lg px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-amber-500 outline-none"
+                        className={`${MODAL_FIELD} font-mono`}
                         placeholder="Clave de recuperación"
                       />
                     </div>
@@ -981,19 +1006,19 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
           {/* Detalles Técnicos Adicionales */}
           {usesStructuredSchema ? <>
             <div>
-              <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
+              <h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>
                 Estado Físico & Uso
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {!macAttribute && (
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">MAC Wi-Fi / Red (Si aplica)</label>
+                    <label className={MODAL_LABEL}>MAC Wi-Fi / Red (Si aplica)</label>
                     <input
                       type="text"
                       name="mac_wifi"
                       value={formData.mac_wifi || ''}
                       onChange={handleChange}
-                      className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
+                      className={`${MODAL_FIELD} font-mono`}
                       placeholder="AA:BB:CC:DD:EE:FF"
                     />
                   </div>
@@ -1005,40 +1030,40 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               <div>{renderCategoryAttribute(observationsAttribute, { textarea: true, fullWidth: true })}</div>
             )}
           </> : <div>
-            <h3 className="text-sm font-semibold text-amber-800 uppercase tracking-wider mb-3 border-b pb-1">
+            <h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>
               Estado Físico & Uso
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">MAC Wi-Fi / Red (Si aplica)</label>
+                <label className={MODAL_LABEL}>MAC Wi-Fi / Red (Si aplica)</label>
                 <input
                   type="text"
                   name="mac_wifi"
                   value={formData.mac_wifi || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none font-mono"
+                  className={`${MODAL_FIELD} font-mono`}
                   placeholder="AA:BB:CC:DD:EE:FF"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Estado Físico</label>
+                <label className={MODAL_LABEL}>Estado Físico</label>
                 <input
                   type="text"
                   name="estado_fisico"
                   value={formData.estado_fisico || 'Excelente'}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className={MODAL_FIELD}
                   placeholder="Excelente, Bueno, Regular"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Uso Recomendado</label>
+                <label className={MODAL_LABEL}>Uso Recomendado</label>
                 <input
                   type="text"
                   name="uso_recomendado"
                   value={formData.uso_recomendado || ''}
                   onChange={handleChange}
-                  className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+                  className={MODAL_FIELD}
                   placeholder="Desarrollo, Diseño, Ofimática"
                 />
               </div>
@@ -1047,34 +1072,29 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
 
           {/* Observaciones */}
           {!usesStructuredSchema && <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">Observaciones</label>
+            <label className={MODAL_LABEL}>Observaciones</label>
             <textarea
               name="observaciones"
               rows={3}
               value={formData.observaciones || ''}
               onChange={handleChange}
-              className="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-600 outline-none"
+              className={MODAL_FIELD}
               placeholder="Detalles adicionales, accesorios o historial del equipo..."
             ></textarea>
           </div>}
 
-          <div className="flex justify-end space-x-3 pt-4 border-t">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 text-sm text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition"
-            >
-              Cancelar
-            </button>
-            <button
-              type="submit"
-              className="flex items-center space-x-2 px-5 py-2 text-sm font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-lg shadow transition"
-            >
-              <Save className="w-4 h-4" />
-              <span>{equipmentToEdit ? 'Guardar Cambios' : 'Crear Equipo'}</span>
-            </button>
-          </div>
-        </form>
+        </div>
+
+        <ModalFooter>
+          <button type="button" onClick={onClose} className={MODAL_BTN_SECONDARY}>
+            Cancelar
+          </button>
+          <button type="submit" className={MODAL_BTN_PRIMARY}>
+            <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{equipmentToEdit ? 'Guardar cambios' : 'Crear equipo'}</span>
+          </button>
+        </ModalFooter>
+      </form>
     </Modal>
   );
 }

@@ -515,27 +515,27 @@ export default function ScanResultView({
               )}
             </div>
 
-            {/* Acciones rápidas en fila limpia */}
+            {/* Acciones rápidas: grilla simétrica en móvil, fila inline en escritorio */}
             {!isBaja && (
-              <div className="flex flex-wrap items-center gap-2 lg:justify-end">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center lg:justify-end">
                 <button
                   type="button"
                   onClick={() => {
                     setSelectedMaintenance(null);
                     setIsReportModalOpen(true);
                   }}
-                  className={primaryBtn}
+                  className={`${primaryBtn} w-full sm:w-auto`}
                 >
-                  <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                   <span>Reporte</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsScheduleModalOpen(true)}
-                  className={secondaryBtn}
+                  className={`${secondaryBtn} w-full sm:w-auto`}
                 >
-                  <Calendar className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+                  <Calendar className="h-4 w-4 shrink-0 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
                   <span>Programar</span>
                 </button>
 
@@ -543,25 +543,29 @@ export default function ScanResultView({
                   <button
                     type="button"
                     onClick={() => setIsAssignmentModalOpen(true)}
-                    className={secondaryBtn}
+                    className={`${secondaryBtn} col-span-2 w-full sm:w-auto`}
                   >
-                    <UserPlus className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+                    <UserPlus className="h-4 w-4 shrink-0 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
                     <span>Asignar equipo</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setIsUnassignmentModalOpen(true)}
-                    className={secondaryBtn}
+                    className={`${secondaryBtn} col-span-2 w-full sm:w-auto`}
                   >
-                    <ArrowRightLeft className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+                    <ArrowRightLeft className="h-4 w-4 shrink-0 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
                     <span>Desasignar / Reasignar</span>
                   </button>
                 )}
 
                 {onResolveTicket && (
-                  <button type="button" onClick={onResolveTicket} className={secondaryBtn}>
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
+                  <button
+                    type="button"
+                    onClick={onResolveTicket}
+                    className={`${secondaryBtn} col-span-2 w-full sm:w-auto`}
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
                     <span>Completar ticket {ticketFolio || ''}</span>
                   </button>
                 )}
@@ -569,9 +573,9 @@ export default function ScanResultView({
                 <button
                   type="button"
                   onClick={() => setIsBajaModalOpen(true)}
-                  className={dangerBtn}
+                  className={`${dangerBtn} col-span-2 w-full sm:w-auto`}
                 >
-                  <ShieldAlert className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <ShieldAlert className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>Dar de baja (R3PTI1)</span>
                 </button>
               </div>

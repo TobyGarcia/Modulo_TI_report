@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
 import { generarFormatoBajaPDF } from '../utils/pdfGenerator';
-import Modal from './ui/Modal';
+import Modal, { MODAL_BTN_PRIMARY, MODAL_BTN_SECONDARY, MODAL_PANEL, MODAL_SECTION_TITLE, ModalFooter, ModalHeader } from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
 
 export default function EquipmentList({
@@ -826,10 +826,18 @@ export default function EquipmentList({
       </div>
 
       {detail && (
-        <Modal isOpen onClose={() => { detailRequest.current++; setDetail(null); }} title="Información del equipo" showCloseButton className="w-full max-w-3xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-          <div className="overflow-y-auto p-5 sm:p-6">
-            {detail.loading && <p role="status" className="text-sm text-gray-500">Cargando información del equipo…</p>}
-            {detail.error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{detail.error}</p>}
+        <Modal
+          isOpen
+          onClose={() => { detailRequest.current++; setDetail(null); }}
+          title="Información del equipo"
+          subtitle={detail.equipment ? `${detail.equipment.hostname || 'Sin hostname'} · ${detail.equipment.serial || 'Sin serie'}` : undefined}
+          subtitleMono
+          showCloseButton
+          className={`${MODAL_PANEL} max-w-3xl`}
+        >
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+            {detail.loading && <p role="status" className="text-sm text-stone-500 dark:text-neutral-400">Cargando información del equipo…</p>}
+            {detail.error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">{detail.error}</p>}
             {detail.equipment && (() => {
               const eq = detail.equipment;
               const category = catalogosOptions.tipos_equipo.find(item => Number(item.id) === Number(eq.tipo_equipo_id));
@@ -847,10 +855,15 @@ export default function EquipmentList({
               return <div className="space-y-6">{sections.map(([title, fields]) => {
                 const available = fields.filter(([, value]) => present(value));
                 if (!available.length) return null;
-                return <section key={title} aria-label={title}><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">{title}</h3><dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{available.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-semibold text-gray-500 capitalize">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-900">{display(value)}</dd></div>)}</dl></section>;
-              })}{(eq.auditorias || []).length > 0 && <section aria-label="Historial de auditorías"><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">Auditorías automáticas ({eq.auditorias.length})</h3><div className="space-y-3">{eq.auditorias.map((audit, index) => <article key={`${audit.fecha_recoleccion}-${index}`} className="rounded-xl border bg-slate-50 p-4"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{new Date(audit.fecha_recoleccion).toLocaleString('es-MX')}</strong><span className="text-xs text-indigo-700">Cruce por {audit.metodo_coincidencia}</span></div><p className="mt-1 text-xs text-gray-600">{audit.fabricante} {audit.modelo} · {audit.sistema_operativo} {audit.version_so} · RAM {audit.ram_gib ?? 's/d'} GiB · Base {audit.base || 's/d'}</p><p className="mt-1 text-xs text-gray-600">{audit.programas} programas · {audit.discos} discos · {audit.interfaces_red} interfaces de red · Entra: {audit.estado_entra || 's/d'}</p></article>)}</div></section>}{eq.bitlocker_clave && <section><h3 className="mb-2 border-b pb-2 text-sm font-bold text-gray-900">Clave de recuperación BitLocker</h3><p className="break-all text-sm text-gray-900">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 text-xs font-bold text-amber-800 underline">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
+                return <section key={title} aria-label={title}><h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>{title}</h3><dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{available.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-medium text-stone-500 capitalize dark:text-neutral-400">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-stone-950 dark:text-white">{display(value)}</dd></div>)}</dl></section>;
+              })}{(eq.auditorias || []).length > 0 && <section aria-label="Historial de auditorías"><h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>Auditorías automáticas ({eq.auditorias.length})</h3><div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-neutral-800 dark:border-neutral-800">{eq.auditorias.map((audit, index) => <article key={`${audit.fecha_recoleccion}-${index}`} className="py-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-xs font-semibold text-stone-950 dark:text-white">{new Date(audit.fecha_recoleccion).toLocaleString('es-MX')}</strong><span className="font-mono text-xs text-stone-500 dark:text-neutral-400">Cruce por {audit.metodo_coincidencia}</span></div><p className="mt-1 text-xs text-stone-600 dark:text-neutral-400">{audit.fabricante} {audit.modelo} · {audit.sistema_operativo} {audit.version_so} · RAM {audit.ram_gib ?? 's/d'} GiB · Base {audit.base || 's/d'}</p><p className="mt-0.5 text-xs text-stone-600 dark:text-neutral-400">{audit.programas} programas · {audit.discos} discos · {audit.interfaces_red} interfaces de red · Entra: {audit.estado_entra || 's/d'}</p></article>)}</div></section>}{eq.bitlocker_clave && <section><h3 className={`${MODAL_SECTION_TITLE} mb-2 border-b border-stone-200 pb-2 dark:border-neutral-800`}>Clave de recuperación BitLocker</h3><p className="break-all font-mono text-sm text-stone-950 dark:text-white">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 cursor-pointer text-xs font-medium text-stone-700 underline hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
             })()}
           </div>
+          <ModalFooter>
+            <button type="button" onClick={() => { detailRequest.current++; setDetail(null); }} className={MODAL_BTN_SECONDARY}>
+              Cerrar
+            </button>
+          </ModalFooter>
         </Modal>
       )}
 
@@ -860,24 +873,18 @@ export default function EquipmentList({
           isOpen={Boolean(qrModalEquipo)}
           onClose={() => setQrModalEquipo(null)}
           titleId="qr-preview-modal-title"
-          overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 animate-fade-in"
-          className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full text-center space-y-4 relative"
+          className={`${MODAL_PANEL} max-w-sm`}
         >
-            <button
-              type="button"
-              onClick={() => setQrModalEquipo(null)}
-              aria-label="Cerrar"
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded-lg"
-            >
-              ✕
-            </button>
-            <h3 id="qr-preview-modal-title" className="text-lg font-bold text-gray-800">Código QR del Equipo</h3>
-            <div className="inline-block px-3 py-1 bg-amber-100 text-amber-950 rounded-lg font-mono font-extrabold text-sm tracking-wide">
-              {String(qrModalEquipo.hostname || '').trim().toUpperCase()}
-            </div>
-            <p className="text-xs text-gray-500 font-mono">S/N: {qrModalEquipo.serial || 'N/A'}</p>
+          <ModalHeader
+            title="Código QR del equipo"
+            titleId="qr-preview-modal-title"
+            subtitle={`${String(qrModalEquipo.hostname || '').trim().toUpperCase()} · S/N: ${qrModalEquipo.serial || 'N/A'}`}
+            subtitleMono
+            onClose={() => setQrModalEquipo(null)}
+          />
 
-            <div className="bg-white p-4 border rounded-xl inline-block shadow-inner">
+          <div className="space-y-4 p-6 text-center">
+            <div className="inline-block rounded-lg border border-stone-200 bg-white p-4 dark:border-neutral-700">
               <QRCodeSVG
                 value={getQrUrlForEquipment(qrModalEquipo)}
                 size={180}
@@ -885,21 +892,24 @@ export default function EquipmentList({
               />
             </div>
 
-            <p className="text-xs text-amber-950 font-semibold break-all bg-amber-50 p-2.5 rounded-xl border border-amber-100 font-mono">
+            <p className="break-all border-t border-stone-200 pt-3 font-mono text-xs text-stone-600 dark:border-neutral-800 dark:text-neutral-400">
               {getQrUrlForEquipment(qrModalEquipo)}
             </p>
+          </div>
 
+          <ModalFooter>
             <button
               type="button"
               onClick={() => {
                 onPrintLabelsClick([qrModalEquipo], effectiveBaseUrl);
                 setQrModalEquipo(null);
               }}
-              className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 bg-[#1c1917] hover:bg-[#1c1917] text-white font-semibold rounded-xl text-sm shadow transition"
+              className={`${MODAL_BTN_PRIMARY} w-full`}
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir Etiqueta de este Equipo</span>
+              <Printer className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Imprimir etiqueta de este equipo</span>
             </button>
+          </ModalFooter>
         </Modal>
       )}
 

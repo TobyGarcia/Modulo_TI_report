@@ -3,6 +3,17 @@ import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Build
 import Pagination from './Pagination';
 import EmployeeImportModal from './EmployeeImportModal';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function EmployeeManagement({ token, currentUser }) {
   const [employees, setEmployees] = useState([]);
@@ -402,81 +413,88 @@ export default function EmployeeManagement({ token, currentUser }) {
 
       {/* Modal Alta / Edición de Empleado */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="text-lg font-bold text-gray-800">
-                {editingEmployee ? 'Editar Empleado' : 'Nuevo Personal de Ingreso'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          titleId="employee-form-modal-title"
+          className={`${MODAL_PANEL} max-w-md`}
+        >
+          <ModalHeader
+            title={editingEmployee ? 'Editar empleado' : 'Nuevo personal de ingreso'}
+            titleId="employee-form-modal-title"
+            icon={UserCheck}
+            onClose={() => setIsModalOpen(false)}
+          />
 
-            {error && (
-              <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs font-semibold">
-                {error}
-              </div>
-            )}
+          <form onSubmit={handleSaveEmployee} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {error && (
+                <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300">
+                  {error}
+                </div>
+              )}
 
-            <form onSubmit={handleSaveEmployee} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Nombre Completo *</label>
+                <label className={MODAL_LABEL}>Nombre completo *</label>
                 <input
                   type="text"
                   value={formData.nombre}
                   onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
                   placeholder="Ej. Carlos Martínez Pérez"
                   required
-                  className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
+                  className={MODAL_FIELD}
                 />
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Correo Electrónico (M365 / Corporativo)</label>
-                <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} placeholder="Ej. cmartinez@itz.com.mx" className="w-full bg-white border rounded-xl p-2.5 font-mono text-xs font-medium outline-none focus:ring-2 focus:ring-amber-600" />
+                <label className={MODAL_LABEL}>Correo electrónico (M365 / Corporativo)</label>
+                <input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="Ej. cmartinez@itz.com.mx"
+                  className={`${MODAL_FIELD} font-mono text-xs`}
+                />
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Rol de acceso *</label>
-                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600">
-                  <option value="cliente">Cliente — reporta y consulta sus tickets con PIN</option>
+                <label className={MODAL_LABEL}>Rol de acceso *</label>
+                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className={MODAL_FIELD}>
+                  <option value="cliente">Cliente — reporta y consulta sus tickets</option>
                   <option value="tecnico">Técnico — atiende tickets asignados</option>
                   <option value="admin">Administrador — menú y control completo</option>
                 </select>
               </div>
 
               {formData.role === 'cliente' ? (
-                <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">El cliente ingresa a la PWA con un PIN de cuatro dígitos. Guárdalo desde la acción <strong>Asignar PIN</strong> después de crear el registro.</div>
+                <p className="border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
+                  El cliente puede acceder por Microsoft o con un PIN desde la acción <strong className="font-semibold text-stone-900 dark:text-white">Asignar PIN</strong> después de guardar.
+                </p>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <div><label className="font-bold text-gray-700 block mb-1">Usuario *</label><input required={!editingEmployee} value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600" placeholder="ej. j.tovar" /></div>
-                  <div><label className="font-bold text-gray-700 block mb-1">{editingEmployee ? 'Nueva contraseña' : 'Contraseña *'}</label><input type="password" required={!editingEmployee} value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600" placeholder={editingEmployee ? 'Sin cambio' : 'Mínimo 8 caracteres'} /></div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className={MODAL_LABEL}>Usuario *</label>
+                    <input required={!editingEmployee} value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className={MODAL_FIELD} placeholder="ej. j.tovar" />
+                  </div>
+                  <div>
+                    <label className={MODAL_LABEL}>{editingEmployee ? 'Nueva contraseña' : 'Contraseña *'}</label>
+                    <input type="password" required={!editingEmployee} value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className={MODAL_FIELD} placeholder={editingEmployee ? 'Sin cambio' : 'Mínimo 8 caracteres'} />
+                  </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Área / Departamento</label>
-                  <select
-                    required
-                    value={formData.area}
-                    onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  >
+                  <label className={MODAL_LABEL}>Área / Departamento</label>
+                  <select required value={formData.area} onChange={(e) => setFormData({ ...formData, area: e.target.value })} className={MODAL_FIELD}>
                     <option value="">Selecciona un área...</option>
                     {areas.map(area => <option key={area.id} value={area.nombre}>{area.nombre}</option>)}
                   </select>
                 </div>
 
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Empresa (nombre completo)</label>
-                  <select
-                    required
-                    value={formData.empresa}
-                    onChange={(e) => setFormData({ ...formData, empresa: e.target.value })}
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  >
+                  <label className={MODAL_LABEL}>Empresa</label>
+                  <select required value={formData.empresa} onChange={(e) => setFormData({ ...formData, empresa: e.target.value })} className={MODAL_FIELD}>
                     <option value="">Selecciona una empresa...</option>
                     {companies.map(company => <option key={company.id} value={company.nombre}>{company.nombre}</option>)}
                   </select>
@@ -484,113 +502,129 @@ export default function EmployeeManagement({ token, currentUser }) {
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1" htmlFor="employee-base">Base *</label>
-                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600">
+                <label className={MODAL_LABEL} htmlFor="employee-base">Base *</label>
+                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className={MODAL_FIELD}>
                   <option value="">Selecciona una base...</option>
                   {bases.map(base => <option key={base.id} value={base.id}>{base.nombre}</option>)}
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">No. de Empleado (Opcional)</label>
-                  <input
-                    type="text"
-                    value={formData.no_empleado}
-                    onChange={(e) => setFormData({ ...formData, no_empleado: e.target.value })}
-                    placeholder="Ej. EMP-0102"
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  />
+                  <label className={MODAL_LABEL}>No. de empleado (opcional)</label>
+                  <input type="text" value={formData.no_empleado} onChange={(e) => setFormData({ ...formData, no_empleado: e.target.value })} placeholder="Ej. EMP-0102" className={MODAL_FIELD} />
                 </div>
 
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Puesto (Opcional)</label>
-                  <input
-                    type="text"
-                    value={formData.puesto}
-                    onChange={(e) => setFormData({ ...formData, puesto: e.target.value })}
-                    placeholder="Ej. Analista"
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-amber-600"
-                  />
+                  <label className={MODAL_LABEL}>Puesto (opcional)</label>
+                  <input type="text" value={formData.puesto} onChange={(e) => setFormData({ ...formData, puesto: e.target.value })} placeholder="Ej. Analista" className={MODAL_FIELD} />
                 </div>
               </div>
+            </div>
 
-              <div className="flex space-x-3 pt-4 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 py-2.5 bg-gray-100 text-gray-700 font-bold rounded-xl"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 py-2.5 bg-[#1c1917] hover:bg-[#1c1917] text-white font-bold rounded-xl shadow"
-                >
-                  {submitting ? 'Guardando...' : 'Guardar Empleado'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <ModalFooter>
+              <button type="button" onClick={() => setIsModalOpen(false)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={submitting} className={MODAL_BTN_PRIMARY}>
+                {submitting ? 'Guardando…' : 'Guardar empleado'}
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
 
       {/* Modal Detalle de Equipos Asignados */}
       {selectedEmployeeDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-lg w-full space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-gray-800">{selectedEmployeeDetail.nombre}</h3>
-                <p className="text-xs text-gray-500">{selectedEmployeeDetail.area} • {selectedEmployeeDetail.empresa}</p>
-              </div>
-              <button onClick={() => setSelectedEmployeeDetail(null)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
+        <Modal
+          isOpen={Boolean(selectedEmployeeDetail)}
+          onClose={() => setSelectedEmployeeDetail(null)}
+          titleId="employee-detail-modal-title"
+          className={`${MODAL_PANEL} max-w-lg`}
+        >
+          <ModalHeader
+            title={selectedEmployeeDetail.nombre}
+            titleId="employee-detail-modal-title"
+            subtitle={`${selectedEmployeeDetail.area || 'Sin área'} · ${selectedEmployeeDetail.empresa || 'ITZ'}`}
+            icon={Laptop}
+            onClose={() => setSelectedEmployeeDetail(null)}
+          />
+
+          <div className="flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
+              <h4 className={MODAL_SECTION_TITLE}>Equipos asignados</h4>
+              <span className="font-mono text-xs tabular-nums text-stone-400">
+                {selectedEmployeeDetail.equipos_asignados?.length || 0}
+              </span>
             </div>
 
-            <h4 className="font-bold text-xs text-gray-700 uppercase tracking-wider">
-              Equipos Actualmente Asignados ({selectedEmployeeDetail.equipos_asignados?.length || 0})
-            </h4>
-
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {!selectedEmployeeDetail.equipos_asignados || selectedEmployeeDetail.equipos_asignados.length === 0 ? (
-                <p className="text-xs text-gray-500 text-center py-4">Este empleado no tiene equipos asignados actualmente.</p>
-              ) : (
-                selectedEmployeeDetail.equipos_asignados.map(eq => (
-                  <div key={eq.id} className="p-3 bg-amber-50/50 rounded-xl border border-amber-100 text-xs flex justify-between items-center">
-                    <div>
-                      <div className="font-mono font-bold text-amber-950">{eq.hostname || 'SIN HOSTNAME'}</div>
-                      <div className="text-gray-500 font-mono">S/N: {eq.serial} ({eq.marca} {eq.modelo})</div>
+            {!selectedEmployeeDetail.equipos_asignados || selectedEmployeeDetail.equipos_asignados.length === 0 ? (
+              <p className="py-6 text-center text-xs text-stone-500 dark:text-neutral-400">
+                Este empleado no tiene equipos asignados actualmente.
+              </p>
+            ) : (
+              <div className="max-h-72 divide-y divide-stone-100 overflow-y-auto dark:divide-neutral-800/80">
+                {selectedEmployeeDetail.equipos_asignados.map(eq => (
+                  <div key={eq.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="truncate font-mono font-semibold text-stone-950 dark:text-white">
+                        {eq.hostname || 'SIN HOSTNAME'}
+                      </div>
+                      <div className="truncate font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                        S/N: {eq.serial} ({eq.marca} {eq.modelo})
+                      </div>
                     </div>
-                    <span className="px-2 py-0.5 bg-amber-100 text-amber-950 font-bold rounded text-[10px]">
+                    <span className="shrink-0 font-medium text-emerald-700 dark:text-emerald-400">
                       {eq.estado_nombre || 'Asignado'}
                     </span>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-            <button
-              onClick={() => setSelectedEmployeeDetail(null)}
-              className="w-full py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-xl text-xs"
-            >
+          <ModalFooter>
+            <button type="button" onClick={() => setSelectedEmployeeDetail(null)} className={MODAL_BTN_SECONDARY}>
               Cerrar
             </button>
-          </div>
-        </div>
+          </ModalFooter>
+        </Modal>
       )}
 
       {pinResult && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-          <div className="max-w-sm w-full bg-white rounded-2xl p-6 shadow-2xl text-center space-y-4">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center"><KeyRound className="w-6 h-6" /></div>
-            <div><h3 className="text-lg font-bold text-gray-900">PIN de Mesa de Ayuda</h3><p className="text-xs text-gray-500 mt-1">Entrega este código a <strong>{pinResult.employee}</strong>. Sólo se muestra ahora.</p></div>
-            <div className="font-mono text-3xl font-black tracking-[0.3em] bg-slate-100 border border-slate-200 rounded-xl py-3 pl-[0.3em]">{pinResult.pin}</div>
-            <div className="flex gap-2"><button onClick={copyPin} className="flex-1 py-2.5 bg-amber-50 text-amber-800 font-bold rounded-xl text-sm flex justify-center items-center gap-1"><Copy className="w-4 h-4" />Copiar</button><button onClick={() => setPinResult(null)} className="flex-1 py-2.5 bg-[#1c1917] text-white font-bold rounded-xl text-sm">Listo</button></div>
+        <Modal
+          isOpen={Boolean(pinResult)}
+          onClose={() => setPinResult(null)}
+          titleId="employee-pin-modal-title"
+          className={`${MODAL_PANEL} max-w-sm`}
+        >
+          <ModalHeader
+            title="PIN de Mesa de Ayuda"
+            titleId="employee-pin-modal-title"
+            subtitle="Solo se muestra una vez"
+            icon={KeyRound}
+            onClose={() => setPinResult(null)}
+          />
+
+          <div className="space-y-4 p-5 text-center">
+            <p className="text-xs text-stone-600 dark:text-neutral-400">
+              Entrega este código a <strong className="font-semibold text-stone-950 dark:text-white">{pinResult.employee}</strong>.
+            </p>
+            <div className="rounded-md border border-stone-200 bg-[#FAFAF8] py-3.5 pl-[0.3em] font-mono text-3xl font-semibold tracking-[0.3em] text-stone-950 dark:border-neutral-800 dark:bg-[#111113] dark:text-[#FEC926]">
+              {pinResult.pin}
+            </div>
           </div>
-        </div>
+
+          <ModalFooter>
+            <button type="button" onClick={copyPin} className={MODAL_BTN_SECONDARY}>
+              <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Copiar</span>
+            </button>
+            <button type="button" onClick={() => setPinResult(null)} className={MODAL_BTN_DARK}>
+              Listo
+            </button>
+          </ModalFooter>
+        </Modal>
       )}
 
       <EmployeeImportModal

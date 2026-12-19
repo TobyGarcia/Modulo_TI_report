@@ -16,7 +16,17 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
-import Modal from './ui/Modal';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
 import { getAuthToken } from '../utils/authStorage';
 
@@ -582,38 +592,22 @@ export default function MaintenanceReportModal({
       isOpen={isOpen}
       onClose={handleClose}
       titleId="maintenance-report-modal-title"
-      overlayClassName="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/60 backdrop-blur-sm overflow-y-auto animate-fade-in"
-      className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full my-auto overflow-hidden border border-gray-100 max-h-[92vh] flex flex-col"
+      className={`${MODAL_PANEL} max-w-2xl`}
     >
-      {/* Encabezado SGI R2PTI1 */}
-      <div className="bg-gradient-to-r from-black via-neutral-900 to-black p-4 text-white flex justify-between items-center shrink-0">
-        <div className="flex items-center space-x-2.5 min-w-0">
-          <FileCheck className="w-5 h-5 shrink-0 text-amber-300" />
-          <div className="min-w-0">
-            <h2 id="maintenance-report-modal-title" className="font-bold text-base truncate">
-              Reporte de Mantenimiento (SGI R2PTI1)
-            </h2>
-            <p className="text-[11px] text-amber-200 truncate">
-              Sistema de Gestión Integral • Versión 02
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={handleClose}
-          aria-label="Cerrar"
-          className="p-1.5 hover:bg-white/20 rounded-lg text-white/80 hover:text-white transition-colors shrink-0"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+      <ModalHeader
+        title="Reporte de mantenimiento (SGI R2PTI1)"
+        titleId="maintenance-report-modal-title"
+        subtitle="Sistema de Gestión Integral · Versión 02"
+        icon={FileCheck}
+        onClose={handleClose}
+      />
 
-      {/* Stepper Visual del Wizard */}
+      {/* Stepper plano con subrayado (sin pastillas ni cajas anidadas) */}
       <nav
         aria-label="Progreso del reporte de mantenimiento"
-        className="bg-slate-50 border-b border-slate-200 px-3 sm:px-6 py-3 shrink-0"
+        className="shrink-0 border-b border-stone-200 bg-[#FAFAF8] px-3 sm:px-6 dark:border-neutral-800 dark:bg-[#111113]"
       >
-        <ol className="grid grid-cols-4 gap-1.5 sm:gap-3">
+        <ol className="grid grid-cols-4">
           {WIZARD_STEPS.map((step, index) => {
             const isActive = index === currentStep;
             const isCompleted = index < currentStep;
@@ -626,40 +620,31 @@ export default function MaintenanceReportModal({
                   onClick={() => isClickable && goToStep(index)}
                   disabled={!isClickable}
                   aria-current={isActive ? 'step' : undefined}
-                  className={`w-full flex flex-col sm:flex-row items-center sm:items-center gap-1.5 p-2 rounded-xl border text-left transition-all ${
+                  className={`relative flex w-full items-center justify-center gap-1.5 py-3 text-xs transition-colors ${
                     isActive
-                      ? 'bg-white border-amber-600 shadow-sm ring-1 ring-amber-600/20'
+                      ? 'font-semibold text-stone-950 dark:text-white'
                       : isCompleted
-                        ? 'bg-amber-50/70 border-amber-200 hover:bg-amber-50 cursor-pointer'
+                        ? 'cursor-pointer font-medium text-stone-700 hover:text-stone-950 dark:text-neutral-300 dark:hover:text-white'
                         : isClickable
-                          ? 'bg-white/70 border-slate-200 hover:border-amber-300 cursor-pointer'
-                          : 'bg-slate-100/60 border-slate-200/70 opacity-60 cursor-not-allowed'
+                          ? 'cursor-pointer font-normal text-stone-500 hover:text-stone-800 dark:text-neutral-400 dark:hover:text-neutral-200'
+                          : 'cursor-not-allowed font-normal text-stone-400 opacity-60 dark:text-neutral-600'
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold ${
                       isActive
-                        ? 'bg-[#1c1917] text-white'
+                        ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
                         : isCompleted
-                          ? 'bg-amber-800 text-white'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-600 text-white'
+                          : 'border border-stone-300 text-stone-500 dark:border-neutral-700 dark:text-neutral-500'
                     }`}
                   >
-                    {isCompleted ? <Check className="w-3.5 h-3.5" /> : index + 1}
+                    {isCompleted ? <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" /> : index + 1}
                   </span>
-                  <div className="min-w-0 text-center sm:text-left">
-                    <span
-                      className={`block text-[11px] font-bold truncate ${
-                        isActive
-                          ? 'text-amber-950'
-                          : isCompleted
-                            ? 'text-amber-950'
-                            : 'text-slate-600'
-                      }`}
-                    >
-                      {step.shortTitle}
-                    </span>
-                  </div>
+                  <span className="truncate">{step.shortTitle}</span>
+                  {isActive && (
+                    <span className="absolute inset-x-1 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                  )}
                 </button>
               </li>
             );
@@ -668,64 +653,62 @@ export default function MaintenanceReportModal({
       </nav>
 
       {/* Formulario Wizard */}
-      <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
-        {/* Cuerpo con Scroll */}
-        <div ref={bodyScrollRef} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-          {/* Título accesible del paso actual (objetivo de foco al cambiar de paso) */}
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div ref={bodyScrollRef} className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+          <div className="flex items-baseline justify-between gap-2 border-b border-stone-200 pb-3 dark:border-neutral-800">
             <h3
               ref={stepHeadingRef}
               tabIndex={-1}
-              className="text-sm sm:text-base font-bold text-slate-900 outline-none"
+              className="text-sm font-semibold tracking-tight text-stone-950 outline-none sm:text-base dark:text-white"
             >
-              Paso {currentStep + 1}: {activeStepMeta.title}
+              {activeStepMeta.title}
             </h3>
-            <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-100 px-2.5 py-0.5 rounded-full shrink-0">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-stone-400 dark:text-neutral-500">
               {currentStep + 1} / {WIZARD_STEPS.length}
             </span>
           </div>
 
-          {/* Alerta inline de validación del paso */}
           {stepError && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs"
+              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300"
             >
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-              <span className="font-medium">{stepError}</span>
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{stepError}</span>
             </div>
           )}
 
           {/* PASO 1: DATOS GENERALES */}
           {currentStep === 0 && (
-            <div className="space-y-4">
-              {/* Selector de Equipo de la Base de Datos con Búsqueda */}
+            <div className="space-y-5">
               {equiposList.length > 0 && (
-                <div className="space-y-2 border-b border-slate-100 pb-4">
-                  <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider">
-                    Seleccionar Equipo de la Base de Datos
-                  </label>
+                <div className="space-y-2.5 border-b border-stone-200 pb-5 dark:border-neutral-800">
+                  <label className={MODAL_LABEL}>Seleccionar equipo</label>
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-2.5" />
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                     <input
                       type="text"
-                      placeholder="Filtrar por Hostname, Serial, Personal, Área, Marca..."
+                      placeholder="Filtrar por hostname, serial, personal, área o marca..."
                       value={eqSearchFilter}
                       onChange={handleSearchFilterChange}
-                      className="w-full text-xs pl-8 pr-3 py-2 rounded-lg border border-gray-300 bg-gray-50 focus:bg-white focus:ring-2 focus:ring-amber-600"
+                      className={`${MODAL_FIELD} pl-9`}
                     />
                   </div>
                   <select
                     value={selectedEq?.id || ''}
                     onChange={handleSelectEquipment}
-                    className="w-full text-xs p-2.5 rounded-xl border border-amber-200 bg-amber-50/50 font-medium focus:ring-2 focus:ring-amber-600"
+                    className={MODAL_FIELD}
                   >
                     {filteredEquipments.length === 0 ? (
                       <option value="">No se encontraron equipos con esa búsqueda</option>
                     ) : (
                       filteredEquipments.map((eq) => (
                         <option key={eq.id} value={eq.id}>
-                          [{eq.hostname || 'SIN HOSTNAME'}] - Serial: {eq.serial} ({eq.marca} {eq.modelo}) - Asignado: {eq.personal_asignado || 'N/A'}
+                          [{eq.hostname || 'SIN HOSTNAME'}] · Serie: {eq.serial} ({eq.marca} {eq.modelo}) · {eq.personal_asignado || 'N/A'}
                         </option>
                       ))
                     )}
@@ -733,38 +716,37 @@ export default function MaintenanceReportModal({
                 </div>
               )}
 
-              {/* Ficha Resumen del Equipo Seleccionado */}
+              {/* Ficha plana del equipo seleccionado */}
               {selectedEq && (
-                <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 text-xs space-y-1.5">
-                  <div className="flex flex-wrap justify-between items-center gap-2 font-bold text-gray-900 border-b border-slate-200 pb-1.5">
-                    <span className="flex items-center space-x-1.5">
-                      <Laptop className="w-4 h-4 text-amber-800" />
-                      <span>{selectedEq.hostname || 'SIN HOSTNAME'}</span>
+                <div className="space-y-2.5 border-y border-stone-200 py-3.5 dark:border-neutral-800">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-stone-950 dark:text-white">
+                      <Laptop className="h-4 w-4 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="font-mono">{selectedEq.hostname || 'SIN HOSTNAME'}</span>
                     </span>
-                    <span className="font-mono text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-100">
-                      Serial: {selectedEq.serial}
+                    <span className="font-mono text-xs text-stone-500 dark:text-neutral-400">
+                      S/N: {selectedEq.serial || 'N/A'}
                     </span>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-gray-600">
-                    <div><span className="font-semibold text-gray-800">Marca/Modelo:</span> {selectedEq.marca} {selectedEq.modelo}</div>
-                    <div><span className="font-semibold text-gray-800">SO:</span> {selectedEq.so || 'N/A'}</div>
-                    <div><span className="font-semibold text-gray-800">Responsable:</span> {selectedEq.personal_asignado || selectedEq.empleado_nombre || 'No asignado'}</div>
-                    <div><span className="font-semibold text-gray-800">Área:</span> {selectedEq.area || 'N/A'}</div>
-                  </div>
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-xs text-stone-600 sm:grid-cols-2 dark:text-neutral-400">
+                    <div><span className="text-stone-400">Marca/Modelo:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{[selectedEq.marca, selectedEq.modelo].filter(Boolean).join(' ') || 'N/A'}</strong></div>
+                    <div><span className="text-stone-400">SO:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{selectedEq.so || 'N/A'}</strong></div>
+                    <div><span className="text-stone-400">Responsable:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{selectedEq.personal_asignado || selectedEq.empleado_nombre || 'No asignado'}</strong></div>
+                    <div><span className="text-stone-400">Área:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{selectedEq.area || 'N/A'}</strong></div>
+                  </dl>
                 </div>
               )}
 
-              {/* Configuración Mantenimiento */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="wizard-tipo-mantenimiento" className="block text-xs font-semibold text-gray-700 mb-1">
-                    Tipo Mantenimiento
+                  <label htmlFor="wizard-tipo-mantenimiento" className={MODAL_LABEL}>
+                    Tipo de mantenimiento
                   </label>
                   <select
                     id="wizard-tipo-mantenimiento"
                     value={formData.tipo_mantenimiento}
                     onChange={(e) => { updateFormField('tipo_mantenimiento', e.target.value); updateFormField('receta_version_id', null); }}
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600 bg-white"
+                    className={MODAL_FIELD}
                   >
                     <option value="preventivo">Preventivo</option>
                     <option value="correctivo">Correctivo</option>
@@ -772,8 +754,8 @@ export default function MaintenanceReportModal({
                 </div>
 
                 <div>
-                  <label htmlFor="wizard-area-responsable" className="block text-xs font-semibold text-gray-700 mb-1">
-                    Área del Responsable
+                  <label htmlFor="wizard-area-responsable" className={MODAL_LABEL}>
+                    Área del responsable
                   </label>
                   <input
                     id="wizard-area-responsable"
@@ -781,16 +763,15 @@ export default function MaintenanceReportModal({
                     value={formData.area_responsable}
                     onChange={(e) => updateFormField('area_responsable', e.target.value)}
                     placeholder="Ej. Procura, Sistemas..."
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                    className={MODAL_FIELD}
                   />
                 </div>
               </div>
 
-              {/* Datos del Personal y Técnico */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="wizard-empleado-responsable" className="block text-xs font-semibold text-gray-700 mb-1">
-                    Empleado / Responsable del Equipo
+                  <label htmlFor="wizard-empleado-responsable" className={MODAL_LABEL}>
+                    Empleado / Responsable del equipo
                   </label>
                   <input
                     id="wizard-empleado-responsable"
@@ -798,13 +779,13 @@ export default function MaintenanceReportModal({
                     value={formData.empleado_responsable}
                     onChange={(e) => updateFormField('empleado_responsable', e.target.value)}
                     placeholder="Nombre del usuario que utiliza el equipo"
-                    className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                    className={MODAL_FIELD}
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="wizard-tecnico-nombre" className="block text-xs font-semibold text-gray-700 mb-1">
+                    <label htmlFor="wizard-tecnico-nombre" className={MODAL_LABEL}>
                       Técnico TI
                     </label>
                     <input
@@ -813,11 +794,11 @@ export default function MaintenanceReportModal({
                       value={formData.tecnico_nombre}
                       onChange={(e) => updateFormField('tecnico_nombre', e.target.value)}
                       placeholder="Nombre técnico"
-                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                      className={MODAL_FIELD}
                     />
                   </div>
                   <div>
-                    <label htmlFor="wizard-tecnico-no-empleado" className="block text-xs font-semibold text-gray-700 mb-1">
+                    <label htmlFor="wizard-tecnico-no-empleado" className={MODAL_LABEL}>
                       No. Empleado TI
                     </label>
                     <input
@@ -826,7 +807,7 @@ export default function MaintenanceReportModal({
                       value={formData.tecnico_no_empleado}
                       onChange={(e) => updateFormField('tecnico_no_empleado', e.target.value)}
                       placeholder="Ej: TI-01"
-                      className="w-full text-xs p-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-amber-600"
+                      className={MODAL_FIELD}
                     />
                   </div>
                 </div>
@@ -836,95 +817,90 @@ export default function MaintenanceReportModal({
 
           {/* PASO 2: CHECKLIST OPERATIVO Y FÍSICO */}
           {currentStep === 1 && (
-            <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-4">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">
-                  Checklist de Estado Físico y Operativo
-                </span>
+                <span className={MODAL_SECTION_TITLE}>Estado operativo</span>
                 <button
                   type="button"
                   onClick={handleMarkAllChecklistOk}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 transition-colors"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
                   <span>Marcar todo OK</span>
                 </button>
               </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-gray-700">Estado operativo</p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {OPERATIVE_CHECKLIST_ITEMS.map(({ key, label }) => (
-                    <label key={key} className="text-[11px] font-semibold text-gray-600 space-y-1 block">
-                      <span>{label}</span>
-                      <select
-                        value={formData.checklist_estado?.[key] || ''}
-                        onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [key]: e.target.value })}
-                        className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
-                      >
-                        <option value="">Sin evaluar</option>
-                        <option>OK</option>
-                        <option>Regular</option>
-                        <option>Requiere reemplazo</option>
-                        <option>No aplica</option>
-                      </select>
-                    </label>
-                  ))}
-                </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {OPERATIVE_CHECKLIST_ITEMS.map(({ key, label }) => (
+                  <label key={key} className="block">
+                    <span className={MODAL_LABEL}>{label}</span>
+                    <select
+                      value={formData.checklist_estado?.[key] || ''}
+                      onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [key]: e.target.value })}
+                      className={MODAL_FIELD}
+                    >
+                      <option value="">Sin evaluar</option>
+                      <option>OK</option>
+                      <option>Regular</option>
+                      <option>Requiere reemplazo</option>
+                      <option>No aplica</option>
+                    </select>
+                  </label>
+                ))}
               </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-gray-700">Observaciones de componentes</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <p className={MODAL_SECTION_TITLE}>Observaciones de componentes</p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Procesador</label>
+                    <label className={MODAL_LABEL}>Procesador</label>
                     <input
                       type="text"
                       value={formData.obs_procesador}
                       onChange={(e) => updateFormField('obs_procesador', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className={MODAL_FIELD}
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Memoria RAM</label>
+                    <label className={MODAL_LABEL}>Memoria RAM</label>
                     <input
                       type="text"
                       value={formData.obs_ram}
                       onChange={(e) => updateFormField('obs_ram', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className={MODAL_FIELD}
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Almacenamiento</label>
+                    <label className={MODAL_LABEL}>Almacenamiento</label>
                     <input
                       type="text"
                       value={formData.obs_storage}
                       onChange={(e) => updateFormField('obs_storage', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className={MODAL_FIELD}
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-600 mb-0.5">Cargador / Adaptador</label>
+                    <label className={MODAL_LABEL}>Cargador / Adaptador</label>
                     <input
                       type="text"
                       value={formData.obs_cargador}
                       onChange={(e) => updateFormField('obs_cargador', e.target.value)}
-                      className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                      className={MODAL_FIELD}
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="space-y-2 pt-1 border-t border-slate-200">
-                <p className="text-xs font-semibold text-gray-700">Estado físico</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <p className={MODAL_SECTION_TITLE}>Estado físico</p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                   {PHYSICAL_CHECKLIST_ITEMS.map(label => (
-                    <label key={label} className="text-[11px] font-semibold text-gray-600 space-y-1 block">
-                      <span>{label}</span>
+                    <label key={label} className="block">
+                      <span className={MODAL_LABEL}>{label}</span>
                       <select
                         value={formData.checklist_estado?.[label] || ''}
                         onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, [label]: e.target.value })}
-                        className="w-full text-xs p-2 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                        className={MODAL_FIELD}
                       >
                         <option value="">Sin evaluar</option>
                         <option>OK</option>
@@ -937,14 +913,14 @@ export default function MaintenanceReportModal({
                 </div>
               </div>
 
-              <label className="block text-[11px] font-semibold text-gray-700 space-y-1">
-                <span>Observaciones del estado físico</span>
+              <label className="block">
+                <span className={MODAL_LABEL}>Observaciones del estado físico</span>
                 <textarea
-                  rows="3"
+                  rows={3}
                   value={formData.checklist_estado?.observaciones_fisicas || ''}
                   onChange={e => updateFormField('checklist_estado', { ...formData.checklist_estado, observaciones_fisicas: e.target.value })}
                   placeholder="Ej. tecla floja, pantalla rayada o golpe en la carcasa"
-                  className="w-full text-xs p-2.5 rounded-lg border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
+                  className={`${MODAL_FIELD} resize-y`}
                 />
               </label>
             </div>
@@ -952,53 +928,56 @@ export default function MaintenanceReportModal({
 
           {/* PASO 3: TRABAJO E INSUMOS */}
           {currentStep === 2 && (
-            <div className="space-y-4 bg-amber-50/40 p-4 rounded-xl border border-amber-100">
-              <div>
-                <label htmlFor="wizard-work-preset" className="block text-xs font-bold text-amber-950 mb-1">
-                  Seleccionar Plantilla / Tipo de Trabajo SGI
-                </label>
-                <select
-                  id="wizard-work-preset"
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    const preset = WORK_TYPES_PRESETS.find(p => p.id === selectedId);
-                    if (preset && preset.id !== 'otros') {
-                      updateFormField('trabajo_realizado', preset.acciones);
-                    }
-                  }}
-                  className="w-full text-xs p-2.5 rounded-xl border border-amber-300 font-bold bg-white text-amber-950 focus:ring-2 focus:ring-amber-600 outline-none"
-                >
-                  <option value="">-- Seleccionar Tipo de Trabajo (Auto-llenar Acciones y Material) --</option>
-                  {WORK_TYPES_PRESETS.map(preset => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="wizard-work-preset" className={MODAL_LABEL}>
+                    Plantilla / Tipo de trabajo SGI
+                  </label>
+                  <select
+                    id="wizard-work-preset"
+                    onChange={(e) => {
+                      const selectedId = e.target.value;
+                      const preset = WORK_TYPES_PRESETS.find(p => p.id === selectedId);
+                      if (preset && preset.id !== 'otros') {
+                        updateFormField('trabajo_realizado', preset.acciones);
+                      }
+                    }}
+                    className={MODAL_FIELD}
+                  >
+                    <option value="">Selecciona para auto-llenar</option>
+                    {WORK_TYPES_PRESETS.map(preset => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className={MODAL_LABEL} htmlFor="centro-stock-reporte">
+                    Almacén de insumos (base del equipo)
+                  </label>
+                  <select
+                    id="centro-stock-reporte"
+                    value={formData.centro_stock_id || ''}
+                    disabled
+                    className={MODAL_FIELD}
+                  >
+                    <option value="">Base no identificada (Perú o YL)</option>
+                    <option value="PERU">Base Perú</option>
+                    <option value="YL">Base YL</option>
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-amber-900 mb-1" htmlFor="centro-stock-reporte">
-                  Almacén de insumos según la base del equipo
-                </label>
-                <select
-                  id="centro-stock-reporte"
-                  value={formData.centro_stock_id || ''}
-                  disabled
-                  className="w-full text-xs p-2.5 rounded-xl border border-amber-300 bg-white/80 text-gray-700"
-                >
-                  <option value="">Base no identificada: asigna Perú o YL al equipo</option>
-                  <option value="PERU">Base Perú</option>
-                  <option value="YL">Base YL</option>
-                </select>
-              </div>
-
-              {/* Cargar Receta de Mantenimiento & Descuento de Almacén */}
               {catalogRecetas.length > 0 && (
                 <div>
-                  <label htmlFor="wizard-receta-select" className="flex items-center gap-1.5 text-xs font-bold text-amber-900 mb-1">
-                    <Package className="w-4 h-4" />
-                    <span>Cargar Receta de Insumos de Almacén:</span>
+                  <label htmlFor="wizard-receta-select" className={MODAL_LABEL}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Package className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Cargar receta de insumos de almacén</span>
+                    </span>
                   </label>
                   <select
                     id="wizard-receta-select"
@@ -1020,24 +999,22 @@ export default function MaintenanceReportModal({
                         updateFormField('material_utilizado', textoMateriales);
                       }
                     }}
-                    className="w-full text-xs p-2.5 rounded-xl border border-amber-300 font-bold bg-amber-50/60 text-amber-950 focus:ring-2 focus:ring-amber-500 outline-none"
+                    className={MODAL_FIELD}
                   >
-                    <option value="">-- Cargar Receta Predefinida de Insumos --</option>
+                    <option value="">Seleccionar receta predefinida</option>
                     {catalogRecetas.map(rec => (
                       <option key={rec.id} value={rec.id}>
-                        {rec.nombre} ({rec.tipo_mantenimiento}) - {rec.insumos?.length || 0} insumos
+                        {rec.nombre} ({rec.tipo_mantenimiento}) · {rec.insumos?.length || 0} insumos
                       </option>
                     ))}
                   </select>
                 </div>
               )}
 
-              {/* Captura Detallada de Insumos Consumidos */}
-              <div className="space-y-2 border-t border-amber-200 pt-3">
+              {/* Consumo de Insumos */}
+              <div className="space-y-2.5 border-t border-stone-200 pt-4 dark:border-neutral-800">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-gray-800 uppercase tracking-wider font-mono">
-                    Consumo de Insumos para Descuento de Stock:
-                  </label>
+                  <span className={MODAL_SECTION_TITLE}>Consumo de insumos</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1046,22 +1023,22 @@ export default function MaintenanceReportModal({
                       const current = formData.insumos_usados || [];
                       updateFormField('insumos_usados', [...current, { insumo_id: firstId, cantidad: 1 }]);
                     }}
-                    className="px-2.5 py-1 bg-brand-yellow-medium hover:bg-brand-ochre hover:text-white text-black font-bold text-[11px] rounded-lg transition shadow-sm"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#FEC926] px-3 py-1.5 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515]"
                   >
-                    + Agregar Insumo
+                    <span>+ Agregar insumo</span>
                   </button>
                 </div>
 
                 {(formData.insumos_usados || []).length === 0 ? (
-                  <p className="text-[11px] text-gray-500 italic bg-white p-2.5 rounded-lg border border-gray-200">
-                    Sin insumos del catálogo asociados. Puedes seleccionar una receta arriba o hacer clic en "+ Agregar Insumo".
+                  <p className="py-2 text-xs text-stone-500 dark:text-neutral-400">
+                    Sin insumos asociados. Puedes seleccionar una receta arriba o agregar insumos manualmente.
                   </p>
                 ) : (
                   <div className="space-y-2">
                     {(formData.insumos_usados || []).map((item, idx) => {
                       const insumoObj = catalogInsumos.find(i => i.id === parseInt(item.insumo_id, 10));
                       return (
-                        <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-white p-2 rounded-lg border border-amber-200 min-w-0">
+                        <div key={idx} className="flex min-w-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                           <select
                             value={item.insumo_id}
                             onChange={(e) => {
@@ -1069,16 +1046,16 @@ export default function MaintenanceReportModal({
                               newInsumos[idx].insumo_id = parseInt(e.target.value, 10);
                               updateFormField('insumos_usados', newInsumos);
                             }}
-                            className="w-full sm:w-auto sm:flex-1 min-w-0 text-xs p-1.5 rounded-lg border border-gray-300 font-medium"
+                            className={`${MODAL_FIELD} min-w-0 flex-1`}
                           >
                             {catalogInsumos.map(ins => (
                               <option key={ins.id} value={ins.id}>
-                                {ins.nombre} ({ins.codigo}) - Stock: {parseFloat(ins.stock_actual)} {ins.unidad_medida}
+                                {ins.nombre} ({ins.codigo}) · Stock: {parseFloat(ins.stock_actual)} {ins.unidad_medida}
                               </option>
                             ))}
                           </select>
 
-                          <div className="w-28 flex items-center space-x-1">
+                          <div className="flex w-28 items-center gap-1.5">
                             <input
                               type="number"
                               step="0.01"
@@ -1089,9 +1066,9 @@ export default function MaintenanceReportModal({
                                 newInsumos[idx].cantidad = parseFloat(e.target.value) || 0;
                                 updateFormField('insumos_usados', newInsumos);
                               }}
-                              className="w-full text-xs p-1.5 rounded-lg border border-gray-300 font-mono font-bold text-center"
+                              className={`${MODAL_FIELD} text-center font-mono`}
                             />
-                            <span className="text-[10px] text-gray-600 font-mono">
+                            <span className="shrink-0 font-mono text-[11px] text-stone-500 dark:text-neutral-400">
                               {insumoObj?.unidad_medida || 'Pza'}
                             </span>
                           </div>
@@ -1103,9 +1080,9 @@ export default function MaintenanceReportModal({
                               updateFormField('insumos_usados', newInsumos);
                             }}
                             aria-label="Quitar insumo"
-                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-md font-bold transition-colors"
+                            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/30"
                           >
-                            −
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                           </button>
                         </div>
                       );
@@ -1114,102 +1091,104 @@ export default function MaintenanceReportModal({
                 )}
               </div>
 
-              <div>
-                <label htmlFor="wizard-trabajo-realizado" className="block text-xs font-semibold text-gray-700 mb-1">
-                  Acciones / Trabajo Realizado <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  id="wizard-trabajo-realizado"
-                  rows="4"
-                  required
-                  value={formData.trabajo_realizado}
-                  onChange={(e) => updateFormField('trabajo_realizado', e.target.value)}
-                  placeholder="Detalle las acciones realizadas: limpieza física, depuración de sistema, cambio de piezas, formateo, etc."
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600 font-mono"
-                />
-              </div>
+              <div className="space-y-4 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <div>
+                  <label htmlFor="wizard-trabajo-realizado" className={MODAL_LABEL}>
+                    Acciones / Trabajo realizado *
+                  </label>
+                  <textarea
+                    id="wizard-trabajo-realizado"
+                    rows={4}
+                    required
+                    value={formData.trabajo_realizado}
+                    onChange={(e) => updateFormField('trabajo_realizado', e.target.value)}
+                    placeholder="Detalla las acciones realizadas: limpieza física, depuración de sistema, cambio de piezas..."
+                    className={`${MODAL_FIELD} resize-y font-mono text-xs`}
+                  />
+                </div>
 
-              <div>
-                <label htmlFor="wizard-material-utilizado" className="block text-xs font-semibold text-gray-700 mb-1">
-                  Material Utilizado / Repuestos
-                </label>
-                <input
-                  id="wizard-material-utilizado"
-                  type="text"
-                  value={formData.material_utilizado}
-                  readOnly
-                  placeholder="Ej: Alcohol Isopropílico, Pasta térmica, toallitas húmedas, hisopos..."
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white/80 focus:ring-2 focus:ring-amber-600 font-mono text-gray-700"
-                />
-              </div>
+                <div>
+                  <label htmlFor="wizard-material-utilizado" className={MODAL_LABEL}>
+                    Material utilizado / Repuestos
+                  </label>
+                  <input
+                    id="wizard-material-utilizado"
+                    type="text"
+                    value={formData.material_utilizado}
+                    readOnly
+                    placeholder="Se completa automáticamente con los insumos registrados"
+                    className={`${MODAL_FIELD} bg-stone-50 font-mono text-xs text-stone-600 dark:bg-neutral-900 dark:text-neutral-400`}
+                  />
+                </div>
 
-              <div>
-                <label htmlFor="wizard-observaciones-generales" className="block text-xs font-semibold text-gray-700 mb-1">
-                  Observaciones Generales
-                </label>
-                <input
-                  id="wizard-observaciones-generales"
-                  type="text"
-                  value={formData.observaciones_equipo}
-                  onChange={(e) => updateFormField('observaciones_equipo', e.target.value)}
-                  placeholder="Observaciones adicionales sobre el estado del equipo"
-                  className="w-full text-xs p-2.5 rounded-xl border border-gray-300 bg-white focus:ring-2 focus:ring-amber-600"
-                />
+                <div>
+                  <label htmlFor="wizard-observaciones-generales" className={MODAL_LABEL}>
+                    Observaciones generales
+                  </label>
+                  <input
+                    id="wizard-observaciones-generales"
+                    type="text"
+                    value={formData.observaciones_equipo}
+                    onChange={(e) => updateFormField('observaciones_equipo', e.target.value)}
+                    placeholder="Observaciones adicionales sobre el estado del equipo"
+                    className={MODAL_FIELD}
+                  />
+                </div>
               </div>
             </div>
           )}
 
           {/* PASO 4: EVIDENCIAS, FIRMAS Y RESUMEN */}
           {currentStep === 3 && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* Fotos de Evidencia */}
-              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/70 space-y-3">
-                <div className="flex flex-wrap justify-between items-center gap-2">
-                  <span className="text-xs font-bold text-gray-700 flex items-center space-x-1.5">
-                    <Camera className="w-4 h-4 text-amber-800" />
-                    <span>Imágenes de Prueba / Evidencias ({formData.imagenes_evidencia.length})</span>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-800 dark:text-neutral-200">
+                    <Camera className="h-4 w-4 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Evidencias fotográficas ({formData.imagenes_evidencia.length})</span>
                   </span>
 
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => cameraInputRef.current?.click()}
-                      className="text-xs font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] px-3 py-1.5 rounded-lg border border-amber-600 flex items-center space-x-1 shadow-sm transition-colors"
+                      className={MODAL_BTN_DARK}
                     >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>Tomar Foto (Cámara)</span>
+                      <Camera className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Tomar foto</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => galleryInputRef.current?.click()}
-                      className="text-xs font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200 flex items-center space-x-1 transition-colors"
+                      className={MODAL_BTN_SECONDARY}
                     >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>Galería / Archivos</span>
+                      <Upload className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Galería</span>
                     </button>
                   </div>
                 </div>
 
                 {uploadingImage && (
-                  <p className="text-[11px] text-amber-800 animate-pulse font-medium">
-                    Procesando y optimizando imagen de evidencia...
+                  <p className="animate-pulse text-xs font-medium text-stone-500 dark:text-neutral-400">
+                    Procesando y optimizando imagen de evidencia…
                   </p>
                 )}
 
                 {formData.imagenes_evidencia.length > 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 pt-1">
+                  <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
                     {formData.imagenes_evidencia.map((imgSrc, idx) => (
-                      <div key={idx} className="relative group rounded-lg overflow-hidden border bg-white aspect-square">
-                        <img src={imgSrc} alt={`Evidencia ${idx + 1}`} className="w-full h-full object-cover" />
+                      <div key={idx} className="group relative aspect-square overflow-hidden rounded-md border border-stone-300 bg-black dark:border-neutral-700">
+                        <img src={imgSrc} alt={`Evidencia ${idx + 1}`} className="h-full w-full object-cover" />
                         <button
                           type="button"
                           onClick={() => removeImage(idx)}
                           aria-label={`Eliminar evidencia ${idx + 1}`}
-                          className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-full opacity-90 hover:opacity-100 transition-opacity shadow-sm"
+                          className="absolute right-1 top-1 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/75 text-white transition-colors hover:bg-red-600"
                           title="Eliminar foto"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          <Trash2 className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                         </button>
                       </div>
                     ))}
@@ -1217,129 +1196,106 @@ export default function MaintenanceReportModal({
                 )}
               </div>
 
-              {/* Opción de Ciclo Automático a 6 Meses */}
-              <div className="bg-amber-50/80 rounded-xl p-3.5 border border-amber-200 text-xs space-y-1.5">
-                <label className="flex items-start space-x-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formData.auto_programar_siguiente ?? true}
-                    onChange={(e) => updateFormField('auto_programar_siguiente', e.target.checked)}
-                    className="mt-0.5 w-4 h-4 text-amber-800 rounded focus:ring-amber-600 border-gray-300"
-                  />
-                  <div>
-                    <span className="font-bold text-amber-950 block">
+              {/* Interruptor de ciclo automático a 6 meses */}
+              <div className="border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <label className="flex cursor-pointer items-start gap-3 select-none">
+                  <span className="relative mt-0.5 inline-flex shrink-0 items-center">
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-checked={formData.auto_programar_siguiente ?? true}
+                      checked={formData.auto_programar_siguiente ?? true}
+                      onChange={(e) => updateFormField('auto_programar_siguiente', e.target.checked)}
+                      className="peer sr-only"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="h-5 w-10 rounded-full bg-stone-300 transition-colors duration-150 peer-checked:bg-[#FEC926] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#c68a1d] dark:bg-neutral-700"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-5 peer-checked:bg-neutral-950"
+                    />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-stone-900 dark:text-neutral-100">
                       Agendar automáticamente el siguiente ciclo a 6 meses
                     </span>
-                    <p className="text-amber-800 text-[11px] leading-relaxed">
-                      Calcula automáticamente la fecha del próximo mantenimiento preventivo (ajustado de Lunes a Sábado). La hora se marcará como <i>Pendiente</i> para asignación del coordinador.
-                    </p>
-                  </div>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-stone-500 dark:text-neutral-400">
+                      Calcula la fecha del próximo mantenimiento preventivo (lunes a sábado) con hora pendiente de asignación.
+                    </span>
+                  </span>
                 </label>
               </div>
 
-              {/* Firma Digital de Conformidad */}
-              <div className="space-y-3 pt-2 border-t border-slate-200">
-                <h4 className="text-xs font-bold text-gray-700 uppercase tracking-wider flex items-center space-x-1.5">
-                  <ShieldCheck className="w-4 h-4 text-amber-800" />
-                  <span>Firma Digital de Conformidad (SGI)</span>
+              {/* Firma Digital */}
+              <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <h4 className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+                  <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Firma digital de conformidad (SGI)</span>
                 </h4>
-
-                <div>
-                  <span className="block text-xs font-semibold text-gray-700 mb-1">
-                    Firma del Técnico de TI
-                  </span>
-                  <SignatureCanvas
-                    savedSignature={formData.firma_tecnico}
-                    onSave={(sigData) => updateFormField('firma_tecnico', sigData)}
-                  />
-                </div>
+                <SignatureCanvas
+                  label="Firma del Técnico de TI"
+                  savedSignature={formData.firma_tecnico}
+                  onSave={(sigData) => updateFormField('firma_tecnico', sigData)}
+                />
               </div>
 
-              {/* Resumen del Reporte antes de Guardar */}
-              <div className="bg-amber-50/60 border border-amber-200 rounded-xl p-3.5 text-xs space-y-1.5">
-                <p className="font-bold text-amber-950 uppercase tracking-wider text-[11px]">
-                  Resumen del Reporte
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-amber-900">
-                  <div>
-                    <span className="font-semibold">Equipo:</span> {selectedEq.hostname || selectedEq.serial}
-                  </div>
-                  <div>
-                    <span className="font-semibold">Tipo:</span>{' '}
-                    <span className="capitalize">{formData.tipo_mantenimiento}</span>
-                  </div>
-                  <div>
-                    <span className="font-semibold">Responsable:</span> {formData.empleado_responsable || 'N/A'}
-                  </div>
-                  <div>
-                    <span className="font-semibold">Técnico TI:</span> {formData.tecnico_nombre || 'N/A'}
-                  </div>
-                  <div>
-                    <span className="font-semibold">Insumos:</span> {(formData.insumos_usados || []).length} registrados
-                  </div>
-                  <div>
-                    <span className="font-semibold">Evidencias:</span> {formData.imagenes_evidencia.length} fotos •{' '}
-                    {formData.firma_tecnico ? 'Firmado' : 'Sin firma'}
-                  </div>
-                </div>
+              {/* Resumen plano antes de guardar */}
+              <div className="space-y-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
+                <p className={MODAL_SECTION_TITLE}>Resumen del reporte</p>
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-xs text-stone-600 sm:grid-cols-2 dark:text-neutral-400">
+                  <div><span className="text-stone-400">Equipo:</span> <strong className="font-mono font-medium text-stone-950 dark:text-white">{selectedEq.hostname || selectedEq.serial}</strong></div>
+                  <div><span className="text-stone-400">Tipo:</span> <strong className="font-medium capitalize text-stone-950 dark:text-white">{formData.tipo_mantenimiento}</strong></div>
+                  <div><span className="text-stone-400">Responsable:</span> <strong className="font-medium text-stone-950 dark:text-white">{formData.empleado_responsable || 'N/A'}</strong></div>
+                  <div><span className="text-stone-400">Técnico TI:</span> <strong className="font-medium text-stone-950 dark:text-white">{formData.tecnico_nombre || 'N/A'}</strong></div>
+                  <div><span className="text-stone-400">Insumos:</span> <strong className="font-medium tabular-nums text-stone-950 dark:text-white">{(formData.insumos_usados || []).length} registrados</strong></div>
+                  <div><span className="text-stone-400">Evidencias:</span> <strong className="font-medium text-stone-950 dark:text-white">{formData.imagenes_evidencia.length} fotos · {formData.firma_tecnico ? 'Firmado' : 'Sin firma'}</strong></div>
+                </dl>
               </div>
             </div>
           )}
         </div>
 
-        {/* Footer Fijo con Navegación del Wizard */}
-        <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleClose}
-              className="px-3.5 py-2 text-xs font-semibold text-gray-600 bg-white border border-gray-300 hover:bg-gray-100 rounded-xl transition-colors"
-            >
+        {/* Footer Fijo */}
+        <ModalFooter className="justify-between">
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={handleClose} className={MODAL_BTN_SECONDARY}>
               Cancelar
             </button>
-            <span className="hidden sm:inline text-[11px] font-medium text-slate-500">
+            <span className="hidden font-mono text-xs tabular-nums text-stone-400 sm:inline dark:text-neutral-500">
               Paso {currentStep + 1} de {WIZARD_STEPS.length}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="ml-auto flex items-center gap-2">
             {currentStep > 0 && (
-              <button
-                type="button"
-                onClick={handlePrev}
-                className="px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl flex items-center gap-1 transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
+              <button type="button" onClick={handlePrev} className={MODAL_BTN_SECONDARY}>
+                <ChevronLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>Anterior</span>
               </button>
             )}
 
             {!isLastStep ? (
-              <button
-                key="wizard-next-btn"
-                type="button"
-                onClick={handleNext}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] rounded-xl shadow-sm flex items-center gap-1 transition-colors"
-              >
+              <button key="wizard-next-btn" type="button" onClick={handleNext} className={MODAL_BTN_DARK}>
                 <span>Siguiente</span>
-                <ChevronRight className="w-4 h-4" />
+                <ChevronRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             ) : (
               <button
                 key="wizard-submit-btn"
                 type="submit"
                 disabled={uploadingImage}
-                className="px-5 py-2 text-xs font-semibold text-white bg-[#1c1917] hover:bg-[#1c1917] disabled:opacity-60 disabled:cursor-not-allowed rounded-xl shadow-md flex items-center space-x-1.5 transition-colors"
+                className={MODAL_BTN_PRIMARY}
               >
-                <Check className="w-4 h-4" />
-                <span>{uploadingImage ? 'Procesando imagen...' : saveLabel}</span>
+                <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <span>{uploadingImage ? 'Procesando imagen…' : saveLabel}</span>
               </button>
             )}
           </div>
-        </div>
+        </ModalFooter>
       </form>
 
-      {/* Inputs de captura de archivo fuera del formulario para inmunidad absoluta contra submit indeseados */}
       <input
         ref={cameraInputRef}
         type="file"

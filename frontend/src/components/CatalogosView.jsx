@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Layers, Plus, Trash2, RefreshCw, FolderTree, Building2, MapPin, Briefcase, AlertCircle, CheckCircle2, Edit3, Wrench, X } from 'lucide-react';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function CatalogosView({ token }) {
   const [catalogos, setCatalogos] = useState({
@@ -716,53 +725,91 @@ export default function CatalogosView({ token }) {
       )}
 
       {editingCatalog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <form onSubmit={handleEditCatalog} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+        <Modal
+          isOpen={Boolean(editingCatalog)}
+          onClose={() => setEditingCatalog(null)}
+          titleId="catalog-edit-modal-title"
+          className={`${MODAL_PANEL} max-w-md`}
+        >
+          <ModalHeader
+            title={`Editar ${editingCatalog.type === 'tipos-equipo' ? 'categoría' : editingCatalog.type === 'empresas' ? 'empresa' : editingCatalog.type === 'bases' ? 'base / ciudad' : editingCatalog.type === 'procedimientos-mantenimiento' ? 'procedimiento' : 'área'}`}
+            titleId="catalog-edit-modal-title"
+            subtitle="Actualiza la información y guarda los cambios"
+            icon={Edit3}
+            onClose={() => setEditingCatalog(null)}
+          />
+
+          <form onSubmit={handleEditCatalog} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Editar {editingCatalog.type === 'tipos-equipo' ? 'categoría' : editingCatalog.type === 'empresas' ? 'empresa' : editingCatalog.type === 'bases' ? 'base / ciudad' : editingCatalog.type === 'procedimientos-mantenimiento' ? 'procedimiento' : 'área'}</h3>
-                <p className="text-xs text-gray-500 mt-0.5">Actualiza la información y guarda los cambios.</p>
+                <label className={MODAL_LABEL}>
+                  {editingCatalog.type === 'empresas' ? 'Nombre completo de la empresa *' : 'Nombre *'}
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={editForm.nombre}
+                  onChange={(e) => setEditForm({ ...editForm, nombre: e.target.value })}
+                  className={MODAL_FIELD}
+                />
               </div>
-              <button type="button" onClick={() => setEditingCatalog(null)} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700" title="Cerrar"><X className="h-5 w-5" /></button>
+
+              {editingCatalog.type === 'empresas' && (
+                <div>
+                  <label className={MODAL_LABEL}>Acrónimo para equipos (3 letras) *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={3}
+                    value={editForm.acronimo}
+                    onChange={(e) => setEditForm({ ...editForm, acronimo: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })}
+                    className={`${MODAL_FIELD} font-mono uppercase`}
+                  />
+                  <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                    Solo se mostrará en los equipos asociados a esta empresa.
+                  </p>
+                </div>
+              )}
+
+              {editingCatalog.type === 'tipos-equipo' && (
+                <div>
+                  <label className={MODAL_LABEL}>Descripción (opcional)</label>
+                  <textarea
+                    rows={3}
+                    value={editForm.descripcion}
+                    onChange={(e) => setEditForm({ ...editForm, descripcion: e.target.value })}
+                    className={`${MODAL_FIELD} resize-y`}
+                  />
+                </div>
+              )}
+
+              {editingCatalog.type === 'procedimientos-mantenimiento' && (
+                <div>
+                  <label className={MODAL_LABEL}>Categoría *</label>
+                  <select
+                    value={editForm.categoria}
+                    onChange={(e) => setEditForm({ ...editForm, categoria: e.target.value })}
+                    className={MODAL_FIELD}
+                  >
+                    <option value="preventivo">Preventivo</option>
+                    <option value="correctivo">Correctivo</option>
+                    <option value="especializado">Especializado</option>
+                  </select>
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-700">{editingCatalog.type === 'empresas' ? 'Nombre completo de la empresa *' : 'Nombre *'}</label>
-              <input type="text" required autoFocus value={editForm.nombre} onChange={(e) => setEditForm({ ...editForm, nombre: e.target.value })} className="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-
-            {editingCatalog.type === 'empresas' && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-gray-700">Acrónimo para equipos (3 letras) *</label>
-                <input type="text" required maxLength="3" value={editForm.acronimo} onChange={(e) => setEditForm({ ...editForm, acronimo: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} className="w-full rounded-xl border px-3 py-2.5 font-mono text-sm uppercase outline-none focus:ring-2 focus:ring-amber-500" />
-                <p className="mt-1 text-[10px] text-gray-500">Sólo se mostrará en los equipos asociados a esta empresa.</p>
-              </div>
-            )}
-
-            {editingCatalog.type === 'tipos-equipo' && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-gray-700">Descripción (opcional)</label>
-                <textarea rows={3} value={editForm.descripcion} onChange={(e) => setEditForm({ ...editForm, descripcion: e.target.value })} className="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500" />
-              </div>
-            )}
-
-            {editingCatalog.type === 'procedimientos-mantenimiento' && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-gray-700">Categoría *</label>
-                <select value={editForm.categoria} onChange={(e) => setEditForm({ ...editForm, categoria: e.target.value })} className="w-full rounded-xl border px-3 py-2.5 text-sm outline-none focus:ring-2 focus:ring-amber-500">
-                  <option value="preventivo">Preventivo</option>
-                  <option value="correctivo">Correctivo</option>
-                  <option value="especializado">Especializado</option>
-                </select>
-              </div>
-            )}
-
-            <div className="flex gap-3 border-t pt-4">
-              <button type="button" onClick={() => setEditingCatalog(null)} className="flex-1 rounded-xl bg-gray-100 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-200">Cancelar</button>
-              <button type="submit" disabled={savingEdit} className="flex-1 rounded-xl bg-black py-2.5 text-sm font-bold text-[#e6b520] hover:bg-neutral-800 disabled:opacity-60">{savingEdit ? 'Guardando...' : 'Guardar cambios'}</button>
-            </div>
+            <ModalFooter>
+              <button type="button" onClick={() => setEditingCatalog(null)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={savingEdit} className={MODAL_BTN_PRIMARY}>
+                {savingEdit ? 'Guardando…' : 'Guardar cambios'}
+              </button>
+            </ModalFooter>
           </form>
-        </div>
+        </Modal>
       )}
     </div>
   );

@@ -14,23 +14,110 @@ const FOCUSABLE_SELECTOR = [
 // Stack of open modal IDs so Escape only closes the topmost modal.
 const openModalStack = [];
 
+export const MODAL_OVERLAY =
+  'fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm sm:p-4 overflow-y-auto';
+
+export const MODAL_PANEL =
+  'w-full overflow-hidden flex flex-col bg-white dark:bg-[#141416] text-stone-900 dark:text-neutral-100 rounded-t-xl sm:rounded-xl border border-stone-200 dark:border-neutral-800 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.45)] max-h-[92dvh]';
+
+export const MODAL_FIELD =
+  'w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950 disabled:cursor-not-allowed disabled:bg-stone-100 disabled:text-stone-500 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-[#FEC926] dark:disabled:bg-neutral-900 dark:disabled:text-neutral-500';
+
+export const MODAL_LABEL = 'block text-xs font-medium text-stone-700 dark:text-neutral-300 mb-1.5';
+
+export const MODAL_SECTION_TITLE = 'text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-neutral-400';
+
+export const MODAL_BTN_SECONDARY =
+  'client-action inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-white px-4 py-2 text-xs sm:text-sm font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]';
+
+export const MODAL_BTN_PRIMARY =
+  'client-action inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[#FEC926] px-4 py-2 text-xs sm:text-sm font-semibold text-neutral-950 transition-colors hover:bg-[#eab515] disabled:cursor-not-allowed disabled:opacity-50';
+
+export const MODAL_BTN_DARK =
+  'client-action inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[#111112] px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-[#FEC926] dark:text-neutral-950 dark:hover:bg-[#eab515]';
+
+export const MODAL_BTN_DANGER =
+  'client-action inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-md bg-red-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50';
+
+export function ModalHeader({
+  title,
+  titleId,
+  subtitle,
+  subtitleMono = false,
+  icon: Icon,
+  tone = 'default', // 'default' | 'danger'
+  onClose,
+}) {
+  const accentBar = tone === 'danger' ? 'bg-red-500' : 'bg-[#FEC926]';
+  const iconColor = tone === 'danger' ? 'text-red-400' : 'text-[#FEC926]';
+
+  return (
+    <div className="shrink-0">
+      <div className={`h-[2.5px] w-full ${accentBar}`} aria-hidden="true" />
+      <div
+        style={{ colorScheme: 'dark' }}
+        className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#111112] px-5 py-3.5 text-white"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && (
+            <Icon className={`h-5 w-5 shrink-0 ${iconColor}`} strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <div className="min-w-0">
+            <h2 id={titleId} className="truncate text-[15px] font-semibold tracking-tight text-white">
+              {title}
+            </h2>
+            {subtitle && (
+              <p className={`truncate text-xs text-neutral-400 ${subtitleMono ? 'font-mono' : ''}`}>
+                {subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function ModalFooter({ children, className = '' }) {
+  return (
+    <div
+      className={`flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-stone-200 bg-[#FAFAF8] px-5 py-3.5 dark:border-neutral-800 dark:bg-[#111113] ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * Reusable accessible dialog modal with focus trap, Escape handling,
- * backdrop dismissal, and focus restoration.
+ * backdrop dismissal, portal mounting, and focus restoration.
  */
 export default function Modal({
   isOpen = true,
   onClose,
   title,
+  subtitle,
+  subtitleMono = false,
+  icon,
+  tone = 'default',
   titleId,
   ariaLabel,
   children,
-  className = 'w-full max-w-lg bg-white dark:bg-neutral-900 dark:text-neutral-100 dark:border dark:border-neutral-800 rounded-2xl shadow-2xl overflow-hidden',
-  overlayClassName = 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto animate-fade-in',
+  className = `${MODAL_PANEL} max-w-lg`,
+  overlayClassName = MODAL_OVERLAY,
   closeOnBackdrop = true,
   closeOnEscape = true,
   showCloseButton = false,
-  closeButtonClassName = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-neutral-200 dark:hover:bg-neutral-800 transition-colors',
 }) {
   const generatedTitleId = useId();
   const modalId = useId();
@@ -144,25 +231,15 @@ export default function Modal({
         className={`relative outline-none ${className}`}
       >
         {(title || showCloseButton) && (
-          <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
-            {title ? (
-              <h2 id={resolvedTitleId} className="text-base font-bold text-slate-900">
-                {title}
-              </h2>
-            ) : (
-              <span />
-            )}
-            {showCloseButton && onClose && (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar"
-                className={closeButtonClassName}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            )}
-          </div>
+          <ModalHeader
+            title={title}
+            titleId={resolvedTitleId}
+            subtitle={subtitle}
+            subtitleMono={subtitleMono}
+            icon={icon}
+            tone={tone}
+            onClose={showCloseButton ? onClose : undefined}
+          />
         )}
         {children}
       </div>
