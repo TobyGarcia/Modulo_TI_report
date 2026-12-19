@@ -5,7 +5,7 @@ const categories = require('../../../shared/ticket-motives.json');
 
 const BLUE = [23, 54, 93];
 const PALE = [219, 229, 241];
-const ITZ_YELLOW = [255, 203, 36];
+const ITZ_YELLOW = [254, 201, 38]; // #FEC926, amarillo corporativo ITZ
 const SATISFACTION = ['Muy insatisfecho', 'Insatisfecho', 'Neutral', 'Satisfecho', 'Muy satisfecho'];
 const present = (value) => value == null ? '' : String(value).trim();
 const normalize = (value) => present(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -66,7 +66,6 @@ function createTicketReportPdf(ticket, options = {}) {
     const company = present(ticket.empresa_documento || ticket.empresa).toUpperCase();
     const isItz = /ITZAMNA|ITZ/.test(company) && !/MCCLICK|MOS/.test(company);
     const barColor = isItz ? ITZ_YELLOW : BLUE;
-    const paleColor = isItz ? [255, 246, 204] : PALE;
     const asset = /MCCLICK|\bMOS\b/.test(company) ? 'ticket-report-logo-mos.jpg' : /ITZAMNA|\bITZ\b/.test(company) ? 'ticket-report-logo.jpg' : null;
     try {
       if (!asset) throw new Error('Sin logotipo identificado');
@@ -87,7 +86,7 @@ function createTicketReportPdf(ticket, options = {}) {
   function nextPage() { doc.addPage(); header(); }
   function ensure(space) { if (y + space > height - 11) nextPage(); }
   function section(title) {
-    ensure(8); doc.setFillColor(...(present(ticket.empresa_documento).toUpperCase() === 'ITZAMNA' ? [255, 246, 204] : PALE)); doc.rect(margin, y, body, 5, 'FD');
+    ensure(8); doc.setFillColor(...(present(ticket.empresa_documento).toUpperCase() === 'ITZAMNA' ? ITZ_YELLOW : PALE)); doc.rect(margin, y, body, 5, 'FD');
     font(9, 'bold'); doc.text(title, width / 2, y + 3.7, { align: 'center' }); y += 5;
   }
   function row(cells, minHeight = 8) {
@@ -131,7 +130,7 @@ function createTicketReportPdf(ticket, options = {}) {
     ensure(headingH + optionH);
     groups.forEach((group, col) => {
       const x = margin + col * cellWidth;
-      doc.setFillColor(...(present(ticket.empresa_documento).toUpperCase() === 'ITZAMNA' ? [255, 246, 204] : PALE)); doc.rect(x, y, cellWidth, headingH, 'FD');
+      doc.setFillColor(...(present(ticket.empresa_documento).toUpperCase() === 'ITZAMNA' ? ITZ_YELLOW : PALE)); doc.rect(x, y, cellWidth, headingH, 'FD');
       const groupSelected = normalize(group.title) === normalize(selectedGroup);
       font(7, 'bold'); doc.text(`${groupSelected ? '[X]' : '[ ]'} ${group.title}`, x + 1.2, y + 3.8, { maxWidth: cellWidth - 2 });
       doc.rect(x, y + headingH, cellWidth, optionH);
