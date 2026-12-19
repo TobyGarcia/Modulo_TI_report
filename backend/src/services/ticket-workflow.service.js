@@ -329,14 +329,22 @@ async function closeTicket(user, id, input, dbPool = pool, renderer = createTick
 }
 async function rate(user, id, rating, comment, dbPool = pool) {
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw fail(400, 'Califica de 1 a 5.');
-  return transaction(dbPool, async db => {
+  const result = await transaction(dbPool, async db => {
     const t = await load(db, id, true);
     if (!isCreator(user,t) && Number(t.empleado_id) !== Number(user.empleado_id)) throw fail(404, 'Ticket no encontrado.');
     if (t.estado !== 'cerrado') throw fail(409, 'La encuesta está disponible después del cierre.');
     if (t.calificacion_servicio) throw fail(409, 'La encuesta ya fue respondida.');
-    await db.query('UPDATE tickets_mantenimiento SET calificacion_servicio=$2,comentarios_cierre=$3,fecha_calificacion=now(),calificacion_pendiente=false WHERE id=$1', [id, rating, String(comment || '').slice(0, 2000)]);
+    const comments = String(comment || '').slice(0, 2000);
+    await db.query(`UPDATE tickets_mantenimiento
+      SET calificacion_servicio=$2,comentarios_cierre=$3,fecha_calificacion=now(),calificacion_pendiente=false,
+          cierre_snapshot = CASE WHEN cierre_snapshot IS NULL THEN cierre_snapshot ELSE jsonb_set(jsonb_set(cierre_snapshot, '{calificacion_servicio}', to_jsonb($2::int), true), '{comentarios_cierre}', to_jsonb($3::text), true) END
+      WHERE id=$1`, [id, rating, comments]);
+    await db.query('DELETE FROM reportes_tickets WHERE ticket_id=$1', [id]);
     await event(db, id, user, 'encuesta_respondida', { calificacion: rating }); return { ok: true };
   });
+  try { await buildDocument(id, dbPool); result.documento_estado = 'listo'; }
+  catch { result.documento_estado = 'error'; }
+  return result;
 }
 module.exports = { createTicket, listTickets, summary, detail, assign, startAttention, associate, closeTicket, buildDocument, rate, load,
   canRead, canWork, staff, manager, parseQr, equipmentByQr, event, text, closingRating, transaction, printableTicket };
