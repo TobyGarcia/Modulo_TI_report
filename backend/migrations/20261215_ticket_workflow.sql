@@ -19,6 +19,7 @@ ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_grupo VARCHAR(
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_opcion VARCHAR(180);
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_otro TEXT;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS observaciones_solicitante TEXT;
+ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS empresa_documento VARCHAR(30);
 ALTER TABLE tickets_mantenimiento ALTER COLUMN categoria_falla TYPE VARCHAR(240);
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS creador_id INT REFERENCES usuarios(id) ON DELETE RESTRICT;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS creador_snapshot JSONB;
