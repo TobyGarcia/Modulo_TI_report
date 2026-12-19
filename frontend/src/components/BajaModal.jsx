@@ -84,12 +84,6 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
       return;
     }
 
-    if (!firmaAutoriza) {
-      setError('La firma digital del Jefe de TI es obligatoria para autorizar la baja del activo.');
-      setSubmitting(false);
-      return;
-    }
-
     try {
       const bajaPayload = {
         motivo: motivoFinal,
@@ -342,7 +336,7 @@ export default function BajaModal({ isOpen, onClose, equipment, token, currentUs
             </div>
 
             <SignatureCanvas
-              label="Firma digital de autorización (Jefe de TI) *"
+              label="Firma digital de autorización (Jefe de TI) · opcional"
               onSave={(dataUrl) => setFirmaAutoriza(dataUrl)}
             />
           </section>
