@@ -73,6 +73,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/insumos', insumosRoutes);
 app.use('/api/tickets', ticketsRoutes);
 app.use('/api/mesa', require('./routes/mesa.routes'));
+app.use('/api/sharepoint', require('./routes/sharepoint.routes'));
 app.use('/api/remote', remoteRoutes);
 
 // Ruta de comprobación de salud del servidor

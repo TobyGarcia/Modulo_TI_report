@@ -2,6 +2,35 @@ import { jsPDF } from 'jspdf';
 import { LOGO_ITZ_BASE64 } from './logoBase64';
 import { openPdfInBrowser } from './pdfPreview';
 import { computeProgramaSummary, formatPlanCellDisplay, TAREAS_R1PTI1 } from './programaAnualCalendar';
+import { toApiUrl } from './apiBaseUrl';
+import { getAuthToken } from './authStorage';
+
+function archiveGeneratedPdf(doc, filename, archiveMeta) {
+  if (!archiveMeta?.category) return;
+  const token = getAuthToken();
+  if (!token) return;
+  try {
+    const dataUri = doc.output('datauristring');
+    const pdfBase64 = typeof dataUri === 'string' && dataUri.includes(',') ? dataUri.split(',')[1] : '';
+    if (!pdfBase64) return;
+    fetch(toApiUrl('/api/sharepoint/archive-pdf'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        category: archiveMeta.category,
+        date: archiveMeta.date || new Date().toISOString(),
+        filename,
+        pdfBase64,
+        metadata: archiveMeta.metadata || {}
+      })
+    }).catch(() => {});
+  } catch {
+    // El archivado en SharePoint nunca debe bloquear la apertura local del PDF.
+  }
+}
 
 // Paleta unificada extraída del sistema de diseño FigCraft (SGI ITZ)
 const C = {
@@ -189,7 +218,7 @@ function createLayout(orientation, code, title) {
     }
   }
 
-  function finish(filename) {
+  function finish(filename, archiveMeta) {
     const total = doc.getNumberOfPages();
     for (let page = 1; page <= total; page++) {
       doc.setPage(page);
@@ -199,6 +228,7 @@ function createLayout(orientation, code, title) {
       doc.text(`${page} de ${total}`, colMetaValX + 3, margin + 19.4);
     }
     openPdfInBrowser(doc, filename);
+    archiveGeneratedPdf(doc, filename, archiveMeta);
   }
 
   header();
@@ -535,7 +565,11 @@ export function generarReportePDF(mantenimiento, equipo) {
   }
 
   const name = String(equipo.hostname || equipo.serial || 'equipo').replace(/[\\/:*?"<>|]/g, '_');
-  l.finish(`Reporte_Mantenimiento_${name}.pdf`);
+  l.finish(`Reporte_Mantenimiento_${name}.pdf`, {
+    category: '02_Reportes_Mantenimiento',
+    date: mantenimiento.fecha_realizado || new Date(),
+    metadata: { hostname: equipo.hostname || null, serial: equipo.serial || null, formato: 'R2PTI1' }
+  });
 }
 
 /**
@@ -654,7 +688,11 @@ export function generarBitacoraPDF(mantenimientos, tituloFiltro = 'BITÁCORA DE 
     otros.forEach(m => l.block(`${shown(m.hostname)} | ${shown(m.tipo_mantenimiento)} | ${shown(m.trabajo_realizado)}`, { size: 7.5, lineHeight: 3.7 }));
   }
 
-  l.finish(`Bitacora_Mantenimiento_${new Date().toLocaleDateString('es-MX').replace(/\//g, '-')}.pdf`);
+  l.finish(`Bitacora_Mantenimiento_${new Date().toLocaleDateString('es-MX').replace(/\//g, '-')}.pdf`, {
+    category: '02_Reportes_Mantenimiento',
+    date: new Date(),
+    metadata: { formato: 'A1PTI1', total: mantenimientos.length }
+  });
 }
 
 /**
@@ -933,5 +971,9 @@ export function generarProgramaAnualPDF(programaData, anioParam) {
   const noteLines = l.textLines(notas || 'Sin notas registradas.', half - 9, 6.5).slice(0, 4);
   doc.text(noteLines, margin + half + 4.5, l.y + 8);
 
-  l.finish(`Programa_Anual_TI_R1PTI1_${base}_${anio}.pdf`);
+  l.finish(`Programa_Anual_TI_R1PTI1_${base}_${anio}.pdf`, {
+    category: '05_Programa_Anual_R1PTI1',
+    date: new Date(),
+    metadata: { formato: 'R1PTI1', base, anio }
+  });
 }
