@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 const FOCUSABLE_SELECTOR = [
@@ -126,7 +127,7 @@ export default function Modal({
     }
   };
 
-  return (
+  const modalContent = (
     <div
       data-modal-overlay=""
       className={overlayClassName}
@@ -167,4 +168,9 @@ export default function Modal({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 }

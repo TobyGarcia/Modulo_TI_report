@@ -5,6 +5,7 @@ import MaintenanceReportModal from './MaintenanceReportModal';
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
 import ticketMotives, { findTicketMotive, motiveValue } from '../utils/ticketMotives';
 import {
+  AlertCircle,
   ArrowLeft,
   BarChart3,
   BriefcaseBusiness,
@@ -12,6 +13,7 @@ import {
   Calendar,
   Camera,
   CheckCircle2,
+  ChevronRight,
   CircleDot,
   ClipboardList,
   Clock,
@@ -160,6 +162,43 @@ function PropertyRow({ icon: Icon, label, children }) {
   );
 }
 
+function OverviewTicketRow({ ticket: item, onOpen, showTechnician = false }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item.id)}
+      className="group flex w-full cursor-pointer items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-stone-50/90 dark:hover:bg-white/[0.025] px-2 -mx-2 rounded-md"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
+          <span className="font-mono text-stone-500 dark:text-neutral-400">{item.folio}</span>
+          <StatusIndicator estado={item.estado} size="sm" />
+          <PriorityIndicator prioridad={item.prioridad} />
+        </div>
+        <p className="mt-1 truncate text-sm font-medium text-stone-950 dark:text-white">
+          {motiveLabel(item)}
+        </p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-stone-500 dark:text-neutral-400">
+          <span className="inline-flex min-w-0 items-center gap-1 truncate">
+            <User className="h-3 w-3 shrink-0 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+            <span className="truncate">{item.solicitante_nombre}</span>
+          </span>
+          {showTechnician && (
+            <span className="truncate text-stone-400 dark:text-neutral-500">
+              · {item.tecnico_nombre || 'Sin asignar'}
+            </span>
+          )}
+        </p>
+      </div>
+      <ChevronRight
+        className="h-4 w-4 shrink-0 text-stone-300 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-stone-600 dark:text-neutral-600 dark:group-hover:text-neutral-300"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
 export default function HelpdeskBoard({
   token,
   currentUser,
@@ -175,6 +214,9 @@ export default function HelpdeskBoard({
   const [tickets, setTickets] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [operators, setOperators] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [activeSnapshot, setActiveSnapshot] = useState([]);
+  const [overviewFilter, setOverviewFilter] = useState('todos');
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -250,13 +292,34 @@ export default function HelpdeskBoard({
       onTicketsCountChange(activeCount);
     }
     setHasMore(last.length === 100);
-    if (isStaff) setOperators(await api('/responsables'));
+    if (isStaff) {
+      const needsActiveFetch = !(filter === 'activos' && !search.trim() && !onlyAssigned);
+      const [opsResult, summaryResult, activeResult] = await Promise.allSettled([
+        api('/responsables'),
+        api('/resumen'),
+        needsActiveFetch ? api('/tickets?estado=activos') : Promise.resolve(list),
+      ]);
+      if (generation !== refreshGeneration.current) return;
+      if (opsResult.status === 'fulfilled' && Array.isArray(opsResult.value)) {
+        setOperators(opsResult.value);
+      }
+      if (summaryResult.status === 'fulfilled' && summaryResult.value) {
+        setSummary(summaryResult.value);
+      }
+      if (activeResult.status === 'fulfilled' && Array.isArray(activeResult.value)) {
+        setActiveSnapshot(activeResult.value);
+      }
+    }
     if (active.current) setTicket(await api(`/tickets/${active.current}`));
   }, [api, isStaff, pages, search, filter, onlyAssigned, onTicketsCountChange]);
 
   useEffect(() => {
     onCreatingChange?.(creating);
   }, [creating, onCreatingChange]);
+
+  useEffect(() => {
+    setOverviewFilter('todos');
+  }, [onlyAssigned]);
 
   useEffect(() => {
     const first = setTimeout(() => refresh().catch(e => setError(e.message)), 200);
@@ -430,6 +493,73 @@ export default function HelpdeskBoard({
   const subject = form.para === 'self' ? profile : selected;
   const boardTitle = title || (isStaff ? (onlyAssigned ? 'Mis tickets' : 'Mesa de trabajo') : 'Mis solicitudes');
   const showDetailOnMobile = Boolean(creating || ticket);
+
+  const staffScopedActive = onlyAssigned
+    ? activeSnapshot.filter(t => Number(t.tecnico_id) === Number(currentUser?.id))
+    : activeSnapshot;
+  const openQueueTickets = staffScopedActive.filter(t => ['nuevo', 'abierto', 'asignado'].includes(t.estado));
+  const inProgressTickets = staffScopedActive.filter(t => t.estado === 'en_proceso');
+  const myAssignedTickets = activeSnapshot.filter(t => Number(t.tecnico_id) === Number(currentUser?.id));
+  const unassignedTickets = activeSnapshot.filter(t => !t.tecnico_id);
+  const highPriorityTickets = staffScopedActive.filter(t =>
+    ['alta', 'urgente', 'critica'].includes(String(t.prioridad || '').toLowerCase())
+  );
+
+  const totalActiveCount = onlyAssigned ? myAssignedTickets.length : (summary?.activos ?? activeSnapshot.length);
+  const openPendingCount = openQueueTickets.length;
+  const inProgressCount = inProgressTickets.length;
+  const myAssignedCount = summary?.mios ?? myAssignedTickets.length;
+  const unassignedCount = unassignedTickets.length;
+  const progressBase = Math.max(openPendingCount + inProgressCount, 1);
+  const openPct = Math.round((openPendingCount / progressBase) * 100);
+  const inProgressPct = openPendingCount + inProgressCount > 0 ? 100 - openPct : 0;
+
+  const toggleOverviewFilter = (key) => {
+    setOverviewFilter(prev => (prev === key ? 'todos' : key));
+  };
+
+  const focusedOverviewConfig = {
+    abiertos: {
+      title: 'Tickets abiertos',
+      icon: Inbox,
+      iconClass: 'text-stone-500 dark:text-neutral-400',
+      items: openQueueTickets,
+      emptyText: 'No hay tickets abiertos pendientes de iniciar.',
+      showTechnician: !onlyAssigned,
+    },
+    en_proceso: {
+      title: 'Tickets en proceso',
+      icon: CircleDot,
+      iconClass: 'text-blue-600 dark:text-blue-400',
+      items: inProgressTickets,
+      emptyText: 'No hay tickets en atención en este momento.',
+      showTechnician: !onlyAssigned,
+    },
+    mios: {
+      title: 'Asignados a mí',
+      icon: UserCheck,
+      iconClass: 'text-[#855C00] dark:text-[#FEC926]',
+      items: myAssignedTickets,
+      emptyText: 'No tienes tickets activos asignados por el momento.',
+      showTechnician: false,
+    },
+    sin_asignar: {
+      title: 'Tickets sin asignar',
+      icon: AlertCircle,
+      iconClass: 'text-amber-600 dark:text-amber-400',
+      items: unassignedTickets,
+      emptyText: 'Todos los tickets activos ya tienen un responsable asignado.',
+      showTechnician: false,
+    },
+    alta: {
+      title: 'Prioridad alta o urgente',
+      icon: Flag,
+      iconClass: 'text-orange-600 dark:text-orange-400',
+      items: highPriorityTickets,
+      emptyText: 'No tienes tickets activos de prioridad alta o urgente.',
+      showTechnician: !onlyAssigned,
+    },
+  }[overviewFilter] || null;
 
   return (
     <div
@@ -652,7 +782,7 @@ export default function HelpdeskBoard({
 
         {/* Área principal derecha: Crear solicitud */}
         {creating && (
-          <section className="ticket-canvas min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 md:px-8 lg:px-10">
+          <section className="ticket-canvas helpdesk-main-pane min-w-0 flex-1 px-4 py-5 sm:px-6 sm:py-6 md:px-8 lg:px-10">
             <div className="mx-auto max-w-3xl space-y-6">
               <button
                 type="button"
@@ -935,7 +1065,7 @@ export default function HelpdeskBoard({
 
         {/* Área principal derecha: Documento del ticket + Panel de propiedades */}
         {ticket && !creating && (
-          <div className="helpdesk-detail-split">
+          <div className="helpdesk-detail-split helpdesk-main-pane">
             {/* Documento central */}
             <article className="ticket-canvas min-w-0 flex-1 space-y-6 px-4 py-5 sm:px-6 sm:py-6 md:px-8">
               <button
@@ -1469,17 +1599,348 @@ export default function HelpdeskBoard({
 
         {/* Estado inicial sin ticket seleccionado (visible en 2/3 paneles) */}
         {!creating && !ticket && (
-          <section className="helpdesk-empty-desktop flex-1 flex-col items-center justify-center px-8 py-16 text-center">
-            <FileText className="h-7 w-7 text-stone-400 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-stone-900 dark:text-white">Selecciona un ticket</h2>
-            <p className="mt-1 max-w-xs text-sm text-stone-500 dark:text-neutral-400">
-              Elige una solicitud de la bandeja para revisar su detalle o crea una nueva.
-            </p>
-            <button type="button" className={`${secondaryBtn} mt-4`} onClick={startNewRequest}>
-              <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
-              <span>Nueva solicitud</span>
-            </button>
-          </section>
+          isStaff ? (
+            <section
+              aria-label="Resumen operativo de tickets"
+              className="helpdesk-empty-desktop ticket-canvas helpdesk-main-pane min-w-0 flex-1 flex-col px-6 py-6 lg:px-9 lg:py-8"
+            >
+              <div className="mx-auto w-full max-w-4xl space-y-7">
+                {/* Encabezado limpio */}
+                <header className="flex flex-wrap items-end justify-between gap-4 border-b border-stone-200 pb-4 dark:border-neutral-800">
+                  <div>
+                    <h2 className="text-lg font-semibold tracking-tight text-stone-950 dark:text-white">
+                      {onlyAssigned ? 'Resumen de mis tickets' : 'Resumen operativo'}
+                    </h2>
+                    <p className="mt-0.5 text-sm text-stone-500 dark:text-neutral-400">
+                      Estado actual de las solicitudes activas. Selecciona cualquiera para abrir su detalle.
+                    </p>
+                  </div>
+                  <button type="button" className={secondaryBtn} onClick={startNewRequest}>
+                    <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+                    <span>Nueva solicitud</span>
+                  </button>
+                </header>
+
+                {/* Franja de indicadores clave clickeables (estilo editorial plano, sin tarjetas anidadas) */}
+                <div
+                  role="group"
+                  aria-label="Filtrar resumen por indicador"
+                  className="overview-kpi-grid overflow-hidden rounded-md border border-stone-200 dark:border-neutral-800"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={overviewFilter === 'abiertos'}
+                    onClick={() => toggleOverviewFilter('abiertos')}
+                    className={`relative cursor-pointer px-4 py-4 text-left transition-colors ${
+                      overviewFilter === 'abiertos'
+                        ? 'bg-white dark:bg-[#141416]'
+                        : 'bg-[#FAFAF8] hover:bg-white dark:bg-[#111113] dark:hover:bg-[#161619]'
+                    }`}
+                  >
+                    {overviewFilter === 'abiertos' && (
+                      <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                    )}
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                      <Inbox className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Abiertos</span>
+                    </div>
+                    <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-stone-950 dark:text-white">
+                      {openPendingCount}
+                    </p>
+                    <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-500">
+                      {totalActiveCount} {totalActiveCount === 1 ? 'activo en total' : 'activos en total'}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={overviewFilter === 'en_proceso'}
+                    onClick={() => toggleOverviewFilter('en_proceso')}
+                    className={`relative cursor-pointer px-4 py-4 text-left transition-colors ${
+                      overviewFilter === 'en_proceso'
+                        ? 'bg-white dark:bg-[#141416]'
+                        : 'bg-[#FAFAF8] hover:bg-white dark:bg-[#111113] dark:hover:bg-[#161619]'
+                    }`}
+                  >
+                    {overviewFilter === 'en_proceso' && (
+                      <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                    )}
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                      <CircleDot className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" strokeWidth={1.75} aria-hidden="true" />
+                      <span>En proceso</span>
+                    </div>
+                    <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-blue-700 dark:text-blue-400">
+                      {inProgressCount}
+                    </p>
+                    <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-500">
+                      En atención técnica
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-pressed={overviewFilter === 'mios'}
+                    onClick={() => toggleOverviewFilter('mios')}
+                    className={`relative cursor-pointer px-4 py-4 text-left transition-colors ${
+                      overviewFilter === 'mios' || (overviewFilter === 'todos' && myAssignedCount > 0)
+                        ? 'bg-white dark:bg-[#141416]'
+                        : 'bg-[#FAFAF8] hover:bg-white dark:bg-[#111113] dark:hover:bg-[#161619]'
+                    }`}
+                  >
+                    {(overviewFilter === 'mios' || (overviewFilter === 'todos' && myAssignedCount > 0)) && (
+                      <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                    )}
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                      <UserCheck className="h-3.5 w-3.5 text-[#855C00] dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Asignados a mí</span>
+                    </div>
+                    <p className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-stone-950 dark:text-white">
+                      {myAssignedCount}
+                    </p>
+                    <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-500">
+                      Tu carga activa
+                    </p>
+                  </button>
+
+                  {!onlyAssigned ? (
+                    <button
+                      type="button"
+                      aria-pressed={overviewFilter === 'sin_asignar'}
+                      onClick={() => toggleOverviewFilter('sin_asignar')}
+                      className={`relative cursor-pointer px-4 py-4 text-left transition-colors ${
+                        overviewFilter === 'sin_asignar'
+                          ? 'bg-white dark:bg-[#141416]'
+                          : 'bg-[#FAFAF8] hover:bg-white dark:bg-[#111113] dark:hover:bg-[#161619]'
+                      }`}
+                    >
+                      {overviewFilter === 'sin_asignar' && (
+                        <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                      )}
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                        <AlertCircle
+                          className={`h-3.5 w-3.5 ${unassignedCount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-stone-400'}`}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Sin asignar</span>
+                      </div>
+                      <p className={`mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums ${unassignedCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-stone-950 dark:text-white'}`}>
+                        {unassignedCount}
+                      </p>
+                      <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-500">
+                        {unassignedCount > 0 ? 'Pendientes de responsable' : 'Todos asignados'}
+                      </p>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-pressed={overviewFilter === 'alta'}
+                      onClick={() => toggleOverviewFilter('alta')}
+                      className={`relative cursor-pointer px-4 py-4 text-left transition-colors ${
+                        overviewFilter === 'alta'
+                          ? 'bg-white dark:bg-[#141416]'
+                          : 'bg-[#FAFAF8] hover:bg-white dark:bg-[#111113] dark:hover:bg-[#161619]'
+                      }`}
+                    >
+                      {overviewFilter === 'alta' && (
+                        <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                      )}
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400">
+                        <Flag
+                          className={`h-3.5 w-3.5 ${highPriorityTickets.length > 0 ? 'text-orange-600 dark:text-orange-400' : 'text-stone-400'}`}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>Prioridad alta</span>
+                      </div>
+                      <p className={`mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums ${highPriorityTickets.length > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-stone-950 dark:text-white'}`}>
+                        {highPriorityTickets.length}
+                      </p>
+                      <p className="mt-1 text-[11px] text-stone-500 dark:text-neutral-500">
+                        Alta o urgente
+                      </p>
+                    </button>
+                  )}
+                </div>
+
+                {/* Distribución proporcional de activos */}
+                {openPendingCount + inProgressCount > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500 dark:text-neutral-400">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-[#FEC926]" aria-hidden="true" />
+                          <span>Abiertos · <strong className="font-semibold tabular-nums text-stone-800 dark:text-neutral-200">{openPendingCount}</strong></span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-500" aria-hidden="true" />
+                          <span>En proceso · <strong className="font-semibold tabular-nums text-stone-800 dark:text-neutral-200">{inProgressCount}</strong></span>
+                        </span>
+                      </div>
+                      {highPriorityTickets.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => toggleOverviewFilter('alta')}
+                          className="inline-flex cursor-pointer items-center gap-1 font-medium text-orange-700 hover:underline dark:text-orange-400"
+                        >
+                          <Flag className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span className="tabular-nums">{highPriorityTickets.length} de prioridad alta/urgente</span>
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800" aria-hidden="true">
+                      {openPct > 0 && <div style={{ width: `${openPct}%` }} className="bg-[#FEC926] transition-all duration-300" />}
+                      {inProgressPct > 0 && <div style={{ width: `${inProgressPct}%` }} className="bg-blue-600 transition-all duration-300 dark:bg-blue-500" />}
+                    </div>
+                  </div>
+                )}
+
+                {/* Vista filtrada al pulsar un indicador, o listas directas por defecto */}
+                {focusedOverviewConfig ? (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-3 border-b border-stone-200 pb-2 dark:border-neutral-800">
+                      <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-neutral-100">
+                        <focusedOverviewConfig.icon
+                          className={`h-3.5 w-3.5 ${focusedOverviewConfig.iconClass}`}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>{focusedOverviewConfig.title}</span>
+                        <span className="font-mono font-normal tabular-nums text-stone-400 dark:text-neutral-500">
+                          {focusedOverviewConfig.items.length}
+                        </span>
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setOverviewFilter('todos')}
+                        className="cursor-pointer text-xs font-medium text-stone-500 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
+                      >
+                        Ver resumen completo
+                      </button>
+                    </div>
+
+                    {focusedOverviewConfig.items.length > 0 ? (
+                      <div className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                        {focusedOverviewConfig.items.map(item => (
+                          <OverviewTicketRow
+                            key={item.id}
+                            ticket={item}
+                            onOpen={open}
+                            showTechnician={focusedOverviewConfig.showTechnician}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="py-6 text-xs text-stone-500 dark:text-neutral-400">
+                        {focusedOverviewConfig.emptyText}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* Listas directas accionables */}
+                    <div className="overview-lists-grid">
+                      {/* Columna 1: Asignados a mí */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
+                          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-neutral-100">
+                            <UserCheck className="h-3.5 w-3.5 text-[#855C00] dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Asignados a mí</span>
+                          </h3>
+                          <span className="font-mono text-xs tabular-nums text-stone-400 dark:text-neutral-500">
+                            {myAssignedTickets.length}
+                          </span>
+                        </div>
+
+                        {myAssignedTickets.length > 0 ? (
+                          <div className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                            {myAssignedTickets.slice(0, 6).map(item => (
+                              <OverviewTicketRow key={item.id} ticket={item} onOpen={open} />
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-5 text-xs text-stone-500 dark:text-neutral-400">
+                            No tienes tickets activos asignados por el momento.
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Columna 2: En proceso (o abiertos por iniciar si no hay en proceso) */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
+                          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-stone-900 dark:text-neutral-100">
+                            {inProgressTickets.length > 0 ? (
+                              <>
+                                <CircleDot className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" strokeWidth={1.75} aria-hidden="true" />
+                                <span>En proceso</span>
+                              </>
+                            ) : (
+                              <>
+                                <Clock className="h-3.5 w-3.5 text-[#855C00] dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                                <span>Abiertos pendientes</span>
+                              </>
+                            )}
+                          </h3>
+                          <span className="font-mono text-xs tabular-nums text-stone-400 dark:text-neutral-500">
+                            {inProgressTickets.length > 0 ? inProgressTickets.length : openQueueTickets.length}
+                          </span>
+                        </div>
+
+                        {(inProgressTickets.length > 0 ? inProgressTickets : openQueueTickets).length > 0 ? (
+                          <div className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                            {(inProgressTickets.length > 0 ? inProgressTickets : openQueueTickets).slice(0, 6).map(item => (
+                              <OverviewTicketRow
+                                key={item.id}
+                                ticket={item}
+                                onOpen={open}
+                                showTechnician={!onlyAssigned}
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="py-5 text-xs text-stone-500 dark:text-neutral-400">
+                            No hay solicitudes activas en atención ahora mismo.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Sección adicional solo cuando existen tickets sin asignar */}
+                    {!onlyAssigned && unassignedTickets.length > 0 && (
+                      <div className="space-y-2 pt-1">
+                        <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
+                          <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                            <AlertCircle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Pendientes de asignar</span>
+                          </h3>
+                          <span className="font-mono text-xs tabular-nums text-amber-700 dark:text-amber-400">
+                            {unassignedTickets.length}
+                          </span>
+                        </div>
+                        <div className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                          {unassignedTickets.slice(0, 5).map(item => (
+                            <OverviewTicketRow key={item.id} ticket={item} onOpen={open} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </section>
+          ) : (
+            <section className="helpdesk-empty-desktop helpdesk-main-pane flex-1 flex-col items-center justify-center px-8 py-16 text-center">
+              <FileText className="h-7 w-7 text-stone-400 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
+              <h2 className="mt-3 text-base font-semibold text-stone-900 dark:text-white">Selecciona un ticket</h2>
+              <p className="mt-1 max-w-xs text-sm text-stone-500 dark:text-neutral-400">
+                Elige una solicitud de la bandeja para revisar su detalle o crea una nueva.
+              </p>
+              <button type="button" className={`${secondaryBtn} mt-4`} onClick={startNewRequest}>
+                <Plus aria-hidden="true" className="h-4 w-4" strokeWidth={1.75} />
+                <span>Nueva solicitud</span>
+              </button>
+            </section>
+          )
         )}
       </div>
 
