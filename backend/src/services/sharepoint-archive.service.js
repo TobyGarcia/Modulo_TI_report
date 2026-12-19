@@ -50,9 +50,9 @@ function buildSharePointArchivePath({ category = '01_Tickets_Mesa_Ayuda', date =
 }
 
 async function getGraphToken() {
-  const tenantId = process.env.AZURE_TENANT_ID || process.env.M365_TENANT_ID;
-  const clientId = process.env.AZURE_CLIENT_ID || process.env.M365_CLIENT_ID;
-  const clientSecret = process.env.AZURE_CLIENT_SECRET || process.env.M365_CLIENT_SECRET;
+  const tenantId = process.env.SHAREPOINT_TENANT_ID || process.env.AZURE_TENANT_ID || process.env.M365_TENANT_ID;
+  const clientId = process.env.SHAREPOINT_CLIENT_ID || process.env.AZURE_CLIENT_ID || process.env.M365_CLIENT_ID;
+  const clientSecret = process.env.SHAREPOINT_CLIENT_SECRET || process.env.AZURE_CLIENT_SECRET || process.env.M365_CLIENT_SECRET;
   if (!tenantId || !clientId || !clientSecret) {
     throw new Error('Faltan credenciales de Azure/M365 para archivar en SharePoint.');
   }

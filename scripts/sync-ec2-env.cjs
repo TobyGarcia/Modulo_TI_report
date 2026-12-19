@@ -83,6 +83,9 @@ function buildEc2EnvLines(config, { siteDomain } = {}) {
     `SHAREPOINT_DRIVE_NAME=${formatComposeEnvValue(config.SHAREPOINT_DRIVE_NAME || '')}`,
     `SHAREPOINT_ROOT_FOLDER=${formatComposeEnvValue(config.SHAREPOINT_ROOT_FOLDER || '')}`,
     `SHAREPOINT_WEBHOOK_URL=${formatComposeEnvValue(config.SHAREPOINT_WEBHOOK_URL || '')}`,
+    `SHAREPOINT_TENANT_ID=${formatComposeEnvValue(config.SHAREPOINT_TENANT_ID || '')}`,
+    `SHAREPOINT_CLIENT_ID=${formatComposeEnvValue(config.SHAREPOINT_CLIENT_ID || '')}`,
+    `SHAREPOINT_CLIENT_SECRET=${formatComposeEnvValue(config.SHAREPOINT_CLIENT_SECRET || '')}`,
     ''
   ];
 
