@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS entra_oauth_flows (
   consumed_at TIMESTAMPTZ
 );
 CREATE SEQUENCE IF NOT EXISTS ticket_workflow_folio_seq;
+CREATE SEQUENCE IF NOT EXISTS ticket_workflow_folio_itz_seq;
+CREATE SEQUENCE IF NOT EXISTS ticket_workflow_folio_mcc_seq;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS workflow_version INT NOT NULL DEFAULT 1;
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS titulo VARCHAR(180);
 ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS motivo_grupo VARCHAR(120);

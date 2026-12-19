@@ -5,6 +5,7 @@ const categories = require('../../../shared/ticket-motives.json');
 
 const BLUE = [23, 54, 93];
 const PALE = [219, 229, 241];
+const ITZ_YELLOW = [255, 203, 36];
 const SATISFACTION = ['Muy insatisfecho', 'Insatisfecho', 'Neutral', 'Satisfecho', 'Muy satisfecho'];
 const present = (value) => value == null ? '' : String(value).trim();
 const normalize = (value) => present(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -62,8 +63,11 @@ function createTicketReportPdf(ticket, options = {}) {
     doc.setDrawColor(0); doc.setLineWidth(0.15); doc.rect(margin, top, body, h);
     [x1, x2, x3].forEach((x) => doc.line(x, top, x, top + h));
     doc.line(x2, top + 6, margin + body, top + 6); doc.line(x2, top + 12, margin + body, top + 12);
-    const company = present(ticket.empresa).toUpperCase();
-    const asset = /MCCLICK|\bMOS\b/.test(company) ? 'ticket-report-logo-mos.jpg' : /\bITZ\b/.test(company) ? 'ticket-report-logo.jpg' : null;
+    const company = present(ticket.empresa_documento || ticket.empresa).toUpperCase();
+    const isItz = /ITZAMNA|ITZ/.test(company) && !/MCCLICK|MOS/.test(company);
+    const barColor = isItz ? ITZ_YELLOW : BLUE;
+    const paleColor = isItz ? [255, 246, 204] : PALE;
+    const asset = /MCCLICK|\bMOS\b/.test(company) ? 'ticket-report-logo-mos.jpg' : /ITZAMNA|\bITZ\b/.test(company) ? 'ticket-report-logo.jpg' : null;
     try {
       if (!asset) throw new Error('Sin logotipo identificado');
       const bytes = fs.readFileSync(path.join(__dirname, '../assets', asset));
@@ -75,15 +79,15 @@ function createTicketReportPdf(ticket, options = {}) {
     font(7.3); ['Sistema:', 'Versión:', 'Página:'].forEach((label, i) => doc.text(label, x2 + 2, top + 4 + i * 6));
     doc.text('SGI', (x3 + margin + body) / 2, top + 4, { align: 'center' });
     doc.text('00', (x3 + margin + body) / 2, top + 10, { align: 'center' });
-    doc.setFillColor(...BLUE); doc.rect(margin, top + h, body, 7, 'FD');
-    doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.setFillColor(...barColor); doc.rect(margin, top + h, body, 7, 'FD');
+    doc.setTextColor(isItz ? 0 : 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
     doc.text('SOLICITUD DE ORDEN DE TRABAJO DE TI', width / 2, top + h + 5, { align: 'center' });
     doc.setTextColor(0); y = top + h + 14;
   }
   function nextPage() { doc.addPage(); header(); }
   function ensure(space) { if (y + space > height - 11) nextPage(); }
   function section(title) {
-    ensure(8); doc.setFillColor(...PALE); doc.rect(margin, y, body, 5, 'FD');
+    ensure(8); doc.setFillColor(...(present(ticket.empresa_documento).toUpperCase() === 'ITZAMNA' ? [255, 246, 204] : PALE)); doc.rect(margin, y, body, 5, 'FD');
     font(9, 'bold'); doc.text(title, width / 2, y + 3.7, { align: 'center' }); y += 5;
   }
   function row(cells, minHeight = 8) {
@@ -127,7 +131,7 @@ function createTicketReportPdf(ticket, options = {}) {
     ensure(headingH + optionH);
     groups.forEach((group, col) => {
       const x = margin + col * cellWidth;
-      doc.setFillColor(...PALE); doc.rect(x, y, cellWidth, headingH, 'FD');
+      doc.setFillColor(...(present(ticket.empresa_documento).toUpperCase() === 'ITZAMNA' ? [255, 246, 204] : PALE)); doc.rect(x, y, cellWidth, headingH, 'FD');
       const groupSelected = normalize(group.title) === normalize(selectedGroup);
       font(7, 'bold'); doc.text(`${groupSelected ? '[X]' : '[ ]'} ${group.title}`, x + 1.2, y + 3.8, { maxWidth: cellWidth - 2 });
       doc.rect(x, y + headingH, cellWidth, optionH);
