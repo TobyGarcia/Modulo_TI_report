@@ -1,11 +1,89 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, FileSpreadsheet, FileJson, Printer, Edit3, Trash2, QrCode, Eye, Monitor, RefreshCw, Globe, ShieldAlert, FileText, Download, UserCheck, RotateCcw } from 'lucide-react';
+import {
+  Archive,
+  BatteryCharging,
+  Building2,
+  Camera,
+  CheckCircle2,
+  Cpu,
+  Download,
+  Edit3,
+  Eye,
+  FileJson,
+  FileSpreadsheet,
+  Filter,
+  Laptop,
+  Layers,
+  MapPin,
+  Monitor,
+  Plus,
+  Printer,
+  QrCode,
+  RotateCcw,
+  Router,
+  Search,
+  Server,
+  ShieldAlert,
+  Smartphone,
+  Trash2,
+  User,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
 import { generarFormatoBajaPDF } from '../utils/pdfGenerator';
-import Modal from './ui/Modal';
+import Modal, { MODAL_BTN_PRIMARY, MODAL_BTN_SECONDARY, MODAL_PANEL, MODAL_SECTION_TITLE, ModalFooter, ModalHeader } from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
+
+function getCategoryIcon(tipoNombre, tipoId) {
+  const name = String(tipoNombre || '').toLowerCase();
+  const id = Number(tipoId);
+  if (id === 1 || name.includes('cómputo') || name.includes('computo') || name.includes('laptop') || name.includes('pc')) return Laptop;
+  if (id === 2 || name.includes('impresora') || name.includes('multifuncional')) return Printer;
+  if (id === 3 || name.includes('monitor') || name.includes('pantalla')) return Monitor;
+  if (id === 4 || name.includes('red') || name.includes('comunicaci')) return Router;
+  if (id === 6 || name.includes('servidor') || name.includes('almacenamiento')) return Server;
+  if (id === 7 || name.includes('movil') || name.includes('smartphone') || name.includes('tablet') || name.includes('celular')) return Smartphone;
+  if (id === 8 || name.includes('ups') || name.includes('no break') || name.includes('bater')) return BatteryCharging;
+  if (id === 9 || name.includes('vigilancia') || name.includes('cámara') || name.includes('camara')) return Camera;
+  return Layers;
+}
+
+function getStatusMeta(eq) {
+  const hasAssignedPerson = Boolean(
+    eq.empleado_id ||
+    (eq.personal_asignado && !['no asignado', 'sin asignar', 'resguardo'].includes(eq.personal_asignado.trim().toLowerCase()))
+  );
+  const label = hasAssignedPerson && eq.estado_nombre === 'Resguardo'
+    ? 'Asignado'
+    : (eq.estado_nombre || (hasAssignedPerson ? 'Asignado' : 'Resguardo'));
+  const normalized = label.trim().toLowerCase();
+
+  if (normalized.includes('asign')) {
+    return { label, Icon: CheckCircle2, colorClass: 'text-emerald-700 dark:text-emerald-400' };
+  }
+  if (normalized.includes('manten') || normalized.includes('revisi') || normalized.includes('repar')) {
+    return { label, Icon: Wrench, colorClass: 'text-amber-700 dark:text-[#FEC926]' };
+  }
+  if (normalized.includes('baja') || normalized.includes('dañ')) {
+    return { label, Icon: ShieldAlert, colorClass: 'text-red-600 dark:text-red-400' };
+  }
+  return { label, Icon: Archive, colorClass: 'text-stone-600 dark:text-neutral-300' };
+}
+
+function formatHardwareLines(eq) {
+  const cpu = String(eq.cpu || '').trim();
+  const ram = String(eq.ram_capacidad || '').trim();
+  const disk = String(eq.disco_capacidad || '').trim();
+  const memParts = [ram ? (/\bram\b/i.test(ram) ? ram : `${ram} RAM`) : '', disk].filter(Boolean);
+  return {
+    cpu,
+    memory: memParts.join(' · '),
+    hasAny: Boolean(cpu || memParts.length > 0),
+  };
+}
 
 export default function EquipmentList({
   token,
@@ -41,6 +119,7 @@ export default function EquipmentList({
   const [filterEmpresa, setFilterEmpresa] = useState('');
   const [filterCiudad, setFilterCiudad] = useState('');
   const [filterArea, setFilterArea] = useState('');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const [catalogosOptions, setCatalogosOptions] = useState({
     tipos_equipo: [],
@@ -272,7 +351,7 @@ export default function EquipmentList({
       dialog.alert(check.reason, { title: 'Equipo requerido para QR', variant: 'warning' });
       return;
     }
-    setQrModalEquipo({ ...equipo, hostname: check.hostname });
+    setQrModalEquipo({ ...equipo, hostname: check.hostname || equipo.hostname });
   };
 
   const handlePrintSelected = () => {
@@ -339,149 +418,208 @@ export default function EquipmentList({
     }
   };
 
+  const activeFilterCount = [filterTipoEquipo, filterEmpresa, filterCiudad, filterArea].filter(Boolean).length;
+  const hasAnyFilter = Boolean(activeFilterCount > 0 || search);
+  const canManageBulk = currentUser?.role === 'admin' || currentUser?.role === 'supervisor';
+
+  const toolBtnClass =
+    'client-action inline-flex cursor-pointer items-center justify-center gap-1 rounded-md border border-stone-300 bg-white px-2 py-2 text-[11px] font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-3 sm:text-xs dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-200 dark:hover:bg-white/[0.06]';
+  const selectClass =
+    'w-full rounded-md border border-stone-300 bg-white px-2.5 py-2 text-xs font-medium text-stone-900 outline-none transition-colors focus:border-stone-950 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100 dark:focus:border-[#FEC926]';
+  const iconActionBtnClass =
+    'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-white/[0.08] dark:hover:text-white';
+
   return (
-    <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
-      {/* Encabezado e Inicios de Acción */}
-      <div className="itz-card flex flex-col md:flex-row md:items-center md:justify-between gap-4 p-5 sm:p-6">
-        <div className="flex items-start gap-3.5">
-          <div className="w-12 h-12 rounded-xl bg-black text-[#FEC926] flex items-center justify-center shrink-0 shadow-sm">
-            <Monitor className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold text-black tracking-tight itz-title-rule">
-              Inventario de Equipos & Etiquetas QR
+    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+      {/* Encabezado editorial */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-stone-950 sm:text-2xl dark:text-white">
+              Inventario de equipos
             </h1>
-            <p className="text-xs sm:text-sm text-neutral-500 mt-1.5">
-              Gestión centralizada de equipos de cómputo, bajas de activos TI (R3PTI1) y etiquetas QR.
-            </p>
+            {!loading && (
+              <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                {equipments.length} {equipments.length === 1 ? 'registro' : 'registros'}
+              </span>
+            )}
           </div>
+          <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+            Activos TI, etiquetas QR y bajas R3PTI1
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {(currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
+        <div className="space-y-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:space-y-0">
+          <div className={`grid gap-1.5 sm:contents ${canManageBulk ? 'grid-cols-3' : 'grid-cols-1'}`}>
+            {canManageBulk && (
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={exporting}
+                className={toolBtnClass}
+                title="Genera un archivo Excel con una hoja por categoría"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate">{exporting ? 'Exportando…' : 'Exportar'}</span>
+              </button>
+            )}
+
             <button
-              onClick={handleExport}
-              disabled={exporting}
-              className="itz-btn-outline !py-2 !px-3.5 !text-xs"
-              title="Genera un archivo con una hoja por categoría"
+              type="button"
+              onClick={onImportClick}
+              className={toolBtnClass}
             >
-              <Download className="w-4 h-4 text-[#8A6500]" />
-              <span>{exporting ? 'Generando Excel...' : 'Exportar Excel'}</span>
+              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="truncate">Importar</span>
             </button>
-          )}
+
+            {canManageBulk && (
+              <button
+                type="button"
+                onClick={onAuditImportClick}
+                className={toolBtnClass}
+                title="Cruza auditorías de equipos Windows y conserva el historial"
+              >
+                <FileJson className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate">Auditorías</span>
+              </button>
+            )}
+          </div>
 
           <button
-            onClick={onImportClick}
-            className="itz-btn-outline !py-2 !px-3.5 !text-xs"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-[#8A6500]" />
-            <span>Importar Excel</span>
-          </button>
-
-          {(currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
-            <button
-              onClick={onAuditImportClick}
-              className="itz-btn-outline !py-2 !px-3.5 !text-xs"
-              title="Cruza auditorías de equipos Windows y conserva el historial"
-            >
-              <FileJson className="w-4 h-4" />
-              <span>Auditorías ITZ</span>
-            </button>
-          )}
-
-          <button
+            type="button"
             onClick={onAddClick}
-            className="itz-btn-gold !py-2 !px-4 !text-xs shadow-sm"
+            className={`${MODAL_BTN_PRIMARY} w-full sm:w-auto`}
           >
-            <Plus className="w-4 h-4" />
-            <span>Nuevo Equipo</span>
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <span>Nuevo equipo</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Barra de Pestañas de Estado (Activos vs Historial de Bajas) */}
-      <div className="itz-card flex justify-between items-center p-1.5 text-xs font-bold">
-        <div className="flex flex-wrap gap-1.5">
+      {/* Pestañas planas con línea inferior */}
+      <div className="flex flex-col gap-3 border-b border-stone-200 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-800">
+        <div role="tablist" aria-label="Vista del inventario" className="-mb-px flex items-center gap-6 overflow-x-auto no-scrollbar">
           <button
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === 'activos'}
             onClick={() => handleFilterChange('activos')}
-            className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-xs font-semibold transition-colors sm:text-sm ${
               statusFilter === 'activos'
-                ? 'bg-black text-[#FEC926] font-bold shadow-sm'
-                : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
+                ? 'border-[#FEC926] text-stone-950 dark:text-white'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
             }`}
           >
-            <Monitor className="w-4 h-4" />
-            <span>Equipos Activos</span>
+            <Monitor className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Equipos activos</span>
           </button>
 
           <button
+            type="button"
+            role="tab"
+            aria-selected={statusFilter === 'bajas'}
             onClick={() => handleFilterChange('bajas')}
-            className={`px-4 py-2.5 rounded-xl transition flex items-center space-x-2 ${
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-2 border-b-2 pb-3 pt-1 text-xs font-semibold transition-colors sm:text-sm ${
               statusFilter === 'bajas'
-                ? 'bg-red-600 text-white shadow-sm'
-                : 'text-neutral-600 hover:bg-red-50 hover:text-red-700'
+                ? 'border-red-500 text-stone-950 dark:text-white'
+                : 'border-transparent text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
             }`}
           >
-            <ShieldAlert className="w-4 h-4" />
-            <span>Equipos Dados de Baja (Historial R3PTI1)</span>
+            <ShieldAlert className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>Historial de bajas (R3PTI1)</span>
           </button>
         </div>
+
+        {statusFilter === 'activos' && selectedIds.length > 0 && (
+          <div className="flex items-center justify-between gap-2.5 pb-2.5 sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="cursor-pointer text-xs font-medium text-stone-500 transition-colors hover:text-stone-900 dark:text-neutral-400 dark:hover:text-white"
+            >
+              Deseleccionar ({selectedIds.length})
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintSelected}
+              className="client-action inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md bg-[#FEC926] px-3 py-1.5 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515]"
+            >
+              <Printer className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Imprimir {selectedIds.length} {selectedIds.length === 1 ? 'etiqueta' : 'etiquetas'}</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Barra de Filtros, Búsqueda y Selección Masiva */}
-      <div className="itz-card p-4 space-y-3">
-        <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-          <div className="relative w-full md:w-96">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 transform -translate-y-1/2 text-neutral-400" />
+      {/* Búsqueda y filtros integrados */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative min-w-0 flex-1 sm:max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
             <input
               ref={searchRef}
               type="text"
               value={search}
               onChange={handleSearchChange}
-              placeholder={statusFilter === 'bajas' ? "Buscar en bajas por Hostname, Serial, Motivo..." : "Buscar por Hostname, Serial, Persona, Marca, Área..."}
-              className="itz-input !pl-10 !py-2 !text-xs"
+              placeholder={statusFilter === 'bajas' ? 'Buscar por hostname, serial o motivo…' : 'Buscar por hostname, serial, persona, marca o área…'}
+              className="w-full rounded-md border border-stone-300 bg-white py-2 pl-9 pr-8 text-xs text-stone-950 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950 sm:text-sm dark:border-neutral-800 dark:bg-[#141416] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-[#FEC926]"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  fetchEquipments('', statusFilter);
+                }}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-stone-400 hover:text-stone-900 dark:text-neutral-500 dark:hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center space-x-2.5 w-full md:w-auto justify-end">
+          {statusFilter === 'activos' && (
             <button
-              onClick={() => fetchEquipments(search, statusFilter)}
-              className="p-2 bg-white border border-neutral-300 rounded-xl hover:border-black hover:bg-[#FFF9E6] text-neutral-700 hover:text-black transition"
-              title="Recargar"
+              type="button"
+              onClick={() => setShowMobileFilters((prev) => !prev)}
+              className={`${toolBtnClass} md:hidden`}
+              aria-expanded={showMobileFilters}
             >
-              <RefreshCw className="w-4 h-4 text-[#8A6500]" />
+              <Filter className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Filtros</span>
+              {activeFilterCount > 0 && (
+                <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-[#FEC926]">
+                  ({activeFilterCount})
+                </span>
+              )}
             </button>
+          )}
 
-            {statusFilter === 'activos' && (filterTipoEquipo || filterEmpresa || filterCiudad || filterArea || search) && (
-              <button
-                onClick={clearActiveFilters}
-                className="px-3 py-2 text-xs font-bold text-red-700 bg-red-50 hover:bg-red-100 rounded-xl transition border border-red-200"
-              >
-                Limpiar Filtros
-              </button>
-            )}
-
-            {statusFilter === 'activos' && selectedIds.length > 0 && (
-              <button
-                onClick={handlePrintSelected}
-                className="itz-btn-gold !py-2 !px-4 !text-xs shadow-sm"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Imprimir {selectedIds.length} Etiquetas</span>
-              </button>
-            )}
-          </div>
+          {statusFilter === 'activos' && hasAnyFilter && (
+            <button
+              type="button"
+              onClick={clearActiveFilters}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-2 text-xs font-medium text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-white/[0.06] dark:hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Limpiar filtros</span>
+            </button>
+          )}
         </div>
 
-        {/* Desplegables de Filtración Activa por Catálogos */}
+        {/* Desplegables por catálogo */}
         {statusFilter === 'activos' && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t text-xs">
+          <div className={`${showMobileFilters ? 'grid' : 'hidden'} grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid md:grid-cols-4`}>
             <div>
-              <label className="block text-[10px] font-bold text-gray-500 mb-1">Categoría / Tipo</label>
+              <label className="mb-1 block text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                Categoría
+              </label>
               <select
                 value={filterTipoEquipo}
                 onChange={(e) => setFilterTipoEquipo(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
+                className={selectClass}
               >
                 <option value="">Todas las categorías</option>
                 {catalogosOptions.tipos_equipo.map(t => (
@@ -491,11 +629,13 @@ export default function EquipmentList({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold text-gray-500 mb-1">Empresa</label>
+              <label className="mb-1 block text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                Empresa
+              </label>
               <select
                 value={filterEmpresa}
                 onChange={(e) => setFilterEmpresa(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
+                className={selectClass}
               >
                 <option value="">Todas las empresas</option>
                 {catalogosOptions.empresas.map(emp => (
@@ -505,11 +645,13 @@ export default function EquipmentList({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold text-gray-500 mb-1">Base / Ciudad</label>
+              <label className="mb-1 block text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                Base / Ciudad
+              </label>
               <select
                 value={filterCiudad}
                 onChange={(e) => setFilterCiudad(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
+                className={selectClass}
               >
                 <option value="">Todas las bases</option>
                 {catalogosOptions.bases.map(b => (
@@ -519,11 +661,13 @@ export default function EquipmentList({
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold text-gray-500 mb-1">Área / Depto</label>
+              <label className="mb-1 block text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                Área / Departamento
+              </label>
               <select
                 value={filterArea}
                 onChange={(e) => setFilterArea(e.target.value)}
-                className="w-full border rounded-lg px-2.5 py-1.5 bg-gray-50 text-gray-800 font-semibold focus:ring-2 focus:ring-[#FEC926] outline-none"
+                className={selectClass}
               >
                 <option value="">Todas las áreas</option>
                 {catalogosOptions.areas.map(a => (
@@ -536,142 +680,267 @@ export default function EquipmentList({
       </div>
 
       {refreshError && (
-        <p role="alert" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          No se pudo actualizar la lista. Usa Recargar para consultar los datos actuales.
-        </p>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">
+          <span>No se pudo actualizar la lista con los datos más recientes.</span>
+          <button
+            type="button"
+            onClick={() => fetchEquipments(search, statusFilter)}
+            className="cursor-pointer font-semibold underline"
+          >
+            Reintentar
+          </button>
+        </div>
       )}
-      {/* Tabla Principal */}
-      <div className="bg-white rounded-2xl shadow-sm border overflow-hidden">
+
+      {/* Superficie principal de datos */}
+      <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
         {loading ? (
-          <div className="p-12 text-center text-gray-500">
-            <div className="w-8 h-8 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            Cargando registros...
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center text-xs text-stone-500 dark:text-neutral-400">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-[#FEC926] dark:border-neutral-700 dark:border-t-[#FEC926]" />
+            <span>Cargando inventario…</span>
           </div>
         ) : equipments.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
+          <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
             {statusFilter === 'bajas' ? (
-              <ShieldAlert className="w-12 h-12 text-gray-300 mx-auto text-amber-500" />
+              <ShieldAlert className="h-8 w-8 text-stone-300 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
             ) : (
-              <Monitor className="w-12 h-12 text-gray-300 mx-auto" />
+              <Monitor className="h-8 w-8 text-stone-300 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
             )}
-            <p className="text-gray-600 font-medium">
+            <p className="text-sm font-medium text-stone-900 dark:text-white">
               {authError
-                ? 'Atención: Sesión de TI Expirada'
+                ? 'Sesión de TI expirada'
                 : statusFilter === 'bajas'
-                ? 'No hay registros de bajas de equipos en el historial.'
-                : 'No se encontraron equipos activos registrados.'}
+                ? 'No hay bajas registradas'
+                : 'No se encontraron equipos'}
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="max-w-md text-xs text-stone-500 dark:text-neutral-400">
               {authError
-                ? 'Su token de inicio de sesión ha vencido o requiere volver a identificarse.'
+                ? 'Tu sesión ha vencido; vuelve a iniciar sesión para consultar el inventario.'
                 : statusFilter === 'bajas'
-                ? 'Los equipos que desincorpore del inventario aparecerán en esta lista con su Acta R3PTI1 en PDF.'
-                : 'Prueba importando tu plantilla de Excel o añadiendo un nuevo registro.'}
+                ? 'Los equipos desincorporados aparecerán aquí junto con su acta R3PTI1.'
+                : hasAnyFilter
+                ? 'Prueba ajustando los filtros activos o limpiando la búsqueda.'
+                : 'Importa una plantilla de Excel o registra un nuevo equipo.'}
             </p>
           </div>
         ) : statusFilter === 'bajas' ? (
-          /* TABLA DE HISTORIAL DE BAJAS (R3PTI1) */
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-700">
-              <thead className="bg-red-50 text-xs font-semibold text-red-900 uppercase tracking-wider border-b border-red-200">
-                <tr>
-                  <th className="p-4">Fecha Baja / Formato</th>
-                  <th className="p-4">Hostname / Serial</th>
-                  <th className="p-4">Marca & Modelo</th>
-                  <th className="p-4">Motivo de la Baja</th>
-                  <th className="p-4">Ubicación / Área</th>
-                  <th className="p-4">Solicitó / Autorizó (TI)</th>
-                  <th className="p-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {currentEquipments.map((baja) => {
-                  const fechaStr = baja.fecha_baja ? String(baja.fecha_baja).split('T')[0] : 'N/A';
-
-                  return (
-                    <tr key={baja.id} className="hover:bg-red-50/40 transition bg-red-50/10">
-                      <td className="p-4">
-                        <div className="font-bold text-red-900">{fechaStr}</div>
-                        <span className="inline-block px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-red-100 text-red-800 border border-red-200">
-                          {baja.codigo_formato || 'R3PTI1'}
-                        </span>
-                      </td>
-                      <td className="p-4 font-medium">
-                        <div className="font-mono text-gray-900 font-bold">{baja.hostname || 'N/A'}</div>
-                        <div className="text-xs font-mono text-gray-500">S/N: {baja.serial}</div>
-                      </td>
-                      <td className="p-4">
-                        <div className="text-gray-900 font-semibold">{baja.marca}</div>
-                        <div className="text-xs text-gray-500">{baja.modelo}</div>
-                      </td>
-                      <td className="p-4">
-                        <span className="inline-block px-2.5 py-1 text-xs font-bold text-amber-900 bg-amber-100 rounded-lg border border-amber-300">
-                          {baja.motivo}
-                        </span>
-                        {baja.observaciones && (
-                          <div className="text-xs text-gray-500 mt-1 line-clamp-1">{baja.observaciones}</div>
-                        )}
-                      </td>
-                      <td className="p-4">
-                        <div className="text-gray-900">{baja.empresa || 'ITZ OIL & GAS'}</div>
-                        <div className="text-xs text-gray-500">{baja.area || 'N/A'}</div>
-                      </td>
-                      <td className="p-4 text-xs">
-                        <div className="text-gray-800"><strong>Solicitó:</strong> {baja.solicitante_nombre || 'Soporte TI'}</div>
-                        <div className="text-gray-600"><strong>Autorizó:</strong> {baja.autoriza_nombre || 'Jefe de TI'}</div>
-                      </td>
-                      <td className="p-4 text-center">
-                        <div className="flex items-center justify-center space-x-2">
-                          <button
-                            onClick={() => generarFormatoBajaPDF(baja, baja)}
-                            className="px-3 py-1.5 text-xs font-bold text-red-800 bg-red-100 hover:bg-red-200 border border-red-300 rounded-xl transition shadow-sm flex items-center space-x-1"
-                            title="Descargar Acta de Baja R3PTI1 en PDF"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Descargar PDF (R3PTI1)</span>
-                          </button>
-
-                          {baja.equipo_id && (currentUser?.role === 'admin' || currentUser?.role === 'supervisor') && (
-                            <>
-                              <button
-                                onClick={() => onEditClick({
-                                  ...baja,
-                                  id: baja.equipo_id,
-                                  ciudad: baja.equipo_ciudad ?? baja.ciudad,
-                                  observaciones: baja.equipo_observaciones ?? baja.observaciones
-                                })}
-                                className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
-                                title="Editar Equipo"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleRestore(baja)}
-                                className="px-3 py-1.5 text-xs font-bold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl transition shadow-sm flex items-center space-x-1"
-                                title="Restaurar equipo al inventario activo (Resguardo)"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>Restaurar</span>
-                              </button>
-                            </>
-                          )}
-
-                          {baja.equipo_id && (
-                            <button
-                              onClick={() => handleOpenQrModal({ id: baja.equipo_id, hostname: baja.hostname, serial: baja.serial, tipo_equipo_id: baja.tipo_equipo_id })}
-                              className="p-1.5 text-amber-800 hover:bg-amber-100 rounded-lg transition"
-                              title="Ver Código QR"
-                            >
-                              <QrCode className="w-4 h-4" />
-                            </button>
-                          )}
+          /* HISTORIAL DE BAJAS (R3PTI1) */
+          <>
+            {/* Móvil y tablet (< lg) */}
+            <div className="divide-y divide-stone-200 lg:hidden dark:divide-neutral-800">
+              {currentEquipments.map((baja) => {
+                const fechaStr = baja.fecha_baja ? String(baja.fecha_baja).split('T')[0] : 'N/A';
+                return (
+                  <article key={baja.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono font-semibold text-stone-950 dark:text-white">{fechaStr}</span>
+                          <span className="font-mono text-[11px] font-medium text-red-600 dark:text-red-400">
+                            {baja.codigo_formato || 'R3PTI1'}
+                          </span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        <p className="mt-1 truncate font-mono text-sm font-semibold text-stone-950 dark:text-white">
+                          {baja.hostname || 'Sin hostname'}
+                        </p>
+                        <p className="font-mono text-xs text-stone-500 dark:text-neutral-400">
+                          S/N: {baja.serial || 'N/A'}
+                        </p>
+                      </div>
+                      <div className="text-right text-xs">
+                        <p className="font-medium text-stone-900 dark:text-neutral-200">{baja.marca || '—'}</p>
+                        <p className="text-stone-500 dark:text-neutral-400">{baja.modelo || ''}</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 border-t border-stone-100 pt-2.5 text-xs sm:grid-cols-2 dark:border-neutral-800/80">
+                      <div>
+                        <span className="text-[11px] text-stone-500 dark:text-neutral-400">Motivo</span>
+                        <p className="font-medium text-stone-900 dark:text-neutral-100">{baja.motivo || '—'}</p>
+                        {baja.observaciones && (
+                          <p className="mt-0.5 line-clamp-2 text-stone-500 dark:text-neutral-400">{baja.observaciones}</p>
+                        )}
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-stone-500 dark:text-neutral-400">Ubicación / Autorización</span>
+                        <p className="font-medium text-stone-900 dark:text-neutral-100">
+                          {baja.empresa || 'ITZ OIL & GAS'}{baja.area ? ` · ${baja.area}` : ''}
+                        </p>
+                        <p className="mt-0.5 text-stone-500 dark:text-neutral-400">
+                          Solicitó: {baja.solicitante_nombre || 'Soporte TI'} · Autorizó: {baja.autoriza_nombre || 'Jefe de TI'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2.5 dark:border-neutral-800/80">
+                      <button
+                        type="button"
+                        onClick={() => generarFormatoBajaPDF(baja, baja)}
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                      >
+                        <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>PDF R3PTI1</span>
+                      </button>
+
+                      {baja.equipo_id && canManageBulk && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleRestore(baja)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-emerald-200 bg-transparent px-2.5 py-1.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Restaurar</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onEditClick({
+                              ...baja,
+                              id: baja.equipo_id,
+                              ciudad: baja.equipo_ciudad ?? baja.ciudad,
+                              observaciones: baja.equipo_observaciones ?? baja.observaciones
+                            })}
+                            className={iconActionBtnClass}
+                            title="Editar equipo"
+                            aria-label="Editar equipo"
+                          >
+                            <Edit3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
+
+                      {baja.equipo_id && (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenQrModal({ id: baja.equipo_id, hostname: baja.hostname, serial: baja.serial, tipo_equipo_id: baja.tipo_equipo_id })}
+                          className={iconActionBtnClass}
+                          title="Ver código QR"
+                          aria-label="Ver código QR"
+                        >
+                          <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Escritorio (lg+) */}
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-stone-200 bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
+                  <tr>
+                    <th className="px-4 py-3">Fecha / Formato</th>
+                    <th className="px-4 py-3">Equipo</th>
+                    <th className="px-4 py-3">Marca y modelo</th>
+                    <th className="px-4 py-3">Motivo de baja</th>
+                    <th className="px-4 py-3">Empresa / Área</th>
+                    <th className="px-4 py-3">Solicitó / Autorizó</th>
+                    <th className="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200 dark:divide-neutral-800/90">
+                  {currentEquipments.map((baja) => {
+                    const fechaStr = baja.fecha_baja ? String(baja.fecha_baja).split('T')[0] : 'N/A';
+
+                    return (
+                      <tr key={baja.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="font-mono text-xs font-semibold text-stone-950 dark:text-white">{fechaStr}</div>
+                          <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-red-600 dark:text-red-400">
+                            <ShieldAlert className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{baja.codigo_formato || 'R3PTI1'}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="font-mono text-xs font-semibold text-stone-950 dark:text-white">{baja.hostname || 'Sin hostname'}</div>
+                          <div className="mt-0.5 font-mono text-xs text-stone-500 dark:text-neutral-400">S/N: {baja.serial || 'N/A'}</div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs font-medium text-stone-900 dark:text-neutral-100">{baja.marca || '—'}</div>
+                          <div className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{baja.modelo || ''}</div>
+                        </td>
+                        <td className="max-w-xs px-4 py-3.5 align-top">
+                          <div className="text-xs font-medium text-stone-900 dark:text-neutral-100">{baja.motivo || '—'}</div>
+                          {baja.observaciones && (
+                            <div className="mt-0.5 line-clamp-1 text-xs text-stone-500 dark:text-neutral-400">{baja.observaciones}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs font-medium text-stone-900 dark:text-neutral-100">{baja.empresa || 'ITZ OIL & GAS'}</div>
+                          <div className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{baja.area || '—'}</div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-xs">
+                          <div className="text-stone-800 dark:text-neutral-200">
+                            <span className="text-stone-500 dark:text-neutral-400">Solicitó: </span>
+                            {baja.solicitante_nombre || 'Soporte TI'}
+                          </div>
+                          <div className="mt-0.5 text-stone-600 dark:text-neutral-400">
+                            <span>Autorizó: </span>
+                            {baja.autoriza_nombre || 'Jefe de TI'}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => generarFormatoBajaPDF(baja, baja)}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                              title="Descargar acta de baja R3PTI1 en PDF"
+                            >
+                              <Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span>PDF</span>
+                            </button>
+
+                            {baja.equipo_id && canManageBulk && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleRestore(baja)}
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-emerald-200 bg-transparent px-2.5 text-xs font-medium text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                                  title="Restaurar equipo al inventario activo (Resguardo)"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>Restaurar</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onEditClick({
+                                    ...baja,
+                                    id: baja.equipo_id,
+                                    ciudad: baja.equipo_ciudad ?? baja.ciudad,
+                                    observaciones: baja.equipo_observaciones ?? baja.observaciones
+                                  })}
+                                  className={iconActionBtnClass}
+                                  title="Editar equipo"
+                                  aria-label="Editar equipo"
+                                >
+                                  <Edit3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                              </>
+                            )}
+
+                            {baja.equipo_id && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenQrModal({ id: baja.equipo_id, hostname: baja.hostname, serial: baja.serial, tipo_equipo_id: baja.tipo_equipo_id })}
+                                className={iconActionBtnClass}
+                                title="Ver código QR"
+                                aria-label="Ver código QR"
+                              >
+                                <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
             <Pagination
               currentPage={currentPage}
               totalPages={totalPages}
@@ -679,145 +948,349 @@ export default function EquipmentList({
               pageSize={pageSize}
               onPageChange={setCurrentPage}
             />
-          </div>
+          </>
         ) : (
-          /* TABLA DE EQUIPOS ACTIVOS */
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-700">
-              <thead className="bg-gray-50 text-xs font-semibold text-gray-500 uppercase tracking-wider border-b">
-                <tr>
-                  <th className="p-4 w-10">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.length === equipments.length && equipments.length > 0}
-                      onChange={handleSelectAll}
-                      className="rounded text-amber-800 focus:ring-[#FEC926]"
-                    />
-                  </th>
-                  <th className="p-4">Hostname / Serial</th>
-                  <th className="p-4">Personal / Ubicación</th>
-                  <th className="p-4">Empresa / Área</th>
-                  <th className="p-4">Marca & Modelo</th>
-                  <th className="p-4">Hardware (CPU / RAM / Disco)</th>
-                  <th className="p-4">Estado</th>
-                  <th className="p-4 text-center">Acciones</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {currentEquipments.map((eq) => {
-                  const isSelected = selectedIds.includes(eq.id);
+          /* EQUIPOS ACTIVOS */
+          <>
+            {/* Cabecera de selección rápida en móvil/tablet */}
+            <div className="flex items-center justify-between border-b border-stone-200 bg-[#FAFAF8] px-4 py-2.5 lg:hidden dark:border-neutral-800 dark:bg-[#111113]">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-stone-600 dark:text-neutral-300">
+                <input
+                  type="checkbox"
+                  checked={selectedIds.length === equipments.length && equipments.length > 0}
+                  onChange={handleSelectAll}
+                  className="h-4 w-4 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600"
+                />
+                <span>Seleccionar todos ({equipments.length})</span>
+              </label>
+              <span className="font-mono text-[11px] tabular-nums text-stone-500 dark:text-neutral-400">
+                Pág. {currentPage}/{totalPages}
+              </span>
+            </div>
 
-                  return (
-                    <tr
-                      key={eq.id}
-                      className={`hover:bg-amber-50/40 transition ${isSelected ? 'bg-amber-50/60' : ''}`}
-                    >
-                      <td className="p-4">
+            {/* Vista móvil y tablet (< lg): tarjetas apiladas sin scroll horizontal */}
+            <div className="divide-y divide-stone-200 lg:hidden dark:divide-neutral-800">
+              {currentEquipments.map((eq) => {
+                const isSelected = selectedIds.includes(eq.id);
+                const CategoryIcon = getCategoryIcon(eq.tipo_equipo_nombre, eq.tipo_equipo_id);
+                const status = getStatusMeta(eq);
+                const StatusIcon = status.Icon;
+                const hw = formatHardwareLines(eq);
+                const assignee = eq.empleado_nombre || eq.personal_asignado;
+                const qrValid = validateQrEligibility(eq).valid;
+
+                return (
+                  <article
+                    key={eq.id}
+                    className={`space-y-3 p-4 transition-colors ${
+                      isSelected ? 'bg-[#FEC926]/[0.07] dark:bg-[#FEC926]/[0.08]' : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-2.5">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleSelectOne(eq.id)}
-                          className="rounded text-amber-800 focus:ring-[#FEC926]"
+                          aria-label={`Seleccionar ${eq.hostname || eq.serial || 'equipo'}`}
+                          className="mt-0.5 h-4 w-4 shrink-0 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600"
                         />
-                      </td>
-                      <td className="p-4 font-medium">
-                        <span className="inline-block px-2 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-950 border border-amber-300 mb-1">
-                          {eq.tipo_equipo_nombre || 'Equipo de Cómputo'}
-                        </span>
-                        <div className="font-mono text-gray-900 font-bold">{eq.hostname || 'N/A'}</div>
-                        <div className="text-xs font-mono text-gray-500">S/N: {eq.serial}</div>
-                      </td>
-                      <td className="p-4">
-                        <div className="font-semibold text-gray-800">
-                          {eq.empleado_nombre || eq.personal_asignado || 'No asignado (Resguardo)'}
-                        </div>
-                        <div className="text-xs text-gray-500">{eq.ciudad}</div>
-                      </td>
-                      <td className="p-4">
-                        <div className="text-gray-900">{eq.empresa || 'N/A'}</div>
-                        <div className="text-xs text-gray-500">{eq.area || 'N/A'}</div>
-                      </td>
-                      <td className="p-4">
-                        <div className="text-gray-900 font-medium">{eq.marca}</div>
-                        <div className="text-xs text-gray-500">{eq.modelo}</div>
-                      </td>
-                      <td className="p-4 text-xs text-gray-600">
-                        <div>{eq.cpu}</div>
-                        <div className="text-gray-400">{eq.ram_capacidad} RAM | {eq.disco_capacidad}</div>
-                      </td>
-                      <td className="p-4 space-y-1">
-                        {(() => {
-                          const hasAssignedPerson = Boolean(eq.empleado_id || (eq.personal_asignado && !['no asignado', 'sin asignar', 'resguardo'].includes(eq.personal_asignado.trim().toLowerCase())));
-                          const displayStatus = hasAssignedPerson && eq.estado_nombre === 'Resguardo' ? 'Asignado' : (eq.estado_nombre || (hasAssignedPerson ? 'Asignado' : 'Resguardo'));
-                          return <>
-                        <span className={`inline-block px-2.5 py-0.5 text-[10px] font-extrabold uppercase rounded-md ${
-                          displayStatus === 'Asignado'
-                            ? 'bg-amber-100 text-amber-950'
-                            : 'bg-amber-100 text-amber-950'
-                        }`}>
-                          {displayStatus}
-                        </span>
-                          </>;
-                        })()}
-                        <div className="text-[11px] text-gray-500">{eq.estado_fisico || 'Excelente'}</div>
-                      </td>
-                      <td className="p-4 text-center">
-                        <div className="flex items-center justify-center space-x-1.5">
+                        <div className="min-w-0">
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                            <CategoryIcon className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="truncate">{eq.tipo_equipo_nombre || 'Equipo de Cómputo'}</span>
+                          </div>
                           <button
-                            onClick={() => handleOpenQrModal(eq)}
-                            className={`p-1.5 rounded-lg transition ${
-                              validateQrEligibility(eq).valid
-                                ? 'text-amber-800 hover:bg-amber-100'
-                                : 'text-gray-300 hover:bg-gray-100'
-                            }`}
-                            title={
-                              validateQrEligibility(eq).valid
-                                ? `Generar QR (${String(eq.hostname).trim().toUpperCase()})`
-                                : validateQrEligibility(eq).reason
-                            }
-                          >
-                            <QrCode className="w-4 h-4" />
-                          </button>
-
-                          <button
+                            type="button"
                             onClick={() => openDetail(eq)}
-                            className="p-1.5 text-amber-800 hover:bg-amber-100 rounded-lg transition"
-                            title="Ver información del equipo"
-                            aria-label={`Ver información de ${eq.hostname || eq.serial || 'equipo'}`}
+                            className="mt-0.5 block max-w-full cursor-pointer truncate text-left font-mono text-sm font-semibold text-stone-950 hover:underline dark:text-white"
                           >
-                            <Eye className="w-4 h-4" />
+                            {eq.hostname || 'Sin hostname'}
                           </button>
-
-                          <button
-                            onClick={() => onEditClick(eq)}
-                            className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
-                            title="Editar Equipo"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => setBajaModalEquipo(eq)}
-                            className="p-1.5 text-amber-600 hover:bg-amber-100 rounded-lg transition"
-                            title="Dar de Baja Equipo (Formato R3PTI1)"
-                          >
-                            <ShieldAlert className="w-4 h-4" />
-                          </button>
-
-                          <button
-                            onClick={() => handleDelete(eq.id)}
-                            className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition"
-                            title="Eliminar de BD"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <p className="truncate font-mono text-xs text-stone-500 dark:text-neutral-400">
+                            S/N: {eq.serial || 'N/A'}
+                          </p>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <span className={`inline-flex items-center gap-1 text-xs font-medium ${status.colorClass}`}>
+                          <StatusIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{status.label}</span>
+                        </span>
+                        <p className="mt-0.5 text-[11px] text-stone-500 dark:text-neutral-400">
+                          {eq.estado_fisico || 'Excelente'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-stone-100 pt-2.5 text-xs dark:border-neutral-800/80">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                          <User className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Asignado a</span>
+                        </span>
+                        <p className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-100">
+                          {assignee || 'Sin asignar'}
+                        </p>
+                        {eq.ciudad && (
+                          <p className="truncate text-[11px] text-stone-500 dark:text-neutral-400">{eq.ciudad}</p>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                          <Building2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Empresa / Área</span>
+                        </span>
+                        <p className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-100">
+                          {eq.empresa || '—'}
+                        </p>
+                        {eq.area && (
+                          <p className="truncate text-[11px] text-stone-500 dark:text-neutral-400">{eq.area}</p>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="text-[11px] text-stone-500 dark:text-neutral-400">Marca y modelo</span>
+                        <p className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-100">
+                          {[eq.marca, eq.modelo].filter(Boolean).join(' · ') || '—'}
+                        </p>
+                      </div>
+
+                      {hw.hasAny && (
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                            <Cpu className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Hardware</span>
+                          </span>
+                          {hw.cpu && <p className="mt-0.5 truncate text-stone-800 dark:text-neutral-200">{hw.cpu}</p>}
+                          {hw.memory && <p className="truncate text-[11px] text-stone-500 dark:text-neutral-400">{hw.memory}</p>}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1 border-t border-stone-100 pt-2 dark:border-neutral-800/80">
+                      <button
+                        type="button"
+                        onClick={() => openDetail(eq)}
+                        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Ver detalle</span>
+                      </button>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenQrModal(eq)}
+                          className={`${iconActionBtnClass} ${!qrValid ? 'opacity-40' : ''}`}
+                          title={qrValid ? 'Ver código QR' : validateQrEligibility(eq).reason}
+                          aria-label="Ver código QR"
+                        >
+                          <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onEditClick(eq)}
+                          className={iconActionBtnClass}
+                          title="Editar equipo"
+                          aria-label="Editar equipo"
+                        >
+                          <Edit3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBajaModalEquipo(eq)}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-amber-50 hover:text-amber-700 dark:text-neutral-400 dark:hover:bg-[#FEC926]/10 dark:hover:text-[#FEC926]"
+                          title="Dar de baja (R3PTI1)"
+                          aria-label="Dar de baja equipo"
+                        >
+                          <ShieldAlert className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(eq.id)}
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          title="Eliminar de base de datos"
+                          aria-label="Eliminar equipo"
+                        >
+                          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Vista escritorio (lg+): tabla editorial limpia */}
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-stone-200 bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
+                  <tr>
+                    <th className="w-10 px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.length === equipments.length && equipments.length > 0}
+                        onChange={handleSelectAll}
+                        aria-label="Seleccionar todos los equipos"
+                        className="h-4 w-4 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600"
+                      />
+                    </th>
+                    <th className="px-4 py-3">Equipo / Serial</th>
+                    <th className="px-4 py-3">Asignación</th>
+                    <th className="px-4 py-3">Empresa / Área</th>
+                    <th className="px-4 py-3">Marca y modelo</th>
+                    <th className="px-4 py-3">Hardware</th>
+                    <th className="px-4 py-3">Estado</th>
+                    <th className="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200 dark:divide-neutral-800/90">
+                  {currentEquipments.map((eq) => {
+                    const isSelected = selectedIds.includes(eq.id);
+                    const CategoryIcon = getCategoryIcon(eq.tipo_equipo_nombre, eq.tipo_equipo_id);
+                    const status = getStatusMeta(eq);
+                    const StatusIcon = status.Icon;
+                    const hw = formatHardwareLines(eq);
+                    const assignee = eq.empleado_nombre || eq.personal_asignado;
+                    const qrValid = validateQrEligibility(eq).valid;
+
+                    return (
+                      <tr
+                        key={eq.id}
+                        className={`transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02] ${
+                          isSelected ? 'bg-[#FEC926]/[0.06] dark:bg-[#FEC926]/[0.07]' : ''
+                        }`}
+                      >
+                        <td className="px-4 py-3.5 align-top">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleSelectOne(eq.id)}
+                            aria-label={`Seleccionar ${eq.hostname || eq.serial || 'equipo'}`}
+                            className="mt-1 h-4 w-4 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600"
+                          />
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                            <CategoryIcon className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{eq.tipo_equipo_nombre || 'Equipo de Cómputo'}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openDetail(eq)}
+                            className="mt-0.5 block cursor-pointer whitespace-nowrap text-left font-mono text-xs font-semibold text-stone-950 hover:underline dark:text-white"
+                          >
+                            {eq.hostname || 'Sin hostname'}
+                          </button>
+                          <div className="mt-0.5 whitespace-nowrap font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                            S/N: {eq.serial || 'N/A'}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className={`text-xs font-medium ${assignee ? 'text-stone-900 dark:text-neutral-100' : 'text-stone-400 dark:text-neutral-500'}`}>
+                            {assignee || 'Sin asignar (Resguardo)'}
+                          </div>
+                          {eq.ciudad && (
+                            <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-stone-500 dark:text-neutral-400">
+                              <MapPin className="h-3 w-3 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                              <span>{eq.ciudad}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs font-medium text-stone-900 dark:text-neutral-100">{eq.empresa || '—'}</div>
+                          <div className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{eq.area || '—'}</div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs font-medium text-stone-900 dark:text-neutral-100">{eq.marca || '—'}</div>
+                          <div className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{eq.modelo || ''}</div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-xs">
+                          {hw.hasAny ? (
+                            <>
+                              {hw.cpu && <div className="text-stone-800 dark:text-neutral-200">{hw.cpu}</div>}
+                              {hw.memory && <div className="mt-0.5 text-stone-500 dark:text-neutral-400">{hw.memory}</div>}
+                            </>
+                          ) : (
+                            <span className="text-stone-400 dark:text-neutral-600">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${status.colorClass}`}>
+                            <StatusIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{status.label}</span>
+                          </span>
+                          <div className="mt-0.5 text-[11px] text-stone-500 dark:text-neutral-400">
+                            {eq.estado_fisico || 'Excelente'}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="flex items-center justify-end gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenQrModal(eq)}
+                              className={`${iconActionBtnClass} ${!qrValid ? 'opacity-40' : ''}`}
+                              title={
+                                qrValid
+                                  ? `Generar QR (${String(eq.hostname || eq.serial || eq.id).trim().toUpperCase()})`
+                                  : validateQrEligibility(eq).reason
+                              }
+                              aria-label={`Generar QR de ${eq.hostname || eq.serial || 'equipo'}`}
+                            >
+                              <QrCode className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => openDetail(eq)}
+                              className={iconActionBtnClass}
+                              title="Ver información del equipo"
+                              aria-label={`Ver información de ${eq.hostname || eq.serial || 'equipo'}`}
+                            >
+                              <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => onEditClick(eq)}
+                              className={iconActionBtnClass}
+                              title="Editar equipo"
+                              aria-label={`Editar ${eq.hostname || eq.serial || 'equipo'}`}
+                            >
+                              <Edit3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setBajaModalEquipo(eq)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-amber-50 hover:text-amber-700 dark:text-neutral-400 dark:hover:bg-[#FEC926]/10 dark:hover:text-[#FEC926]"
+                              title="Dar de baja equipo (Formato R3PTI1)"
+                              aria-label={`Dar de baja ${eq.hostname || eq.serial || 'equipo'}`}
+                            >
+                              <ShieldAlert className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(eq.id)}
+                              className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                              title="Eliminar de base de datos"
+                              aria-label={`Eliminar ${eq.hostname || eq.serial || 'equipo'}`}
+                            >
+                              <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
             <Pagination
               currentPage={currentPage}
               totalPages={totalPages}
@@ -825,15 +1298,23 @@ export default function EquipmentList({
               pageSize={pageSize}
               onPageChange={setCurrentPage}
             />
-          </div>
+          </>
         )}
       </div>
 
       {detail && (
-        <Modal isOpen onClose={() => { detailRequest.current++; setDetail(null); }} title="Información del equipo" showCloseButton className="w-full max-w-3xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-          <div className="overflow-y-auto p-5 sm:p-6">
-            {detail.loading && <p role="status" className="text-sm text-gray-500">Cargando información del equipo…</p>}
-            {detail.error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{detail.error}</p>}
+        <Modal
+          isOpen
+          onClose={() => { detailRequest.current++; setDetail(null); }}
+          title="Información del equipo"
+          subtitle={detail.equipment ? `${detail.equipment.hostname || 'Sin hostname'} · ${detail.equipment.serial || 'Sin serie'}` : undefined}
+          subtitleMono
+          showCloseButton
+          className={`${MODAL_PANEL} max-w-3xl`}
+        >
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+            {detail.loading && <p role="status" className="text-sm text-stone-500 dark:text-neutral-400">Cargando información del equipo…</p>}
+            {detail.error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300">{detail.error}</p>}
             {detail.equipment && (() => {
               const eq = detail.equipment;
               const category = catalogosOptions.tipos_equipo.find(item => Number(item.id) === Number(eq.tipo_equipo_id));
@@ -851,10 +1332,15 @@ export default function EquipmentList({
               return <div className="space-y-6">{sections.map(([title, fields]) => {
                 const available = fields.filter(([, value]) => present(value));
                 if (!available.length) return null;
-                return <section key={title} aria-label={title}><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">{title}</h3><dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{available.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-semibold text-gray-500 capitalize">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-900">{display(value)}</dd></div>)}</dl></section>;
-              })}{(eq.auditorias || []).length > 0 && <section aria-label="Historial de auditorías"><h3 className="mb-3 border-b pb-2 text-sm font-bold text-gray-900">Auditorías automáticas ({eq.auditorias.length})</h3><div className="space-y-3">{eq.auditorias.map((audit, index) => <article key={`${audit.fecha_recoleccion}-${index}`} className="rounded-xl border bg-slate-50 p-4"><div className="flex flex-wrap justify-between gap-2"><strong className="text-sm">{new Date(audit.fecha_recoleccion).toLocaleString('es-MX')}</strong><span className="text-xs text-indigo-700">Cruce por {audit.metodo_coincidencia}</span></div><p className="mt-1 text-xs text-gray-600">{audit.fabricante} {audit.modelo} · {audit.sistema_operativo} {audit.version_so} · RAM {audit.ram_gib ?? 's/d'} GiB · Base {audit.base || 's/d'}</p><p className="mt-1 text-xs text-gray-600">{audit.programas} programas · {audit.discos} discos · {audit.interfaces_red} interfaces de red · Entra: {audit.estado_entra || 's/d'}</p></article>)}</div></section>}{eq.bitlocker_clave && <section><h3 className="mb-2 border-b pb-2 text-sm font-bold text-gray-900">Clave de recuperación BitLocker</h3><p className="break-all text-sm text-gray-900">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 text-xs font-bold text-amber-800 underline">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
+                return <section key={title} aria-label={title}><h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>{title}</h3><dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">{available.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-medium text-stone-500 capitalize dark:text-neutral-400">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-stone-950 dark:text-white">{display(value)}</dd></div>)}</dl></section>;
+              })}{(eq.auditorias || []).length > 0 && <section aria-label="Historial de auditorías"><h3 className={`${MODAL_SECTION_TITLE} mb-3 border-b border-stone-200 pb-2 dark:border-neutral-800`}>Auditorías automáticas ({eq.auditorias.length})</h3><div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-neutral-800 dark:border-neutral-800">{eq.auditorias.map((audit, index) => <article key={`${audit.fecha_recoleccion}-${index}`} className="py-3"><div className="flex flex-wrap justify-between gap-2"><strong className="text-xs font-semibold text-stone-950 dark:text-white">{new Date(audit.fecha_recoleccion).toLocaleString('es-MX')}</strong><span className="font-mono text-xs text-stone-500 dark:text-neutral-400">Cruce por {audit.metodo_coincidencia}</span></div><p className="mt-1 text-xs text-stone-600 dark:text-neutral-400">{audit.fabricante} {audit.modelo} · {audit.sistema_operativo} {audit.version_so} · RAM {audit.ram_gib ?? 's/d'} GiB · Base {audit.base || 's/d'}</p><p className="mt-0.5 text-xs text-stone-600 dark:text-neutral-400">{audit.programas} programas · {audit.discos} discos · {audit.interfaces_red} interfaces de red · Entra: {audit.estado_entra || 's/d'}</p></article>)}</div></section>}{eq.bitlocker_clave && <section><h3 className={`${MODAL_SECTION_TITLE} mb-2 border-b border-stone-200 pb-2 dark:border-neutral-800`}>Clave de recuperación BitLocker</h3><p className="break-all font-mono text-sm text-stone-950 dark:text-white">{showBitlockerKey ? eq.bitlocker_clave : '••••••••••••'}</p><button type="button" onClick={() => setShowBitlockerKey(!showBitlockerKey)} className="mt-2 cursor-pointer text-xs font-medium text-stone-700 underline hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]">{showBitlockerKey ? 'Ocultar clave' : 'Mostrar clave'}</button></section>}</div>;
             })()}
           </div>
+          <ModalFooter>
+            <button type="button" onClick={() => { detailRequest.current++; setDetail(null); }} className={MODAL_BTN_SECONDARY}>
+              Cerrar
+            </button>
+          </ModalFooter>
         </Modal>
       )}
 
@@ -864,24 +1350,18 @@ export default function EquipmentList({
           isOpen={Boolean(qrModalEquipo)}
           onClose={() => setQrModalEquipo(null)}
           titleId="qr-preview-modal-title"
-          overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 animate-fade-in"
-          className="bg-white rounded-2xl p-6 shadow-2xl max-w-sm w-full text-center space-y-4 relative"
+          className={`${MODAL_PANEL} max-w-sm`}
         >
-            <button
-              type="button"
-              onClick={() => setQrModalEquipo(null)}
-              aria-label="Cerrar"
-              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-1 rounded-lg"
-            >
-              ✕
-            </button>
-            <h3 id="qr-preview-modal-title" className="text-lg font-bold text-gray-800">Código QR del Equipo</h3>
-            <div className="inline-block px-3 py-1 bg-amber-100 text-amber-950 rounded-lg font-mono font-extrabold text-sm tracking-wide">
-              {String(qrModalEquipo.hostname || '').trim().toUpperCase()}
-            </div>
-            <p className="text-xs text-gray-500 font-mono">S/N: {qrModalEquipo.serial || 'N/A'}</p>
+          <ModalHeader
+            title="Código QR del equipo"
+            titleId="qr-preview-modal-title"
+            subtitle={`${String(qrModalEquipo.hostname || '').trim().toUpperCase()} · S/N: ${qrModalEquipo.serial || 'N/A'}`}
+            subtitleMono
+            onClose={() => setQrModalEquipo(null)}
+          />
 
-            <div className="bg-white p-4 border rounded-xl inline-block shadow-inner">
+          <div className="space-y-4 p-6 text-center">
+            <div className="inline-block rounded-lg border border-stone-200 bg-white p-4 dark:border-neutral-700">
               <QRCodeSVG
                 value={getQrUrlForEquipment(qrModalEquipo)}
                 size={180}
@@ -889,21 +1369,24 @@ export default function EquipmentList({
               />
             </div>
 
-            <p className="text-xs text-amber-950 font-semibold break-all bg-amber-50 p-2.5 rounded-xl border border-amber-100 font-mono">
+            <p className="break-all border-t border-stone-200 pt-3 font-mono text-xs text-stone-600 dark:border-neutral-800 dark:text-neutral-400">
               {getQrUrlForEquipment(qrModalEquipo)}
             </p>
+          </div>
 
+          <ModalFooter>
             <button
               type="button"
               onClick={() => {
                 onPrintLabelsClick([qrModalEquipo], effectiveBaseUrl);
                 setQrModalEquipo(null);
               }}
-              className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 bg-black hover:bg-neutral-800 text-white font-semibold rounded-xl text-sm shadow transition"
+              className={`${MODAL_BTN_PRIMARY} w-full`}
             >
-              <Printer className="w-4 h-4" />
-              <span>Imprimir Etiqueta de este Equipo</span>
+              <Printer className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Imprimir etiqueta de este equipo</span>
             </button>
+          </ModalFooter>
         </Modal>
       )}
 

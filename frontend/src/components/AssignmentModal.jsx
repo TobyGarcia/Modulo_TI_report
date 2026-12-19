@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, UserPlus, UserCheck, CheckCircle, Laptop, FileText } from 'lucide-react';
+import { UserPlus, UserCheck, CheckCircle2, Laptop, AlertCircle } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
-import Modal from './ui/Modal';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 
 export default function AssignmentModal({ isOpen, onClose, equipment, token, onAssignmentSuccess }) {
   const [employees, setEmployees] = useState([]);
@@ -9,7 +17,6 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [isNewEmployee, setIsNewEmployee] = useState(false);
 
-  // Datos para nuevo empleado
   const [newEmployeeData, setNewEmployeeData] = useState({
     nombre: '',
     area: equipment?.area || 'General',
@@ -72,7 +79,6 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
     try {
       let targetEmployeeId = selectedEmployeeId;
 
-      // Si es un nuevo empleado, registrarlo primero en /api/empleados
       if (isNewEmployee) {
         if (!newEmployeeData.nombre.trim()) {
           throw new Error('El nombre del nuevo empleado es obligatorio');
@@ -100,7 +106,6 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
         throw new Error('Debe seleccionar un empleado para realizar la asignación');
       }
 
-      // Enviar asignación
       const resAsig = await fetch(`/api/asignaciones/equipos/${equipment.id}/asignar`, {
         method: 'POST',
         headers: {
@@ -133,71 +138,77 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
       isOpen={isOpen}
       onClose={onClose}
       titleId="assignment-modal-title"
-      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4 overflow-y-auto animate-fade-in"
-      className="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-8 border"
+      className={`${MODAL_PANEL} max-w-md`}
     >
-        {/* Encabezado */}
-        <div className="bg-gradient-to-r from-neutral-900 to-neutral-900 p-5 text-white flex justify-between items-center">
-          <div className="flex items-center space-x-2">
-            <Laptop className="w-6 h-6 text-amber-200" />
-            <div>
-              <h2 id="assignment-modal-title" className="font-bold text-lg leading-tight">Asignación de Equipo</h2>
-              <p className="text-xs text-amber-200 font-mono">{equipment.hostname} ({equipment.serial})</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="text-amber-200 hover:text-white p-1 rounded-lg hover:bg-white/10 transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+      <ModalHeader
+        title="Asignación de equipo"
+        titleId="assignment-modal-title"
+        subtitle={`${equipment.hostname || 'Sin hostname'} · ${equipment.serial || 'Sin serie'}`}
+        subtitleMono
+        icon={Laptop}
+        onClose={onClose}
+      />
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-5 overflow-y-auto p-5">
           {error && (
-            <div role="alert" className="p-3 bg-red-50 text-red-700 rounded-xl border border-red-200 font-semibold">
-              {error}
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Toggle Modo: Empleado Existente vs Nuevo Personal de Ingreso */}
-          <div className="flex bg-gray-100 p-1 rounded-xl font-bold">
+          {/* Pestañas subrayadas limpias (sin pastillas) */}
+          <div className="grid grid-cols-2 border-b border-stone-200 dark:border-neutral-800">
             <button
               type="button"
               onClick={() => setIsNewEmployee(false)}
-              className={`flex-1 py-2 text-center rounded-lg transition flex items-center justify-center space-x-1 ${
-                !isNewEmployee ? 'bg-white text-amber-950 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              className={`relative inline-flex cursor-pointer items-center justify-center gap-1.5 pb-2.5 text-xs transition-colors ${
+                !isNewEmployee
+                  ? 'font-semibold text-stone-950 dark:text-white'
+                  : 'font-normal text-stone-500 hover:text-stone-800 dark:text-neutral-400'
               }`}
             >
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Personal Existente</span>
+              <UserCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Personal existente</span>
+              {!isNewEmployee && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setIsNewEmployee(true)}
-              className={`flex-1 py-2 text-center rounded-lg transition flex items-center justify-center space-x-1 ${
-                isNewEmployee ? 'bg-white text-amber-950 shadow-sm' : 'text-gray-500 hover:text-gray-800'
+              className={`relative inline-flex cursor-pointer items-center justify-center gap-1.5 pb-2.5 text-xs transition-colors ${
+                isNewEmployee
+                  ? 'font-semibold text-stone-950 dark:text-white'
+                  : 'font-normal text-stone-500 hover:text-stone-800 dark:text-neutral-400'
               }`}
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Nuevo Ingreso</span>
+              <UserPlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Nuevo ingreso</span>
+              {isNewEmployee && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+              )}
             </button>
           </div>
 
-          {/* Opción 1: Seleccionar Empleado Existente */}
           {!isNewEmployee ? (
-            <div className="space-y-1.5">
-              <label className="font-bold text-gray-700 block">Seleccionar Empleado Responsable *</label>
+            <div>
+              <label htmlFor="assign-emp-select" className={MODAL_LABEL}>
+                Empleado responsable *
+              </label>
               <select
+                id="assign-emp-select"
                 value={selectedEmployeeId}
                 onChange={(e) => setSelectedEmployeeId(e.target.value)}
                 required={!isNewEmployee}
-                className="w-full bg-white border border-gray-300 rounded-xl p-2.5 font-medium text-gray-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
+                className={MODAL_FIELD}
               >
-                <option value="">-- Seleccionar de la lista --</option>
+                <option value="">Selecciona de la lista</option>
                 {employees.map(emp => (
                   <option key={emp.id} value={emp.id}>
                     {emp.nombre} ({emp.area || 'Sin área'} - {emp.empresa || 'ITZ'})
@@ -206,46 +217,49 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
               </select>
             </div>
           ) : (
-            /* Opción 2: Formulario Nuevo Personal de Ingreso */
-            <div className="space-y-3 bg-amber-50/50 p-3.5 rounded-xl border border-amber-100">
-              <h3 className="font-bold text-amber-950 flex items-center space-x-1">
-                <UserPlus className="w-4 h-4 text-amber-800" />
-                <span>Datos del Nuevo Personal de Ingreso</span>
-              </h3>
-
+            <div className="space-y-3">
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Nombre Completo del Empleado *</label>
+                <label htmlFor="assign-new-name" className={MODAL_LABEL}>
+                  Nombre completo del empleado *
+                </label>
                 <input
+                  id="assign-new-name"
                   type="text"
                   value={newEmployeeData.nombre}
                   onChange={(e) => setNewEmployeeData({ ...newEmployeeData, nombre: e.target.value })}
                   placeholder="Ej. Juan Pérez García"
                   required={isNewEmployee}
-                  className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
+                  className={MODAL_FIELD}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Área / Departamento</label>
+                  <label htmlFor="assign-new-area" className={MODAL_LABEL}>
+                    Área / Departamento
+                  </label>
                   <input
+                    id="assign-new-area"
                     type="text"
                     value={newEmployeeData.area}
                     onChange={(e) => setNewEmployeeData({ ...newEmployeeData, area: e.target.value })}
                     placeholder="Ej. Operaciones"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
+                    className={MODAL_FIELD}
                   />
                 </div>
 
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Empresa (nombre completo)</label>
+                  <label htmlFor="assign-new-company" className={MODAL_LABEL}>
+                    Empresa
+                  </label>
                   <input
+                    id="assign-new-company"
                     type="text"
                     list="assignment-companies-list"
                     value={newEmployeeData.empresa}
                     onChange={(e) => setNewEmployeeData({ ...newEmployeeData, empresa: e.target.value })}
                     placeholder="Ej. ITZ OIL & GAS"
-                    className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
+                    className={MODAL_FIELD}
                   />
                   <datalist id="assignment-companies-list">
                     {companies.map(company => <option key={company.id} value={company.nombre} />)}
@@ -255,50 +269,38 @@ export default function AssignmentModal({ isOpen, onClose, equipment, token, onA
             </div>
           )}
 
-          {/* Observaciones */}
           <div>
-            <label className="font-bold text-gray-700 block mb-1">Observaciones / Accesorios Entregados</label>
+            <label htmlFor="assign-obs" className={MODAL_LABEL}>
+              Observaciones / Accesorios entregados
+            </label>
             <textarea
-              rows="2"
+              id="assign-obs"
+              rows={2}
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               placeholder="Ej. Se entrega con cargador original, funda y mouse."
-              className="w-full bg-white border border-gray-300 rounded-xl p-2 font-medium focus:ring-2 focus:ring-[#FEC926] outline-none"
+              className={`${MODAL_FIELD} resize-y`}
             />
           </div>
 
-          {/* Firma Digital del Empleado */}
-          <SignatureCanvas
-            label="Firma de Conformidad del Empleado"
-            onSave={(dataUrl) => setFirmaEmpleado(dataUrl)}
-          />
-
-          {/* Acciones */}
-          <div className="flex space-x-3 pt-3 border-t">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 py-2.5 px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex-1 py-2.5 px-4 bg-black hover:bg-neutral-800 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5"
-            >
-              {submitting ? (
-                <span>Procesando...</span>
-              ) : (
-                <>
-                  <CheckCircle className="w-4 h-4" />
-                  <span>Asignar y Descargar PDF (R1PTI2)</span>
-                </>
-              )}
-            </button>
+          <div className="border-t border-stone-200 pt-4 dark:border-neutral-800">
+            <SignatureCanvas
+              label="Firma de conformidad del empleado"
+              onSave={(dataUrl) => setFirmaEmpleado(dataUrl)}
+            />
           </div>
-        </form>
+        </div>
+
+        <ModalFooter>
+          <button type="button" onClick={onClose} className={MODAL_BTN_SECONDARY}>
+            Cancelar
+          </button>
+          <button type="submit" disabled={submitting} className={MODAL_BTN_PRIMARY}>
+            <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            <span>{submitting ? 'Procesando…' : 'Asignar y generar PDF'}</span>
+          </button>
+        </ModalFooter>
+      </form>
     </Modal>
   );
 }

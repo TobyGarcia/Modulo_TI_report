@@ -34,46 +34,52 @@ export default function Pagination({
 
   const pageNumbers = getPageNumbers();
 
+  const navBtnClass =
+    'inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-300 dark:hover:bg-white/[0.06]';
+
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3 bg-white border-t border-[#E5E5E2] text-xs text-neutral-600 rounded-b-2xl">
+    <div className="flex flex-col items-center justify-between gap-3 border-t border-stone-200 bg-[#FAFAF8] px-4 py-3 text-xs text-stone-600 sm:flex-row dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
       <div className="tabular-nums">
-        Página <span className="font-bold text-black">{currentPage}</span> de{' '}
-        <span className="font-bold text-black">{totalPages}</span> · Mostrando{' '}
-        <span className="font-bold text-black">{startItem}</span> a{' '}
-        <span className="font-bold text-black">{endItem}</span> de{' '}
-        <span className="font-bold text-black">{totalItems}</span> resultados ({pageSize} por página)
+        Mostrando <span className="font-semibold text-stone-950 dark:text-white">{startItem}–{endItem}</span> de{' '}
+        <span className="font-semibold text-stone-950 dark:text-white">{totalItems}</span>{' '}
+        <span className="text-stone-400 dark:text-neutral-500">·</span> Pág.{' '}
+        <span className="font-semibold text-stone-950 dark:text-white">{currentPage}</span>/{totalPages}
       </div>
 
-      <div className="flex items-center space-x-1">
+      <div className="flex flex-wrap items-center justify-center gap-1">
         <button
+          type="button"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black disabled:opacity-40 disabled:cursor-not-allowed transition font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
+          className={navBtnClass}
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           <span>Anterior</span>
         </button>
 
         {pageNumbers[0] > 1 && (
           <>
             <button
+              type="button"
               onClick={() => onPageChange(1)}
-              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
+              className={`${navBtnClass} min-w-[32px] justify-center px-2 font-mono`}
             >
               1
             </button>
-            {pageNumbers[0] > 2 && <span className="px-1 text-neutral-400">...</span>}
+            {pageNumbers[0] > 2 && <span className="px-1 text-stone-400 dark:text-neutral-500">…</span>}
           </>
         )}
 
         {pageNumbers.map(p => (
           <button
+            type="button"
             key={p}
             onClick={() => onPageChange(p)}
-            className={`px-3 py-1.5 rounded-lg font-bold tabular-nums transition focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none ${
+            aria-current={p === currentPage ? 'page' : undefined}
+            className={`inline-flex h-8 min-w-[32px] cursor-pointer items-center justify-center rounded-md px-2 font-mono text-xs transition-colors ${
               p === currentPage
-                ? 'bg-black dark:bg-[#FEC926] text-[#FEC926] dark:text-black shadow-sm'
-                : 'border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black'
+                ? 'bg-[#111112] font-semibold text-white dark:bg-[#FEC926] dark:text-neutral-950'
+                : 'border border-stone-300 bg-white font-medium text-stone-700 hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-300 dark:hover:bg-white/[0.06]'
             }`}
           >
             {p}
@@ -83,11 +89,12 @@ export default function Pagination({
         {pageNumbers[pageNumbers.length - 1] < totalPages && (
           <>
             {pageNumbers[pageNumbers.length - 1] < totalPages - 1 && (
-              <span className="px-1 text-neutral-400">...</span>
+              <span className="px-1 text-stone-400 dark:text-neutral-500">…</span>
             )}
             <button
+              type="button"
               onClick={() => onPageChange(totalPages)}
-              className="px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
+              className={`${navBtnClass} min-w-[32px] justify-center px-2 font-mono`}
             >
               {totalPages}
             </button>
@@ -95,12 +102,13 @@ export default function Pagination({
         )}
 
         <button
+          type="button"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="flex items-center space-x-1 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-700 hover:border-black hover:text-black disabled:opacity-40 disabled:cursor-not-allowed transition font-semibold focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
+          className={navBtnClass}
         >
           <span>Siguiente</span>
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
     </div>

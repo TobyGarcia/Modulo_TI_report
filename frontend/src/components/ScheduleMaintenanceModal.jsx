@@ -1,6 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, Clock, FileText, Laptop, Layers, Search, User, X } from 'lucide-react';
-import Modal from './ui/Modal';
+import { Calendar, Check, Clock, FileText, Laptop, Layers, Search, User } from 'lucide-react';
+import Modal, {
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
 import { TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
 
@@ -59,7 +68,6 @@ export default function ScheduleMaintenanceModal({
   });
 
   const hasAssignedEmployee = Boolean(getEquipmentEmployeeName(selectedEq));
-
   const isDateFromCalendar = Boolean(initialDate) && !existingSchedule;
 
   const employeeIdByName = useMemo(() => {
@@ -168,7 +176,6 @@ export default function ScheduleMaintenanceModal({
   const handleTypeChange = (nextType) => {
     setSelectedType(nextType);
     setSearchFilter('');
-    // Si el equipo actual no coincide con el nuevo tipo, limpiar selección o tomar el primero si aplica
     if (selectedEq && !matchesType(selectedEq, nextType)) {
       setSelectedEq(null);
       setSelectedEmployee('');
@@ -187,7 +194,7 @@ export default function ScheduleMaintenanceModal({
       return;
     }
     const matching = equiposList.filter((item) => matchesType(item, selectedType) && matchesEmployee(item, name));
-    const nextEq = matching.length === 1 ? matching[0] : matching[0] || null;
+    const nextEq = matching[0] || null;
     setSelectedEq(nextEq);
     setFormData((current) => ({
       ...current,
@@ -225,274 +232,293 @@ export default function ScheduleMaintenanceModal({
       isOpen={isOpen}
       onClose={onClose}
       titleId="schedule-modal-title"
-      overlayClassName="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4 animate-fade-in"
-      className="w-full sm:max-w-2xl max-h-[94vh] overflow-hidden bg-white shadow-2xl sm:rounded-2xl border border-amber-200/70 flex flex-col rounded-t-3xl"
+      className={`${MODAL_PANEL} max-w-2xl`}
     >
-      <div className="bg-black px-4 py-4 text-white flex justify-between items-center shrink-0 border-b border-amber-900/40">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#FEC926] text-black">
-            <Calendar className="w-4 h-4 stroke-[2.5]" />
-          </div>
-          <div>
-            <h2 id="schedule-modal-title" className="font-bold text-base">
-              {existingSchedule ? 'Reprogramar mantenimiento' : 'Agendar mantenimiento'}
-            </h2>
-            <p className="text-[11px] text-amber-200">Disponible de 09:00 a 16:00 h</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-2 -mr-1 rounded-lg text-amber-200 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
-          aria-label="Cerrar"
-        >
-          <X className="w-5 h-5" />
-        </button>
-      </div>
+      <ModalHeader
+        title={existingSchedule ? 'Reprogramar mantenimiento' : 'Agendar mantenimiento'}
+        titleId="schedule-modal-title"
+        subtitle="Horario disponible de 09:00 a 16:00 h"
+        icon={Calendar}
+        onClose={onClose}
+      />
 
-      <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-6 space-y-5">
-        <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 sm:p-4 space-y-3">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-amber-950">
-            1. Tipo de equipo, personal y equipo
-          </p>
+      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+        <div className="flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+          {/* Selección de equipo */}
+          <section className="space-y-3.5">
+            <h3 className={MODAL_SECTION_TITLE}>Equipo y asignación</h3>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-stone-800">
-                <Layers className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-                1. Tipo de equipo
-              </label>
-              <select
-                value={selectedType}
-                onChange={(event) => handleTypeChange(event.target.value)}
-                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-              >
-                <option value="">Todos los tipos</option>
-                {equipmentTypes.map((typeName) => (
-                  <option key={typeName} value={typeName}>
-                    {typeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-stone-800">
-                <User className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-                2. Personal (si aplica)
-              </label>
-              <select
-                value={selectedEmployee}
-                onChange={(event) => handleEmployeeChange(event.target.value)}
-                className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-              >
-                <option value="">Todos / Solo por área</option>
-                {availableEmployees.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-amber-700" />
-            <input
-              type="text"
-              value={searchFilter}
-              onChange={(event) => setSearchFilter(event.target.value)}
-              placeholder="Buscar equipo por hostname, serie, marca, modelo o área..."
-              className="w-full rounded-xl border border-amber-200 bg-white py-2 pl-8 pr-3 text-xs text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-stone-800">
-              <Laptop className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-              Equipo a dar mantenimiento *
-            </label>
-            <select
-              required
-              disabled={!filteredEquipment.length}
-              value={selectedEq?.id || ''}
-              onChange={(event) => handleEquipmentChange(event.target.value)}
-              className="w-full rounded-xl border border-amber-200 bg-white p-2.5 text-sm text-stone-900 disabled:cursor-not-allowed disabled:bg-stone-100 focus:ring-2 focus:ring-[#FEC926] outline-none"
-            >
-              <option value="">
-                {filteredEquipment.length ? `Selecciona un equipo (${filteredEquipment.length})` : 'Sin equipos con ese filtro'}
-              </option>
-              {filteredEquipment.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {formatEquipmentLabel(item)}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {selectedEq && (
-          <div className="rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-xs text-stone-700 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <b className="text-stone-950">{selectedEq.hostname || 'Equipo sin hostname'}</b>
-            <span>·</span>
-            <span>{getEquipmentTypeName(selectedEq)}</span>
-            <span>·</span>
-            <span>{[selectedEq.marca, selectedEq.modelo].filter(Boolean).join(' ') || 'Sin modelo'}</span>
-            <span>·</span>
-            <span>Serie: {selectedEq.serial || 'N/A'}</span>
-            <span>·</span>
-            <span>Área: {selectedEq.area || 'Sin área'}</span>
-            <span>·</span>
-            <span>Personal: {getEquipmentEmployeeName(selectedEq) || 'Solo asignado a área'}</span>
-          </div>
-        )}
-
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-700 mb-3">
-            3. Fecha y horario
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-stone-800">
-                Fecha seleccionada {isDateFromCalendar ? '(calendario)' : '*'}
-              </label>
-              <input
-                type="date"
-                required
-                readOnly={isDateFromCalendar}
-                value={formData.fecha_programada}
-                onChange={(event) => {
-                  if (isDateFromCalendar) return;
-                  setFormData({ ...formData, fecha_programada: event.target.value });
-                }}
-                className={`w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 outline-none ${
-                  isDateFromCalendar ? 'bg-stone-100 text-stone-700 cursor-not-allowed' : 'bg-white focus:ring-2 focus:ring-[#FEC926]'
-                }`}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-stone-800">
-                <Clock className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-                Hora *
-              </label>
-              <select
-                value={formData.hora_programada}
-                onChange={(event) => setFormData({ ...formData, hora_programada: event.target.value })}
-                className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-              >
-                {TIME_SLOTS.map((time) => (
-                  <option key={time} value={time}>
-                    {time} h
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-3">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-stone-700">
-            4. Técnico y trabajo a realizar
-          </p>
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-stone-800">Técnico asignado *</label>
-            {technicians.length > 0 ? (
-              <select
-                required
-                value={formData.tecnico_nombre}
-                onChange={(event) => setFormData({ ...formData, tecnico_nombre: event.target.value })}
-                className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-              >
-                <option value="">Selecciona un técnico</option>
-                {technicians.map((technician) => (
-                  <option key={technician.id || technician.nombre} value={technician.nombre}>
-                    {technician.nombre}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                required
-                value={formData.tecnico_nombre}
-                onChange={(event) => setFormData({ ...formData, tecnico_nombre: event.target.value })}
-                placeholder="Nombre del técnico responsable"
-                className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-              />
-            )}
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-stone-800">
-              Tarea SGI (R1PTI1) *
-            </label>
-            <select
-              value={formData.tarea_r1pti1}
-              onChange={(event) => setFormData({ ...formData, tarea_r1pti1: event.target.value })}
-              className="w-full rounded-xl border border-stone-300 bg-white p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none"
-            >
-              {TAREAS_R1PTI1.map((t) => (
-                <option key={t.codigo} value={t.codigo}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold text-stone-800">
-              <FileText className="inline w-3.5 h-3.5 mr-1 text-amber-800" />
-              Notas de lo que se va a realizar
-            </label>
-            <textarea
-              rows={2}
-              value={formData.observaciones_equipo}
-              onChange={(event) => setFormData({ ...formData, observaciones_equipo: event.target.value })}
-              placeholder="Ej. Limpieza interna, cambio de pasta térmica, revisión de disco, actualización de sistema..."
-              className="w-full rounded-xl border border-stone-300 p-2.5 text-sm text-stone-900 focus:ring-2 focus:ring-[#FEC926] outline-none resize-y"
-            />
-          </div>
-
-          <div className={`rounded-xl border p-3 text-xs ${
-            hasAssignedEmployee ? 'border-amber-200 bg-amber-50/70' : 'border-stone-200 bg-stone-50'
-          }`}>
-            <label className={`flex items-start gap-2.5 ${hasAssignedEmployee ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'}`}>
-              <input
-                type="checkbox"
-                checked={hasAssignedEmployee && Boolean(formData.enviar_correo)}
-                disabled={!hasAssignedEmployee}
-                onChange={(event) => setFormData({ ...formData, enviar_correo: event.target.checked })}
-                className="mt-0.5 h-4 w-4 rounded border-amber-400 text-black focus:ring-[#FEC926]"
-              />
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
-                <span className="font-semibold text-stone-900 block">
-                  Enviar correo de confirmación al usuario asignado
-                </span>
-                <span className="text-[11px] text-stone-600 block mt-0.5">
-                  {hasAssignedEmployee
-                    ? 'El usuario recibirá los detalles de la cita y enlaces de 1 clic para confirmar o solicitar cambio de horario.'
-                    : 'Este equipo está asignado sólo por área o sin usuario asignado; no se enviará correo.'}
-                </span>
+                <label htmlFor="sched-type" className={MODAL_LABEL}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Tipo de equipo</span>
+                  </span>
+                </label>
+                <select
+                  id="sched-type"
+                  value={selectedType}
+                  onChange={(event) => handleTypeChange(event.target.value)}
+                  className={MODAL_FIELD}
+                >
+                  <option value="">Todos los tipos</option>
+                  {equipmentTypes.map((typeName) => (
+                    <option key={typeName} value={typeName}>
+                      {typeName}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </label>
-          </div>
+
+              <div>
+                <label htmlFor="sched-emp" className={MODAL_LABEL}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Personal (si aplica)</span>
+                  </span>
+                </label>
+                <select
+                  id="sched-emp"
+                  value={selectedEmployee}
+                  onChange={(event) => handleEmployeeChange(event.target.value)}
+                  className={MODAL_FIELD}
+                >
+                  <option value="">Todos / Solo por área</option>
+                  {availableEmployees.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {equiposList.length > 0 && (
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={searchFilter}
+                  onChange={(event) => setSearchFilter(event.target.value)}
+                  placeholder="Filtrar por hostname, serie, marca, modelo o área..."
+                  className={`${MODAL_FIELD} pl-9`}
+                />
+              </div>
+            )}
+
+            {equiposList.length > 0 && (
+              <div>
+                <label htmlFor="sched-eq" className={MODAL_LABEL}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Laptop className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Equipo a dar mantenimiento *</span>
+                  </span>
+                </label>
+                <select
+                  id="sched-eq"
+                  required
+                  disabled={!filteredEquipment.length}
+                  value={selectedEq?.id || ''}
+                  onChange={(event) => handleEquipmentChange(event.target.value)}
+                  className={MODAL_FIELD}
+                >
+                  <option value="">
+                    {filteredEquipment.length ? `Selecciona un equipo (${filteredEquipment.length})` : 'Sin equipos con ese filtro'}
+                  </option>
+                  {filteredEquipment.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {formatEquipmentLabel(item)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {selectedEq && (
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 border-y border-stone-200 py-2.5 text-xs text-stone-600 dark:border-neutral-800 dark:text-neutral-400">
+                <span className="font-mono font-semibold text-stone-950 dark:text-white">
+                  {selectedEq.hostname || 'Sin hostname'}
+                </span>
+                <span>·</span>
+                <span>{[selectedEq.marca, selectedEq.modelo].filter(Boolean).join(' ') || 'Sin modelo'}</span>
+                <span>·</span>
+                <span className="font-mono">Serie: {selectedEq.serial || 'N/A'}</span>
+                <span>·</span>
+                <span>{selectedEq.area || 'Sin área'}</span>
+                <span>·</span>
+                <span>{getEquipmentEmployeeName(selectedEq) || 'Solo área'}</span>
+              </div>
+            )}
+          </section>
+
+          {/* Fecha y horario */}
+          <section className="space-y-3.5 border-t border-stone-200 pt-5 dark:border-neutral-800">
+            <h3 className={MODAL_SECTION_TITLE}>Fecha y horario</h3>
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="sched-date" className={MODAL_LABEL}>
+                  Fecha seleccionada {isDateFromCalendar ? '(calendario)' : '*'}
+                </label>
+                <input
+                  id="sched-date"
+                  type="date"
+                  required
+                  readOnly={isDateFromCalendar}
+                  value={formData.fecha_programada}
+                  onChange={(event) => {
+                    if (isDateFromCalendar) return;
+                    setFormData({ ...formData, fecha_programada: event.target.value });
+                  }}
+                  className={`${MODAL_FIELD} ${isDateFromCalendar ? 'cursor-not-allowed bg-stone-100 text-stone-500 dark:bg-neutral-900' : ''}`}
+                />
+              </div>
+
+              <div>
+                <label htmlFor="sched-time" className={MODAL_LABEL}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Hora *</span>
+                  </span>
+                </label>
+                <select
+                  id="sched-time"
+                  value={formData.hora_programada}
+                  onChange={(event) => setFormData({ ...formData, hora_programada: event.target.value })}
+                  className={MODAL_FIELD}
+                >
+                  {TIME_SLOTS.map((time) => (
+                    <option key={time} value={time}>
+                      {time} h
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          {/* Técnico y trabajo */}
+          <section className="space-y-3.5 border-t border-stone-200 pt-5 dark:border-neutral-800">
+            <h3 className={MODAL_SECTION_TITLE}>Técnico y actividad SGI</h3>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div>
+                <label htmlFor="sched-tech" className={MODAL_LABEL}>
+                  Técnico asignado *
+                </label>
+                {technicians.length > 0 ? (
+                  <select
+                    id="sched-tech"
+                    required
+                    value={formData.tecnico_nombre}
+                    onChange={(event) => setFormData({ ...formData, tecnico_nombre: event.target.value })}
+                    className={MODAL_FIELD}
+                  >
+                    <option value="">Selecciona un técnico</option>
+                    {technicians.map((technician) => (
+                      <option key={technician.id || technician.nombre} value={technician.nombre}>
+                        {technician.nombre}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="sched-tech"
+                    required
+                    value={formData.tecnico_nombre}
+                    onChange={(event) => setFormData({ ...formData, tecnico_nombre: event.target.value })}
+                    placeholder="Nombre del técnico responsable"
+                    className={MODAL_FIELD}
+                  />
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="sched-task" className={MODAL_LABEL}>
+                  Tarea SGI (R1PTI1) *
+                </label>
+                <select
+                  id="sched-task"
+                  value={formData.tarea_r1pti1}
+                  onChange={(event) => setFormData({ ...formData, tarea_r1pti1: event.target.value })}
+                  className={MODAL_FIELD}
+                >
+                  {TAREAS_R1PTI1.map((t) => (
+                    <option key={t.codigo} value={t.codigo}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="sched-notes" className={MODAL_LABEL}>
+                <span className="inline-flex items-center gap-1.5">
+                  <FileText className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Notas de lo que se va a realizar</span>
+                </span>
+              </label>
+              <textarea
+                id="sched-notes"
+                rows={2}
+                value={formData.observaciones_equipo}
+                onChange={(event) => setFormData({ ...formData, observaciones_equipo: event.target.value })}
+                placeholder="Ej. Limpieza interna, cambio de pasta térmica, revisión de disco..."
+                className={`${MODAL_FIELD} resize-y`}
+              />
+            </div>
+
+            {/* Interruptor limpio de notificación por correo */}
+            <div className="border-t border-stone-200 pt-4 dark:border-neutral-800">
+              <label className={`flex items-start gap-3 select-none ${hasAssignedEmployee ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}>
+                <span className="relative mt-0.5 inline-flex shrink-0 items-center">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-checked={hasAssignedEmployee && Boolean(formData.enviar_correo)}
+                    checked={hasAssignedEmployee && Boolean(formData.enviar_correo)}
+                    disabled={!hasAssignedEmployee}
+                    onChange={(event) => setFormData({ ...formData, enviar_correo: event.target.checked })}
+                    className="peer sr-only"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="h-5 w-10 rounded-full bg-stone-300 transition-colors duration-150 peer-checked:bg-[#FEC926] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#c68a1d] dark:bg-neutral-700"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-5 peer-checked:bg-neutral-950"
+                  />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-stone-900 dark:text-neutral-100">
+                    Enviar correo de confirmación al usuario asignado
+                  </span>
+                  <span className="mt-0.5 block text-xs text-stone-500 dark:text-neutral-400">
+                    {hasAssignedEmployee
+                      ? 'Recibirá los detalles de la cita y enlaces para confirmar o solicitar cambio de horario.'
+                      : 'Este equipo está asignado solo por área o sin usuario; no se enviará correo.'}
+                  </span>
+                </span>
+              </label>
+            </div>
+          </section>
         </div>
 
-        <div className="sticky bottom-0 flex flex-col-reverse gap-2 border-t border-stone-200 bg-white pt-4 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl bg-stone-100 px-4 py-2.5 text-sm font-semibold text-stone-700 hover:bg-stone-200 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
-          >
+        <ModalFooter>
+          <button type="button" onClick={onClose} className={MODAL_BTN_SECONDARY}>
             Cancelar
           </button>
-          <button
-            type="submit"
-            className="flex items-center justify-center gap-1.5 rounded-xl bg-black px-4 py-2.5 text-sm font-bold text-[#FEC926] hover:bg-neutral-800 focus-visible:ring-2 focus-visible:ring-[#FEC926] outline-none"
-          >
-            <Check className="w-4 h-4" />
-            {existingSchedule ? 'Guardar cambios' : 'Agendar'}
+          <button type="submit" className={MODAL_BTN_PRIMARY}>
+            <Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <span>{existingSchedule ? 'Guardar cambios' : 'Agendar'}</span>
           </button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

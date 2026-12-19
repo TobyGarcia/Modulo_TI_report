@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CalendarCheck, Download, FileSpreadsheet, FileText, RefreshCw, Save, Search
+  CalendarCheck, FileSpreadsheet, FileText, Save, Search, X
 } from 'lucide-react';
 import { computeProgramaSummary, formatPlanCellDisplay, TAREAS_R1PTI1 } from '../utils/programaAnualCalendar';
 import { generarProgramaAnualPDF } from '../utils/pdfGenerator';
 import ProgramaAnualCellModal from './ProgramaAnualCellModal';
+import { MODAL_BTN_PRIMARY, MODAL_BTN_SECONDARY, MODAL_FIELD } from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
 
 const YEARS = [2024, 2025, 2026, 2027, 2028];
@@ -174,97 +175,90 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
 
   return (
     <div className="space-y-4">
-      {/* Barra superior de control SGI R1PTI1 */}
-      <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      {/* Barra de control SGI R1PTI1 */}
+      <div className="flex flex-col gap-3 rounded-lg border border-stone-200 bg-white p-4 lg:flex-row lg:items-center lg:justify-between dark:border-neutral-800 dark:bg-[#141416]">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-black text-[#FEC926] text-xs font-extrabold tracking-wide">
-              R1PTI1 · v02
-            </span>
-            <h2 className="text-base font-bold text-black">
-              Programa Anual de Mantenimiento TI
-            </h2>
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-stone-950 dark:text-white">
+                Programa anual de mantenimiento TI
+              </h2>
+              <span className="font-mono text-[11px] font-medium text-stone-500 dark:text-[#FEC926]">
+                R1PTI1 · v02
+              </span>
+            </div>
+            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-neutral-400">
+              <CalendarCheck className="h-3.5 w-3.5 text-amber-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Cumplimiento {base} {anio}:</span>
+              <span className="font-mono font-semibold text-stone-950 dark:text-white">{summary.cumplimientoAnual}%</span>
+              <span className="font-mono text-[11px]">({summary.annualCumplido}/{summary.annualPlan})</span>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-stone-100 p-1 rounded-xl border border-stone-200">
-            <label htmlFor="programa-anio" className="text-xs font-bold text-stone-600 pl-2">
-              Año:
-            </label>
+          <div className="flex flex-wrap items-center gap-2">
             <select
               id="programa-anio"
+              aria-label="Año del programa anual"
               value={anio}
               onChange={(e) => setAnio(Number(e.target.value))}
-              className="bg-white text-black text-xs font-bold px-2.5 py-1.5 rounded-lg border border-stone-200 outline-none focus:ring-2 focus:ring-[#FEC926]"
+              className="rounded-md border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs font-semibold text-stone-900 outline-none focus:border-stone-950 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:focus:border-[#FEC926]"
             >
               {YEARS.map((y) => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
-          </div>
 
-          {/* Selector de Base (PERU / YL) para planes anuales independientes */}
-          <div className="flex items-center gap-1 bg-stone-100 p-1 rounded-xl border border-stone-200" role="group" aria-label="Seleccionar base del programa anual">
-            <span className="text-[11px] font-bold text-stone-600 px-2">Base:</span>
-            {baseOptions.map((b) => {
-              const active = base === b;
-              return (
-                <button
-                  key={b}
-                  type="button"
-                  onClick={() => setBase(b)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors ${
-                    active
-                      ? 'bg-black text-[#FEC926] shadow-sm'
-                      : 'text-stone-700 hover:bg-amber-100/70'
-                  }`}
-                >
-                  {b}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Indicador de cumplimiento anual global */}
-          <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200">
-            <CalendarCheck className="w-4 h-4 text-[#8A6500]" />
-            <div className="text-xs">
-              <span className="text-stone-600 font-semibold">Cumplimiento {base} {anio}: </span>
-              <span className="font-extrabold text-black">{summary.cumplimientoAnual}%</span>
-              <span className="text-stone-500 ml-1.5">
-                ({summary.annualCumplido}/{summary.annualPlan})
-              </span>
+            <div className="inline-flex rounded-md border border-stone-300 bg-[#FAFAF8] p-0.5 dark:border-neutral-700 dark:bg-[#111113]" role="group" aria-label="Seleccionar base del programa anual">
+              {baseOptions.map((b) => {
+                const active = base === b;
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setBase(b)}
+                    className={`cursor-pointer rounded px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-[#111112] text-white dark:bg-[#FEC926] dark:text-neutral-950'
+                        : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
+                    }`}
+                  >
+                    {b}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 sm:w-56">
-            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-2.5" />
+          <div className="relative min-w-0 flex-1 sm:w-52 sm:flex-none">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Filtrar categoría..."
-              className="w-full pl-9 pr-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#FEC926] focus:border-black outline-none text-black"
+              placeholder="Filtrar categoría…"
+              className="w-full rounded-md border border-stone-300 bg-white py-1.5 pl-8 pr-7 text-xs text-stone-950 outline-none placeholder:text-stone-400 focus:border-stone-950 dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-[#FEC926]"
             />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                aria-label="Limpiar filtro"
+                className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-stone-400 hover:text-stone-900 dark:text-neutral-500 dark:hover:text-white"
+              >
+                <X className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => fetchPrograma(anio, base)}
-            className="p-2 rounded-xl border border-stone-200 bg-stone-50 hover:bg-[#FEC926] text-stone-700 hover:text-black transition-colors"
-            title="Recargar programa anual"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
 
           <button
             type="button"
             onClick={handleDownloadPDF}
             disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-black hover:bg-stone-800 text-[#FEC926] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 text-xs font-medium text-stone-800 transition-colors hover:bg-stone-100 disabled:opacity-50 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
           >
-            <FileText className="w-4 h-4" />
+            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>PDF R1PTI1</span>
           </button>
 
@@ -272,47 +266,47 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
             type="button"
             onClick={handleDownloadExcel}
             disabled={loading || exportingExcel}
-            className="px-3.5 py-2 rounded-xl bg-[#FEC926] hover:bg-[#E5B217] text-black border border-[#E5B217] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+            className="inline-flex h-[34px] cursor-pointer items-center gap-1.5 rounded-md bg-[#FEC926] px-3 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515] disabled:opacity-50"
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>{exportingExcel ? 'Exportando...' : 'Excel R1PTI1'}</span>
+            <FileSpreadsheet className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>{exportingExcel ? 'Exportando…' : 'Excel R1PTI1'}</span>
           </button>
         </div>
       </div>
 
       {/* Tabla Matriz Anual */}
-      <div className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+      <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
         {loading ? (
-          <div className="p-12 text-center text-sm text-stone-500">
-            Cargando Programa Anual de Mantenimiento {anio}...
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-xs text-stone-500 dark:text-neutral-400">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-[#FEC926] dark:border-neutral-700 dark:border-t-[#FEC926]" />
+            <span>Cargando programa anual {anio}…</span>
           </div>
         ) : (
           <div className="overflow-x-auto no-scrollbar">
             <table className="w-max min-w-full border-collapse text-xs">
               <thead>
-                {/* Nivel 1: Columnas fijas + Meses */}
-                <tr className="bg-black text-white">
+                <tr className="bg-[#111112] text-white">
                   <th
                     rowSpan={2}
-                    className="sticky left-0 z-20 bg-black w-[68px] min-w-[68px] px-2 py-2.5 text-center font-bold border-b border-r border-stone-700"
+                    className="sticky left-0 z-20 w-[68px] min-w-[68px] border-b border-r border-neutral-800 bg-[#111112] px-2 py-2.5 text-center font-semibold"
                   >
                     Cód.
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-[68px] z-20 bg-black w-[220px] min-w-[220px] px-3 py-2.5 text-left font-bold border-b border-r border-stone-700"
+                    className="sticky left-[68px] z-20 w-[220px] min-w-[220px] border-b border-r border-neutral-800 bg-[#111112] px-3 py-2.5 text-left font-semibold"
                   >
                     Máquina / Equipos / Instalaciones
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-[288px] z-20 bg-black w-[96px] min-w-[96px] px-2 py-2.5 text-center font-bold border-b border-r border-stone-700"
+                    className="sticky left-[288px] z-20 w-[96px] min-w-[96px] border-b border-r border-neutral-800 bg-[#111112] px-2 py-2.5 text-center font-semibold"
                   >
                     Frec.
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-[384px] z-20 bg-black w-[42px] min-w-[42px] px-1 py-2.5 text-center font-bold border-b border-r-2 border-[#FEC926]"
+                    className="sticky left-[384px] z-20 w-[42px] min-w-[42px] border-b border-r-2 border-[#FEC926] bg-[#111112] px-1 py-2.5 text-center font-semibold"
                   >
                     P/R
                   </th>
@@ -320,21 +314,20 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                     <th
                       key={m.mes}
                       colSpan={m.semanas.length}
-                      className="px-2 py-1.5 text-center font-extrabold text-[11px] tracking-wider border-b border-r border-stone-700 text-[#FEC926]"
+                      className="border-b border-r border-neutral-800 px-2 py-1.5 text-center text-[11px] font-semibold tracking-wider text-[#FEC926]"
                     >
                       {m.nombre}
                     </th>
                   ))}
                 </tr>
-                {/* Nivel 2: Semanas del mes (4 o 5 lun-dom) */}
-                <tr className="bg-stone-800 text-stone-200">
+                <tr className="bg-[#1b1b1e] text-neutral-300">
                   {summary.grid.map((m) =>
                     m.semanas.map((w, idx) => (
                       <th
                         key={`${m.mes}-${w.semana}`}
                         title={`Semana ${w.semana}: ${w.startDate} a ${w.endDate}`}
-                        className={`w-[34px] min-w-[34px] py-1 text-center text-[10px] font-bold border-b border-stone-700 ${
-                          idx === m.semanas.length - 1 ? 'border-r border-stone-600' : 'border-r border-stone-700/60'
+                        className={`w-[34px] min-w-[34px] border-b border-neutral-800 py-1 text-center font-mono text-[10px] font-medium ${
+                          idx === m.semanas.length - 1 ? 'border-r border-neutral-700' : 'border-r border-neutral-800/70'
                         }`}
                       >
                         S{w.semana}
@@ -347,7 +340,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
               <tbody>
                 {filteredCategorias.length === 0 ? (
                   <tr>
-                    <td colSpan={4 + 60} className="p-8 text-center text-stone-500">
+                    <td colSpan={4 + 60} className="p-10 text-center text-stone-500 dark:text-neutral-400">
                       No se encontraron categorías con ese criterio de búsqueda.
                     </td>
                   </tr>
@@ -359,26 +352,26 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                     return (
                       <React.Fragment key={cat.id}>
                         {/* Fila P (Planificado) */}
-                        <tr className="group hover:bg-amber-50/40">
+                        <tr className="group">
                           <td
                             rowSpan={2}
-                            className="sticky left-0 z-10 bg-white group-hover:bg-stone-50 px-2 py-2 text-center font-mono font-bold text-black border-b border-r border-stone-200"
+                            className="sticky left-0 z-10 border-b border-r border-stone-200 bg-white px-2 py-2 text-center font-mono font-semibold text-stone-950 dark:border-neutral-800 dark:bg-[#141416] dark:text-white"
                           >
                             {code}
                           </td>
                           <td
                             rowSpan={2}
-                            className="sticky left-[68px] z-10 bg-white group-hover:bg-stone-50 px-3 py-2 font-semibold text-black border-b border-r border-stone-200"
+                            className="sticky left-[68px] z-10 border-b border-r border-stone-200 bg-white px-3 py-2 font-medium text-stone-900 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100"
                           >
                             {cat.nombre}
                           </td>
                           <td
                             rowSpan={2}
-                            className="sticky left-[288px] z-10 bg-white group-hover:bg-stone-50 px-2 py-2 text-center text-[11px] text-stone-600 border-b border-r border-stone-200"
+                            className="sticky left-[288px] z-10 border-b border-r border-stone-200 bg-white px-2 py-2 text-center text-[11px] text-stone-500 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-400"
                           >
                             {freq}
                           </td>
-                          <td className="sticky left-[384px] z-10 bg-amber-50 px-1 py-1 text-center font-extrabold text-[10px] text-[#8A6500] border-b border-r-2 border-[#FEC926]">
+                          <td className="sticky left-[384px] z-10 border-b border-r-2 border-stone-200 border-r-[#FEC926] bg-[#FAFAF8] px-1 py-1 text-center font-mono text-[10px] font-bold text-amber-700 dark:border-b-neutral-800 dark:bg-[#111113] dark:text-[#FEC926]">
                             P
                           </td>
                           {summary.grid.map((m) =>
@@ -392,14 +385,14 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                                 (item) => String(item.estado || '').toLowerCase() === 'programado'
                               );
                               const isLastWeek = idx === m.semanas.length - 1;
-                              let cellBgClass = 'hover:bg-amber-50 text-stone-400';
+                              let cellBgClass = 'bg-white text-stone-400 hover:bg-stone-100 dark:bg-[#141416] dark:text-neutral-600 dark:hover:bg-white/[0.05]';
                               if (planVal) {
                                 if (planCount > 0 && hasPending) {
-                                  cellBgClass = 'bg-amber-200/80 text-black font-extrabold hover:bg-amber-300/80';
+                                  cellBgClass = 'bg-[#FEC926]/35 font-mono font-bold text-stone-950 hover:bg-[#FEC926]/50 dark:bg-[#FEC926]/25 dark:text-[#FEC926] dark:hover:bg-[#FEC926]/35';
                                 } else if (planCount > 0 && !hasPending) {
-                                  cellBgClass = 'bg-emerald-50 text-emerald-900 font-extrabold hover:bg-emerald-100';
+                                  cellBgClass = 'bg-emerald-50 font-mono font-bold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400 dark:hover:bg-emerald-950/60';
                                 } else {
-                                  cellBgClass = 'bg-[#FEC926]/30 text-black font-extrabold hover:bg-[#FEC926]/50';
+                                  cellBgClass = 'bg-[#FEC926]/20 font-mono font-bold text-stone-900 hover:bg-[#FEC926]/35 dark:bg-[#FEC926]/15 dark:text-[#FEC926] dark:hover:bg-[#FEC926]/25';
                                 }
                               }
                               return (
@@ -407,8 +400,8 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                                   key={`P-${key}`}
                                   onClick={() => setSelectedCellContext({ categoria: cat, mes: m.mes, weekInfo: w })}
                                   title={`${cat.nombre} · ${m.nombre} S${w.semana} (Plan${planCount > 0 ? `: ${planCount} cita${planCount > 1 ? 's' : ''}` : ''})`}
-                                  className={`h-7 text-center cursor-pointer select-none transition-colors border-b border-stone-200 ${
-                                    isLastWeek ? 'border-r border-stone-300' : 'border-r border-stone-100'
+                                  className={`h-7 cursor-pointer select-none border-b border-stone-200 text-center transition-colors dark:border-neutral-800 ${
+                                    isLastWeek ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                                   } ${cellBgClass}`}
                                 >
                                   {planVal}
@@ -419,8 +412,8 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                         </tr>
 
                         {/* Fila R (Realizado) */}
-                        <tr className="group hover:bg-stone-50/60">
-                          <td className="sticky left-[384px] z-10 bg-stone-100 px-1 py-1 text-center font-extrabold text-[10px] text-black border-b border-r-2 border-[#FEC926]">
+                        <tr className="group">
+                          <td className="sticky left-[384px] z-10 border-b border-r-2 border-stone-300 border-r-[#FEC926] bg-stone-100 px-1 py-1 text-center font-mono text-[10px] font-bold text-stone-700 dark:border-b-neutral-700 dark:bg-[#1b1b1e] dark:text-neutral-200">
                             R
                           </td>
                           {summary.grid.map((m) =>
@@ -436,12 +429,12 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                                   key={`R-${key}`}
                                   onClick={() => setSelectedCellContext({ categoria: cat, mes: m.mes, weekInfo: w })}
                                   title={`${cat.nombre} · ${m.nombre} S${w.semana} (Real: ${autoCount} auto)`}
-                                  className={`h-7 text-center cursor-pointer select-none transition-colors border-b border-stone-300 ${
-                                    isLastWeek ? 'border-r border-stone-300' : 'border-r border-stone-100'
+                                  className={`h-7 cursor-pointer select-none border-b border-stone-300 text-center transition-colors dark:border-b-neutral-700 ${
+                                    isLastWeek ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                                   } ${
                                     realDisplay
-                                      ? 'bg-black text-[#FEC926] font-extrabold hover:bg-stone-800'
-                                      : 'hover:bg-stone-100 text-stone-400'
+                                      ? 'bg-[#111112] font-mono font-bold text-[#FEC926] hover:bg-stone-800 dark:bg-[#FEC926] dark:text-neutral-950 dark:hover:bg-[#eab515]'
+                                      : 'bg-white text-stone-400 hover:bg-stone-100 dark:bg-[#141416] dark:text-neutral-600 dark:hover:bg-white/[0.05]'
                                   }`}
                                 >
                                   {realDisplay}
@@ -455,13 +448,13 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                   })
                 )}
 
-                {/* Filas resumen inferiores: PLAN, REAL, TOTAL PLAN, TOTAL REAL, CUMPLIMIENTO */}
-                <tr className="bg-amber-50/70 font-bold text-[#8A6500]">
+                {/* Filas resumen inferiores */}
+                <tr className="bg-[#FAFAF8] font-mono font-semibold text-stone-700 dark:bg-[#111113] dark:text-neutral-300">
                   <td
                     colSpan={4}
-                    className="sticky left-0 z-10 bg-amber-50 px-3 py-1.5 text-right border-t-2 border-b border-r-2 border-[#FEC926]"
+                    className="sticky left-0 z-10 border-b border-r-2 border-t-2 border-stone-200 border-r-[#FEC926] border-t-stone-300 bg-[#FAFAF8] px-3 py-1.5 text-right font-sans text-[11px] uppercase tracking-wider dark:border-neutral-800 dark:border-r-[#FEC926] dark:border-t-neutral-700 dark:bg-[#111113]"
                   >
-                    PLAN
+                    Plan
                   </td>
                   {summary.grid.map((m) =>
                     m.semanas.map((w, idx) => {
@@ -469,8 +462,8 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       return (
                         <td
                           key={`sum-plan-${m.mes}-${w.semana}`}
-                          className={`py-1.5 text-center border-t-2 border-b border-stone-200 ${
-                            idx === m.semanas.length - 1 ? 'border-r border-stone-300' : 'border-r border-stone-100'
+                          className={`border-b border-t-2 border-stone-200 border-t-stone-300 py-1.5 text-center dark:border-neutral-800 dark:border-t-neutral-700 ${
+                            idx === m.semanas.length - 1 ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                           }`}
                         >
                           {st.plan}
@@ -480,12 +473,12 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                   )}
                 </tr>
 
-                <tr className="bg-stone-100 font-bold text-black">
+                <tr className="bg-white font-mono font-semibold text-stone-900 dark:bg-[#141416] dark:text-neutral-100">
                   <td
                     colSpan={4}
-                    className="sticky left-0 z-10 bg-stone-100 px-3 py-1.5 text-right border-b border-r-2 border-[#FEC926]"
+                    className="sticky left-0 z-10 border-b border-r-2 border-stone-200 border-r-[#FEC926] bg-white px-3 py-1.5 text-right font-sans text-[11px] uppercase tracking-wider dark:border-neutral-800 dark:border-r-[#FEC926] dark:bg-[#141416]"
                   >
-                    REAL
+                    Real
                   </td>
                   {summary.grid.map((m) =>
                     m.semanas.map((w, idx) => {
@@ -493,8 +486,8 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       return (
                         <td
                           key={`sum-real-${m.mes}-${w.semana}`}
-                          className={`py-1.5 text-center border-b border-stone-200 ${
-                            idx === m.semanas.length - 1 ? 'border-r border-stone-300' : 'border-r border-stone-100'
+                          className={`border-b border-stone-200 py-1.5 text-center dark:border-neutral-800 ${
+                            idx === m.semanas.length - 1 ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                           }`}
                         >
                           {st.real}
@@ -504,12 +497,12 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                   )}
                 </tr>
 
-                <tr className="bg-amber-100/70 font-extrabold text-black">
+                <tr className="bg-[#FAFAF8] font-mono font-semibold text-stone-800 dark:bg-[#111113] dark:text-neutral-200">
                   <td
                     colSpan={4}
-                    className="sticky left-0 z-10 bg-amber-100 px-3 py-1.5 text-right border-b border-r-2 border-[#FEC926]"
+                    className="sticky left-0 z-10 border-b border-r-2 border-stone-200 border-r-[#FEC926] bg-[#FAFAF8] px-3 py-1.5 text-right font-sans text-[11px] uppercase tracking-wider dark:border-neutral-800 dark:border-r-[#FEC926] dark:bg-[#111113]"
                   >
-                    TOTAL PLAN
+                    Total plan
                   </td>
                   {summary.grid.map((m) => {
                     const ms = summary.monthlyStats[m.mes] || { plan: 0 };
@@ -517,7 +510,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       <td
                         key={`tot-plan-${m.mes}`}
                         colSpan={m.semanas.length}
-                        className="py-1.5 text-center border-b border-r border-stone-300"
+                        className="border-b border-r border-stone-200 py-1.5 text-center dark:border-neutral-800"
                       >
                         {ms.plan}
                       </td>
@@ -525,12 +518,12 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                   })}
                 </tr>
 
-                <tr className="bg-stone-200/80 font-extrabold text-black">
+                <tr className="bg-white font-mono font-semibold text-stone-950 dark:bg-[#141416] dark:text-white">
                   <td
                     colSpan={4}
-                    className="sticky left-0 z-10 bg-stone-200 px-3 py-1.5 text-right border-b border-r-2 border-[#FEC926]"
+                    className="sticky left-0 z-10 border-b border-r-2 border-stone-200 border-r-[#FEC926] bg-white px-3 py-1.5 text-right font-sans text-[11px] uppercase tracking-wider dark:border-neutral-800 dark:border-r-[#FEC926] dark:bg-[#141416]"
                   >
-                    TOTAL REAL
+                    Total real
                   </td>
                   {summary.grid.map((m) => {
                     const ms = summary.monthlyStats[m.mes] || { real: 0 };
@@ -538,7 +531,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       <td
                         key={`tot-real-${m.mes}`}
                         colSpan={m.semanas.length}
-                        className="py-1.5 text-center border-b border-r border-stone-300"
+                        className="border-b border-r border-stone-200 py-1.5 text-center dark:border-neutral-800"
                       >
                         {ms.real}
                       </td>
@@ -546,12 +539,12 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                   })}
                 </tr>
 
-                <tr className="bg-black text-[#FEC926] font-extrabold">
+                <tr className="bg-[#111112] font-mono font-semibold text-[#FEC926]">
                   <td
                     colSpan={4}
-                    className="sticky left-0 z-10 bg-black px-3 py-2 text-right border-r-2 border-[#FEC926]"
+                    className="sticky left-0 z-10 border-r-2 border-[#FEC926] bg-[#111112] px-3 py-2 text-right font-sans text-[11px] uppercase tracking-wider"
                   >
-                    CUMPLIMIENTO (%)
+                    Cumplimiento (%)
                   </td>
                   {summary.grid.map((m) => {
                     const ms = summary.monthlyStats[m.mes] || { cumplimiento: null };
@@ -559,7 +552,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       <td
                         key={`cumpl-${m.mes}`}
                         colSpan={m.semanas.length}
-                        className="py-2 text-center border-r border-stone-700"
+                        className="border-r border-neutral-800 py-2 text-center"
                       >
                         {ms.cumplimiento !== null ? `${ms.cumplimiento}%` : '—'}
                       </td>
@@ -572,56 +565,56 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
         )}
       </div>
 
-      {/* Leyenda SGI, Simbología y Notas editables */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-black border-b border-stone-200 pb-2">
-            Leyenda de Tareas (SGI R1PTI1) y Simbología
+      {/* Leyenda SGI y Notas editables */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="space-y-3 rounded-lg border border-stone-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#141416]">
+          <h3 className="border-b border-stone-200 pb-2 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:text-neutral-400">
+            Leyenda de tareas (SGI R1PTI1) y simbología
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
             {TAREAS_R1PTI1.map((t) => (
-              <div key={t.codigo} className="flex items-center gap-2 bg-stone-50 px-3 py-2 rounded-xl border border-stone-200">
-                <span className="w-5 h-5 rounded-md bg-[#FEC926] text-black font-extrabold flex items-center justify-center shrink-0">
+              <div key={t.codigo} className="flex items-center gap-2.5 rounded-md border border-stone-200 bg-[#FAFAF8] px-3 py-2 dark:border-neutral-800 dark:bg-[#111113]">
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#FEC926] font-mono text-[11px] font-bold text-neutral-950">
                   {t.codigo}
                 </span>
-                <span className="text-stone-700 font-medium">{t.label.replace(/^\d+:\s*/, '')}</span>
+                <span className="font-medium text-stone-700 dark:text-neutral-200">{t.label.replace(/^\d+:\s*/, '')}</span>
               </div>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
-            <span className="inline-flex items-center gap-1.5 font-semibold text-[#8A6500]">
-              <span className="px-2 py-0.5 rounded bg-amber-100 border border-amber-300 font-extrabold">P</span>
-              Programado / Planeado
+          <div className="flex flex-wrap items-center gap-5 pt-1 text-xs text-stone-600 dark:text-neutral-400">
+            <span className="inline-flex items-center gap-2 font-medium">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded border border-[#FEC926]/60 bg-[#FEC926]/20 font-mono text-[11px] font-bold text-amber-800 dark:text-[#FEC926]">P</span>
+              Programado / planeado
             </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold text-black">
-              <span className="px-2 py-0.5 rounded bg-black text-[#FEC926] font-extrabold">R</span>
-              Realizado / Ejecutado
+            <span className="inline-flex items-center gap-2 font-medium">
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded bg-[#111112] font-mono text-[11px] font-bold text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950">R</span>
+              Realizado / ejecutado
             </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col justify-between gap-3">
-          <div>
-            <div className="flex items-center justify-between border-b border-stone-200 pb-2 mb-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-black">
-                NOTAS DEL PROGRAMA ({anio})
+        <div className="flex flex-col justify-between gap-3 rounded-lg border border-stone-200 bg-white p-4 dark:border-neutral-800 dark:bg-[#141416]">
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-stone-200 pb-2 dark:border-neutral-800">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+                Notas del programa ({anio})
               </h3>
               <button
                 type="button"
                 onClick={handleSaveNotes}
                 disabled={savingNotes}
-                className="px-3 py-1.5 rounded-xl bg-black hover:bg-stone-800 text-[#FEC926] text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                className={`${MODAL_BTN_SECONDARY} min-h-[32px] px-3 py-1 text-xs`}
               >
-                <Save className="w-3.5 h-3.5" />
-                <span>{savingNotes ? 'Guardando...' : 'Guardar Notas'}</span>
+                <Save className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <span>{savingNotes ? 'Guardando…' : 'Guardar notas'}</span>
               </button>
             </div>
             <textarea
               rows={4}
               value={notasDraft}
               onChange={(e) => setNotasDraft(e.target.value)}
-              placeholder="Escribe observaciones generales, acuerdos o reprogramaciones del Programa Anual TI..."
-              className="w-full px-3 py-2 text-xs border border-stone-200 rounded-xl bg-stone-50 focus:bg-white focus:ring-2 focus:ring-[#FEC926] focus:border-black outline-none text-black resize-none"
+              placeholder="Escribe observaciones generales, acuerdos o reprogramaciones del Programa Anual TI…"
+              className={`${MODAL_FIELD} resize-none text-xs`}
             />
           </div>
         </div>

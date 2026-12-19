@@ -169,35 +169,55 @@ export default function PwaUpdatePrompt() {
   if (!updateAvailable) return null;
 
   return (
-    <div className="fixed z-[100] inset-x-3 bottom-3 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[390px] rounded-2xl border border-[#E5E5E2] border-t-[3px] border-t-[#FEC926] bg-white p-4 shadow-2xl animate-fade-in" role="status">
-      <button type="button" onClick={() => setUpdateAvailable(false)} className="absolute right-2 top-2 rounded-lg p-1 text-neutral-400 hover:bg-neutral-100 hover:text-black" aria-label="Cerrar aviso"><X className="w-4 h-4" /></button>
-      <div className="flex gap-3 pr-5">
-        <div className="shrink-0 rounded-xl bg-black p-2.5 text-[#FEC926]"><Download className="w-5 h-5" /></div>
-        <div>
-          <h2 className="text-sm font-bold text-black">
-            {isNative && nativeRelease?.tag
-              ? `Nueva actualización ${nativeRelease.tag} disponible`
-              : 'Nueva actualización disponible'}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-neutral-600">
-            {isNative
-              ? apkStatus?.message || `Versión actual: ${CURRENT_RELEASE_TAG}. Descarga e instala la actualización sin salir de la app.`
-              : 'Hay una versión nueva de ITZ Plataforma TI lista para descargar.'}
-          </p>
-          {isNative && apkStatus?.state === 'downloading' && (
-            <div className="mt-2 w-full bg-neutral-200 rounded-full h-1.5 overflow-hidden">
-              <div
-                className="bg-[#FEC926] h-full transition-all duration-200"
-                style={{ width: `${Math.max(5, apkStatus.progress || 0)}%` }}
-              />
-            </div>
-          )}
-          <button type="button" onClick={applyUpdate} disabled={isUpdating} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#FEC926] px-3.5 py-2 text-xs font-bold text-black hover:bg-[#E5B217] transition-colors disabled:opacity-70">
-            {isNative ? <Download className={`w-3.5 h-3.5 ${isUpdating ? 'animate-bounce' : ''}`} /> : <RefreshCw className={`w-3.5 h-3.5 ${isUpdating ? 'animate-spin' : ''}`} />}
-            {isNative
-              ? (isUpdating ? `Descargando ${apkStatus?.progress || 0}%` : 'Actualizar e instalar')
-              : isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
-          </button>
+    <div
+      className="fixed inset-x-3 bottom-3 z-[100] overflow-hidden rounded-xl border border-stone-200 bg-white shadow-[0_20px_50px_-18px_rgba(0,0,0,0.4)] animate-fade-in sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[390px] dark:border-neutral-800 dark:bg-[#141416]"
+      role="status"
+    >
+      <div className="h-[2.5px] w-full bg-[#FEC926]" aria-hidden="true" />
+      <div className="relative p-4">
+        <button
+          type="button"
+          onClick={() => setUpdateAvailable(false)}
+          className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-400 transition-colors hover:bg-stone-100 hover:text-stone-900 dark:text-neutral-500 dark:hover:bg-white/[0.08] dark:hover:text-white"
+          aria-label="Cerrar aviso"
+        >
+          <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <div className="flex items-start gap-3 pr-7">
+          <Download className="mt-0.5 h-5 w-5 shrink-0 text-stone-900 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold text-stone-950 dark:text-white">
+              {isNative && nativeRelease?.tag
+                ? `Nueva actualización ${nativeRelease.tag} disponible`
+                : 'Nueva actualización disponible'}
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-stone-600 dark:text-neutral-400">
+              {isNative
+                ? apkStatus?.message || `Versión actual: ${CURRENT_RELEASE_TAG}. Descarga e instala la actualización sin salir de la app.`
+                : 'Hay una versión nueva de Sistema QR lista para descargar.'}
+            </p>
+            {isNative && apkStatus?.state === 'downloading' && (
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-200 dark:bg-neutral-800">
+                <div
+                  className="h-full bg-[#FEC926] transition-all duration-200"
+                  style={{ width: `${Math.max(5, apkStatus.progress || 0)}%` }}
+                />
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={applyUpdate}
+              disabled={isUpdating}
+              className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#FEC926] px-3.5 py-2 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isNative ? <Download className={`h-3.5 w-3.5 ${isUpdating ? 'animate-bounce' : ''}`} strokeWidth={1.75} aria-hidden="true" /> : <RefreshCw className={`h-3.5 w-3.5 ${isUpdating ? 'animate-spin' : ''}`} strokeWidth={1.75} aria-hidden="true" />}
+              <span>
+                {isNative
+                  ? (isUpdating ? `Descargando ${apkStatus?.progress || 0}%` : 'Actualizar e instalar')
+                  : isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

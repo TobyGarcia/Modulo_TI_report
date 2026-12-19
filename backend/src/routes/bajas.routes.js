@@ -60,10 +60,6 @@ router.post('/equipos/:id/baja', async (req, res) => {
       return res.status(400).json({ error: 'Debe especificar el motivo de la baja' });
     }
 
-    if (!firma_autoriza) {
-      return res.status(400).json({ error: 'La firma del Jefe de TI autorizante es obligatoria' });
-    }
-
     await ensureTablesExist(client);
     await client.query('BEGIN');
 

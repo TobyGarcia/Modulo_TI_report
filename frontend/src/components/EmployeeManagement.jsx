@@ -1,8 +1,61 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Users, Plus, Search, RefreshCw, UserCheck, Laptop, Edit3, Trash2, Building2, MapPin, X, Check, Mail, Upload, KeyRound, Copy, Lock, Download } from 'lucide-react';
+import {
+  Building2,
+  Copy,
+  Download,
+  Edit3,
+  KeyRound,
+  Laptop,
+  Lock,
+  Mail,
+  MapPin,
+  Plus,
+  Search,
+  Shield,
+  Trash2,
+  Upload,
+  User,
+  UserCheck,
+  Users,
+  Wrench,
+  X,
+} from 'lucide-react';
 import Pagination from './Pagination';
 import EmployeeImportModal from './EmployeeImportModal';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
+import Modal, {
+  MODAL_BTN_DARK,
+  MODAL_BTN_PRIMARY,
+  MODAL_BTN_SECONDARY,
+  MODAL_FIELD,
+  MODAL_LABEL,
+  MODAL_PANEL,
+  MODAL_SECTION_TITLE,
+  ModalFooter,
+  ModalHeader,
+} from './ui/Modal';
+
+function getRoleMeta(role) {
+  if (role === 'admin') {
+    return {
+      label: 'Administrador',
+      Icon: Shield,
+      colorClass: 'text-amber-700 dark:text-[#FEC926]',
+    };
+  }
+  if (role === 'tecnico') {
+    return {
+      label: 'Técnico',
+      Icon: Wrench,
+      colorClass: 'text-sky-700 dark:text-sky-400',
+    };
+  }
+  return {
+    label: 'Cliente',
+    Icon: User,
+    colorClass: 'text-stone-600 dark:text-neutral-300',
+  };
+}
 
 export default function EmployeeManagement({ token, currentUser }) {
   const [employees, setEmployees] = useState([]);
@@ -261,208 +314,372 @@ export default function EmployeeManagement({ token, currentUser }) {
     }
   };
 
+  const toolBtnClass =
+    'client-action inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-200 dark:hover:bg-white/[0.06]';
+  const iconActionBtnClass =
+    'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-white/[0.08] dark:hover:text-white';
+
   return (
-    <div className="w-full p-4 sm:p-6 space-y-5">
-      {/* Encabezado */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white dark:bg-neutral-900 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-neutral-100 flex items-center space-x-2">
-            <Users className="w-7 h-7 text-[#8A6500] dark:text-[#FEC926]" />
-            <span>Gestión de Personal & Empleados</span>
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-neutral-400 mt-1">
-            Directorio único de personal, roles y accesos para la PWA.
+    <div className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
+      {/* Encabezado editorial */}
+      <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h1 className="text-xl font-semibold tracking-tight text-stone-950 sm:text-2xl dark:text-white">
+              Personal
+            </h1>
+            {!loading && (
+              <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">
+                {employees.length} {employees.length === 1 ? 'integrante' : 'integrantes'}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+            Directorio de empleados, roles y accesos de Mesa de Ayuda
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {currentUser?.role === 'admin' && <button
-            onClick={handleExportEmployees}
-            disabled={exporting}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 disabled:opacity-60 rounded-xl border border-emerald-200 dark:border-emerald-800 transition"
-            title="Descargar el directorio de empleados en Excel"
-          >
-            <Download className={`w-4 h-4 ${exporting ? 'animate-pulse' : ''}`} />
-            <span>{exporting ? 'Exportando…' : 'Exportar Excel'}</span>
-          </button>}
-          {currentUser?.role === 'admin' && <button
-            onClick={handleCleanDuplicates}
-            disabled={cleaningDuplicates}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 disabled:opacity-60 rounded-xl border border-rose-200 dark:border-rose-800 transition"
-            title="Fusionar empleados duplicados y eliminar empresas duplicadas de 3 letras"
-          >
-            <Trash2 className={`w-4 h-4 ${cleaningDuplicates ? 'animate-pulse' : ''}`} />
-            <span>{cleaningDuplicates ? 'Limpiando…' : 'Limpiar duplicados'}</span>
-          </button>}
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          {currentUser?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={handleExportEmployees}
+              disabled={exporting}
+              className={toolBtnClass}
+              title="Descargar el directorio de empleados en Excel"
+            >
+              <Download className={`h-4 w-4 shrink-0 ${exporting ? 'animate-pulse' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+              <span>{exporting ? 'Exportando…' : 'Exportar Excel'}</span>
+            </button>
+          )}
+          {currentUser?.role === 'admin' && (
+            <button
+              type="button"
+              onClick={handleCleanDuplicates}
+              disabled={cleaningDuplicates}
+              className={toolBtnClass}
+              title="Fusionar empleados duplicados y eliminar empresas duplicadas de 3 letras"
+            >
+              <Trash2 className={`h-4 w-4 shrink-0 ${cleaningDuplicates ? 'animate-pulse' : ''}`} strokeWidth={1.75} aria-hidden="true" />
+              <span>{cleaningDuplicates ? 'Limpiando…' : 'Limpiar duplicados'}</span>
+            </button>
+          )}
           <button
+            type="button"
             onClick={() => setIsImportModalOpen(true)}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 rounded-xl border border-amber-200 dark:border-amber-800 transition"
-            title="Arrastrar o importar personal y actualizar correos desde CSV"
+            className={toolBtnClass}
+            title="Importar personal y actualizar correos desde CSV"
           >
-            <Upload className="w-4 h-4" /><span>Importar CSV</span>
+            <Upload className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Importar CSV</span>
           </button>
           <button
+            ref={refreshButtonRef}
+            type="button"
             onClick={handleOpenAddModal}
-            className="flex items-center space-x-2 px-4 py-2 text-sm font-bold text-[#FEC926] bg-black hover:bg-neutral-800 rounded-xl shadow transition border border-amber-900/40"
+            className={MODAL_BTN_PRIMARY}
           >
-            <Plus className="w-4 h-4 text-[#FEC926]" />
-            <span>Nuevo Personal de Ingreso</span>
+            <Plus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>Nuevo personal</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Filtro y Búsqueda */}
-      <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
-        <div className="relative w-full sm:w-96">
-          <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+      {/* Búsqueda */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative min-w-0 flex-1 sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
           <input
             type="text"
             value={search}
             onChange={handleSearchChange}
-            placeholder="Buscar por Nombre, Área, Empresa o No. Empleado..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 text-gray-900 dark:text-neutral-100 placeholder-gray-400 dark:placeholder-neutral-500 rounded-xl text-sm focus:ring-2 focus:ring-[#FEC926] outline-none shadow-sm"
+            placeholder="Buscar por nombre, correo, área, empresa o número…"
+            className="w-full rounded-md border border-stone-300 bg-white py-2 pl-9 pr-8 text-xs text-stone-950 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950 sm:text-sm dark:border-neutral-800 dark:bg-[#141416] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-[#FEC926]"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setCurrentPage(1);
+                fetchEmployees('');
+              }}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-2 top-1/2 inline-flex h-6 w-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-stone-400 hover:text-stone-900 dark:text-neutral-500 dark:hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
         </div>
-
-        <button
-          ref={refreshButtonRef}
-          onClick={() => fetchEmployees(search)}
-          className="p-2.5 bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl hover:bg-gray-50 dark:hover:bg-neutral-800 text-gray-600 dark:text-neutral-300 transition"
-          title="Recargar"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
       </div>
       {exportError && <p role="alert" className="text-sm text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg px-3 py-2">{exportError}</p>}
       {cleanupMessage && <p role="status" className="text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg px-3 py-2">{cleanupMessage}</p>}
 
-      {/* Tabla Principal */}
-      <div className="bg-white dark:bg-neutral-900 rounded-2xl shadow-sm border border-gray-200 dark:border-neutral-800 overflow-hidden">
+      {/* Directorio */}
+      <div className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
         {loading ? (
-          <div className="p-12 text-center text-gray-500">
-            <div className="w-8 h-8 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            Cargando empleados...
+          <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center text-xs text-stone-500 dark:text-neutral-400">
+            <div className="h-6 w-6 animate-spin rounded-full border-2 border-stone-300 border-t-[#FEC926] dark:border-neutral-700 dark:border-t-[#FEC926]" />
+            <span>Cargando personal…</span>
           </div>
         ) : employees.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <Users className="w-12 h-12 text-gray-300 mx-auto" />
-            <p className="text-gray-600 font-medium">No se encontraron empleados registrados.</p>
+          <div className="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+            <Users className="h-8 w-8 text-stone-300 dark:text-neutral-600" strokeWidth={1.5} aria-hidden="true" />
+            <p className="text-sm font-medium text-stone-900 dark:text-white">No se encontraron integrantes</p>
+            <p className="text-xs text-stone-500 dark:text-neutral-400">
+              {search ? 'Prueba con otro término de búsqueda.' : 'Importa un CSV o registra un nuevo integrante.'}
+            </p>
           </div>
         ) : (
           <>
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Directorio de personal"
-              className="employee-table-wrapper"
-            >
-              <table className="employee-table w-full text-left text-sm text-gray-700 dark:text-neutral-300">
-                <thead className="bg-gray-50 dark:bg-neutral-950/60 text-xs font-semibold text-gray-500 dark:text-neutral-400 uppercase tracking-wider border-b border-gray-200 dark:border-neutral-800">
+            {/* Móvil y tablet (< lg) */}
+            <div className="divide-y divide-stone-200 lg:hidden dark:divide-neutral-800">
+              {currentEmployees.map((emp) => {
+                const roleMeta = getRoleMeta(emp.role);
+                const RoleIcon = roleMeta.Icon;
+                const baseLabel = emp.base_nombre || bases.find(base => Number(base.id) === Number(emp.base_id))?.nombre || 'Sin asignar';
+                const isProtected = emp.username === 'postgres' || (currentUser?.empleado_id && Number(emp.id) === Number(currentUser.empleado_id));
+
+                return (
+                  <article key={emp.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-stone-950 dark:text-white">
+                          {emp.nombre}
+                        </p>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-neutral-400">
+                          <Mail className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                          <span className={`truncate font-mono ${emp.email ? 'text-stone-700 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}>
+                            {emp.email || 'Sin correo M365'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        <span className={`inline-flex items-center gap-1 text-xs font-medium ${roleMeta.colorClass}`}>
+                          <RoleIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>{roleMeta.label}</span>
+                        </span>
+                        <p className="mt-0.5 font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                          {emp.role === 'cliente' ? (emp.tiene_pin ? 'PIN activo' : 'Sin PIN') : (emp.username ? `@${emp.username}` : 'Sin acceso')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-stone-100 pt-2.5 text-xs dark:border-neutral-800/80">
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                          <Building2 className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Empresa / Área</span>
+                        </span>
+                        <p className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-100">
+                          {emp.empresa || 'ITZ OIL & GAS'}
+                        </p>
+                        <p className="truncate text-[11px] text-stone-500 dark:text-neutral-400">
+                          {emp.area || 'General'}
+                        </p>
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-stone-500 dark:text-neutral-400">
+                          <MapPin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Base / Puesto</span>
+                        </span>
+                        <p className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-100">
+                          {baseLabel}
+                        </p>
+                        <p className="truncate text-[11px] text-stone-500 dark:text-neutral-400">
+                          {[emp.no_empleado && `ID ${emp.no_empleado}`, emp.puesto].filter(Boolean).join(' · ') || '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2.5 dark:border-neutral-800/80">
+                      <div className="flex items-center gap-1.5">
+                        {emp.role === 'cliente' && (
+                          <button
+                            type="button"
+                            onClick={() => handleViewEmployeeDetail(emp.id)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                          >
+                            <Laptop className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Equipos</span>
+                          </button>
+                        )}
+                        {!isProtected && (
+                          <button
+                            type="button"
+                            onClick={() => handleGeneratePin(emp)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{emp.tiene_pin ? 'Renovar PIN' : 'Asignar PIN'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {isProtected ? (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs font-medium text-stone-500 dark:text-neutral-400"
+                          title="Cuenta protegida contra edición o eliminación"
+                        >
+                          <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Protegido</span>
+                        </span>
+                      ) : (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditModal(emp)}
+                            className={iconActionBtnClass}
+                            title="Editar"
+                            aria-label={`Editar ${emp.nombre}`}
+                          >
+                            <Edit3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEmployee(emp.id)}
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                            title="Desactivar"
+                            aria-label={`Desactivar ${emp.nombre}`}
+                          >
+                            <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Escritorio (lg+) */}
+            <div className="hidden overflow-x-auto lg:block" role="region" aria-label="Directorio de personal">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-stone-200 bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
                   <tr>
-                    <th className="px-3 py-3">Nombre</th>
-                    <th className="px-3 py-3">Email M365</th>
-                    <th className="px-3 py-3">Área</th>
-                    <th className="px-3 py-3">Empresa</th>
-                    <th className="px-3 py-3">Base</th>
-                    <th className="px-3 py-3">No. Emp. / Puesto</th>
-                    <th className="px-3 py-3">Rol / Acceso</th>
-                    <th className="px-3 py-3 text-center">Acciones</th>
+                    <th className="px-4 py-3">Integrante / Correo M365</th>
+                    <th className="px-4 py-3">Empresa / Área</th>
+                    <th className="px-4 py-3">Base</th>
+                    <th className="px-4 py-3">Puesto / Código</th>
+                    <th className="px-4 py-3">Rol y acceso</th>
+                    <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-neutral-800">
-                  {currentEmployees.map((emp) => (
-                    <tr key={emp.id} className="hover:bg-amber-50/40 dark:hover:bg-neutral-800/60 transition">
-                      <td data-label="Nombre" className="px-3 py-3 font-semibold text-gray-900 dark:text-neutral-100">
-                        <div className="flex items-center space-x-2">
-                          <UserCheck className="w-4 h-4 text-amber-800 shrink-0" />
-                          <span>{emp.nombre}</span>
-                        </div>
-                      </td>
-                      <td data-label="Email M365" className="px-3 py-3">
-                        {emp.email ? (
-                          <div
-                            title={emp.email}
-                            className="flex items-center space-x-1.5 text-xs text-amber-950 font-mono font-medium bg-amber-50/80 px-2.5 py-1 rounded-lg border border-amber-100 w-fit max-w-[230px]"
-                          >
-                            <Mail className="w-3.5 h-3.5 text-amber-800 shrink-0" />
-                            <span className="truncate">{emp.email}</span>
+                <tbody className="divide-y divide-stone-200 dark:divide-neutral-800/90">
+                  {currentEmployees.map((emp) => {
+                    const roleMeta = getRoleMeta(emp.role);
+                    const RoleIcon = roleMeta.Icon;
+                    const baseLabel = emp.base_nombre || bases.find(base => Number(base.id) === Number(emp.base_id))?.nombre || 'Sin asignar';
+                    const isProtected = emp.username === 'postgres' || (currentUser?.empleado_id && Number(emp.id) === Number(currentUser.empleado_id));
+
+                    return (
+                      <tr key={emp.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs font-semibold text-stone-950 dark:text-white">
+                            {emp.nombre}
                           </div>
-                        ) : (
-                          <span className="text-xs text-gray-400 font-mono italic">Sin email M365</span>
-                        )}
-                      </td>
-                      <td data-label="Área" className="px-3 py-3 text-gray-700 font-medium">
-                        {emp.area || 'General'}
-                      </td>
-                      <td data-label="Empresa" className="px-3 py-3 text-gray-700 font-medium">
-                        {emp.empresa || 'ITZ OIL & GAS'}
-                      </td>
-                      <td data-label="Base" className="px-3 py-3 text-gray-700 whitespace-nowrap">
-                        {emp.base_nombre || bases.find(base => Number(base.id) === Number(emp.base_id))?.nombre || 'Sin asignar'}
-                      </td>
-                      <td data-label="No. Emp. / Puesto" className="px-3 py-3 text-xs text-gray-500 font-mono">
-                        <div className="whitespace-nowrap">{emp.no_empleado ? `ID: ${emp.no_empleado}` : 'Sin código'}</div>
-                        <div className="text-gray-400 font-sans">{emp.puesto || ''}</div>
-                      </td>
-                      <td data-label="Rol / Acceso" className="px-3 py-3 whitespace-nowrap">
-                        <div className={`w-fit px-2.5 py-1 rounded-lg text-[10px] font-black uppercase border ${
-                          emp.role === 'admin' ? 'bg-stone-100 text-stone-800 border-amber-200' :
-                          emp.role === 'supervisor' ? 'bg-teal-50 text-teal-800 border-teal-200' :
-                          emp.role === 'tecnico' ? 'bg-amber-50 text-amber-800 border-amber-200' :
-                          'bg-amber-50 text-amber-800 border-amber-200'
-                        }`}>
-                          {emp.role === 'admin' ? 'Administrador' : emp.role === 'supervisor' ? 'Supervisor' : emp.role === 'tecnico' ? 'Técnico' : 'Cliente'}
-                        </div>
-                        <p className="mt-1 text-[10px] text-gray-400">{emp.role === 'cliente' ? (emp.tiene_pin ? 'PIN activo' : 'Sin PIN') : (emp.username ? `@${emp.username}` : 'Sin acceso')}</p>
-                      </td>
-                      <td data-label="Acciones" className="px-3 py-3 text-center whitespace-nowrap">
-                        <div className="flex items-center justify-center space-x-1.5">
-                          {emp.role === 'cliente' && <button
-                            onClick={() => handleViewEmployeeDetail(emp.id)}
-                            className="p-1.5 text-amber-800 hover:bg-amber-100 rounded-lg transition text-xs font-semibold flex items-center space-x-1 whitespace-nowrap"
-                            title="Ver Equipos Asignados"
-                          >
-                            <Laptop className="w-4 h-4 shrink-0" />
-                            <span>Ver Equipos</span>
-                          </button>}
-                          {emp.username === 'postgres' || (currentUser?.empleado_id && Number(emp.id) === Number(currentUser.empleado_id)) ? (
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs">
+                            <Mail className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
                             <span
-                              className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1 text-[10px] font-bold text-amber-800"
-                              title="Cuenta protegida contra edición o eliminación"
+                              title={emp.email || undefined}
+                              className={`max-w-[260px] truncate font-mono text-[11px] ${emp.email ? 'text-stone-600 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}
                             >
-                              <Lock className="w-3.5 h-3.5" />
-                              <span>Protegido</span>
+                              {emp.email || 'Sin correo M365'}
                             </span>
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => handleGeneratePin(emp)}
-                                className={`p-1.5 rounded-lg transition text-xs font-semibold flex items-center space-x-1 whitespace-nowrap ${emp.tiene_pin ? 'text-amber-700 hover:bg-amber-100' : 'text-amber-800 hover:bg-amber-100'}`}
-                                title={emp.tiene_pin ? 'Renovar PIN de Mesa de Ayuda' : 'Asignar PIN de Mesa de Ayuda'}
-                              >
-                                <KeyRound className="w-4 h-4 shrink-0" />
-                                <span>{emp.tiene_pin ? 'Renovar PIN' : 'Asignar PIN'}</span>
-                              </button>
-                              <button
-                                onClick={() => handleOpenEditModal(emp)}
-                                className="p-1.5 text-gray-600 hover:bg-gray-100 rounded-lg transition"
-                                title="Editar"
-                              >
-                                <Edit3 className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={() => handleDeleteEmployee(emp.id)}
-                                className="p-1.5 text-red-600 hover:bg-red-100 rounded-lg transition"
-                                title="Eliminar"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs font-medium text-stone-900 dark:text-neutral-100">
+                            {emp.empresa || 'ITZ OIL & GAS'}
+                          </div>
+                          <div className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+                            {emp.area || 'General'}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-xs text-stone-700 dark:text-neutral-300">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{baseLabel}</span>
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-xs text-stone-900 dark:text-neutral-200">
+                            {emp.puesto || '—'}
+                          </div>
+                          {emp.no_empleado && (
+                            <div className="mt-0.5 whitespace-nowrap font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                              ID: {emp.no_empleado}
+                            </div>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                          <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${roleMeta.colorClass}`}>
+                            <RoleIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{roleMeta.label}</span>
+                          </span>
+                          <div className="mt-0.5 font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                            {emp.role === 'cliente' ? (emp.tiene_pin ? 'PIN activo' : 'Sin PIN') : (emp.username ? `@${emp.username}` : 'Sin acceso')}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            {emp.role === 'cliente' && (
+                              <button
+                                type="button"
+                                onClick={() => handleViewEmployeeDetail(emp.id)}
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-transparent px-2.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                                title="Ver equipos asignados"
+                              >
+                                <Laptop className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                                <span>Equipos</span>
+                              </button>
+                            )}
+                            {isProtected ? (
+                              <span
+                                className="inline-flex h-8 items-center gap-1.5 px-2 text-xs font-medium text-stone-500 dark:text-neutral-400"
+                                title="Cuenta protegida contra edición o eliminación"
+                              >
+                                <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                <span>Protegido</span>
+                              </span>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleGeneratePin(emp)}
+                                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-transparent px-2.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                                  title={emp.tiene_pin ? 'Renovar PIN de Mesa de Ayuda' : 'Asignar PIN de Mesa de Ayuda'}
+                                >
+                                  <KeyRound className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                                  <span>{emp.tiene_pin ? 'Renovar PIN' : 'PIN'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditModal(emp)}
+                                  className={iconActionBtnClass}
+                                  title="Editar"
+                                  aria-label={`Editar ${emp.nombre}`}
+                                >
+                                  <Edit3 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteEmployee(emp.id)}
+                                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                                  title="Desactivar"
+                                  aria-label={`Desactivar ${emp.nombre}`}
+                                >
+                                  <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -479,39 +696,42 @@ export default function EmployeeManagement({ token, currentUser }) {
 
       {/* Modal Alta / Edición de Empleado */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <h3 className="text-lg font-bold text-gray-800">
-                {editingEmployee ? 'Editar Empleado' : 'Nuevo Personal de Ingreso'}
-              </h3>
-              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+        <Modal
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          titleId="employee-form-modal-title"
+          className={`${MODAL_PANEL} max-w-md`}
+        >
+          <ModalHeader
+            title={editingEmployee ? 'Editar empleado' : 'Nuevo personal de ingreso'}
+            titleId="employee-form-modal-title"
+            icon={UserCheck}
+            onClose={() => setIsModalOpen(false)}
+          />
 
-            {error && (
-              <div className="p-3 bg-red-50 text-red-700 rounded-xl text-xs font-semibold">
-                {error}
-              </div>
-            )}
+          <form onSubmit={handleSaveEmployee} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {error && (
+                <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-300">
+                  {error}
+                </div>
+              )}
 
-            <form onSubmit={handleSaveEmployee} className="space-y-3 text-xs">
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Nombre Completo *</label>
+                <label className={MODAL_LABEL}>Nombre completo *</label>
                 <input
                   type="text"
                   value={formData.nombre}
                   onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
                   placeholder="Ej. Carlos Martínez Pérez"
                   required
-                  className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
+                  className={MODAL_FIELD}
                 />
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1">
-                  Correo Electrónico (Microsoft Entra ID / Corporativo){formData.role !== 'cliente' ? ' *' : ''}
+                <label className={MODAL_LABEL}>
+                  Correo electrónico (Microsoft Entra ID / Corporativo){formData.role !== 'cliente' ? ' *' : ''}
                 </label>
                 <input
                   type="email"
@@ -519,13 +739,13 @@ export default function EmployeeManagement({ token, currentUser }) {
                   value={formData.email}
                   onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   placeholder="Ej. cmartinez@itzamna.mx"
-                  className="w-full bg-white border rounded-xl p-2.5 font-mono text-xs font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
+                  className={`${MODAL_FIELD} font-mono text-xs`}
                 />
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1">Rol de acceso *</label>
-                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]">
+                <label className={MODAL_LABEL}>Rol de acceso *</label>
+                <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className={MODAL_FIELD}>
                   <option value="cliente">Cliente — ingresa con Microsoft o PIN de 4 dígitos</option>
                   <option value="tecnico">Técnico — atiende tickets asignados</option>
                   <option value="supervisor">Supervisor — aprueba y asigna tickets</option>
@@ -534,41 +754,39 @@ export default function EmployeeManagement({ token, currentUser }) {
               </div>
 
               {formData.role === 'cliente' ? (
-                <div className="rounded-xl border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-950">El cliente puede ingresar con su correo corporativo en Microsoft Entra ID o con un PIN de cuatro dígitos desde <strong>Asignar PIN</strong>.</div>
+                <p className="border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
+                  El cliente puede acceder por Microsoft o con un PIN de cuatro dígitos desde la acción <strong className="font-semibold text-stone-900 dark:text-white">Asignar PIN</strong> después de guardar.
+                </p>
               ) : (
-                <div className="space-y-2">
-                  <div className="rounded-xl border border-amber-200 bg-[#FFF9E6] px-3 py-2 text-[11px] text-neutral-900">
-                    El acceso web utiliza el <strong>correo corporativo</strong> vía Microsoft Entra ID. Usuario y contraseña locales son opcionales (solo respaldo / APK).
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div><label className="font-bold text-gray-700 block mb-1">Usuario local (opcional)</label><input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder="ej. j.tovar" /></div>
-                    <div><label className="font-bold text-gray-700 block mb-1">{editingEmployee ? 'Nueva contraseña (opcional)' : 'Contraseña local (opcional)'}</label><input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]" placeholder={editingEmployee ? 'Sin cambio' : 'Opcional con Entra ID'} /></div>
+                <div className="space-y-3">
+                  <p className="border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
+                    El acceso web utiliza el <strong className="font-semibold text-stone-900 dark:text-white">correo corporativo</strong> vía Microsoft Entra ID. Usuario y contraseña locales son opcionales (solo respaldo / APK).
+                  </p>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={MODAL_LABEL}>Usuario local (opcional)</label>
+                      <input value={formData.username} onChange={(e) => setFormData({ ...formData, username: e.target.value })} className={MODAL_FIELD} placeholder="ej. j.tovar" />
+                    </div>
+                    <div>
+                      <label className={MODAL_LABEL}>{editingEmployee ? 'Nueva contraseña (opcional)' : 'Contraseña local (opcional)'}</label>
+                      <input type="password" value={formData.password} onChange={(e) => setFormData({ ...formData, password: e.target.value })} className={MODAL_FIELD} placeholder={editingEmployee ? 'Sin cambio' : 'Opcional con Entra ID'} />
+                    </div>
                   </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Área / Departamento</label>
-                  <select
-                    required
-                    value={formData.area}
-                    onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
-                  >
+                  <label className={MODAL_LABEL}>Área / Departamento</label>
+                  <select required value={formData.area} onChange={(e) => setFormData({ ...formData, area: e.target.value })} className={MODAL_FIELD}>
                     <option value="">Selecciona un área...</option>
                     {areas.map(area => <option key={area.id} value={area.nombre}>{area.nombre}</option>)}
                   </select>
                 </div>
 
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Empresa (nombre completo)</label>
-                  <select
-                    required
-                    value={formData.empresa}
-                    onChange={(e) => setFormData({ ...formData, empresa: e.target.value })}
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
-                  >
+                  <label className={MODAL_LABEL}>Empresa (nombre completo)</label>
+                  <select required value={formData.empresa} onChange={(e) => setFormData({ ...formData, empresa: e.target.value })} className={MODAL_FIELD}>
                     <option value="">Selecciona una empresa...</option>
                     {companies.map(company => <option key={company.id} value={company.nombre}>{company.nombre}</option>)}
                   </select>
@@ -576,113 +794,129 @@ export default function EmployeeManagement({ token, currentUser }) {
               </div>
 
               <div>
-                <label className="font-bold text-gray-700 block mb-1" htmlFor="employee-base">Base *</label>
-                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]">
+                <label className={MODAL_LABEL} htmlFor="employee-base">Base *</label>
+                <select id="employee-base" required value={formData.base_id} onChange={(e) => setFormData({ ...formData, base_id: e.target.value })} className={MODAL_FIELD}>
                   <option value="">Selecciona una base...</option>
                   {bases.map(base => <option key={base.id} value={base.id}>{base.nombre}</option>)}
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">No. de Empleado (Opcional)</label>
-                  <input
-                    type="text"
-                    value={formData.no_empleado}
-                    onChange={(e) => setFormData({ ...formData, no_empleado: e.target.value })}
-                    placeholder="Ej. EMP-0102"
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
-                  />
+                  <label className={MODAL_LABEL}>No. de empleado (opcional)</label>
+                  <input type="text" value={formData.no_empleado} onChange={(e) => setFormData({ ...formData, no_empleado: e.target.value })} placeholder="Ej. EMP-0102" className={MODAL_FIELD} />
                 </div>
 
                 <div>
-                  <label className="font-bold text-gray-700 block mb-1">Puesto (Opcional)</label>
-                  <input
-                    type="text"
-                    value={formData.puesto}
-                    onChange={(e) => setFormData({ ...formData, puesto: e.target.value })}
-                    placeholder="Ej. Analista"
-                    className="w-full bg-white border rounded-xl p-2.5 font-medium outline-none focus:ring-2 focus:ring-[#FEC926]"
-                  />
+                  <label className={MODAL_LABEL}>Puesto (opcional)</label>
+                  <input type="text" value={formData.puesto} onChange={(e) => setFormData({ ...formData, puesto: e.target.value })} placeholder="Ej. Analista" className={MODAL_FIELD} />
                 </div>
               </div>
+            </div>
 
-              <div className="flex space-x-3 pt-4 border-t">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 py-2.5 bg-gray-100 text-gray-700 font-bold rounded-xl"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 py-2.5 bg-black hover:bg-neutral-800 text-white font-bold rounded-xl shadow"
-                >
-                  {submitting ? 'Guardando...' : 'Guardar Empleado'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            <ModalFooter>
+              <button type="button" onClick={() => setIsModalOpen(false)} className={MODAL_BTN_SECONDARY}>
+                Cancelar
+              </button>
+              <button type="submit" disabled={submitting} className={MODAL_BTN_PRIMARY}>
+                {submitting ? 'Guardando…' : 'Guardar empleado'}
+              </button>
+            </ModalFooter>
+          </form>
+        </Modal>
       )}
 
       {/* Modal Detalle de Equipos Asignados */}
       {selectedEmployeeDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-          <div className="bg-white rounded-2xl p-6 shadow-2xl max-w-lg w-full space-y-4">
-            <div className="flex justify-between items-center border-b pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-gray-800">{selectedEmployeeDetail.nombre}</h3>
-                <p className="text-xs text-gray-500">{selectedEmployeeDetail.area} • {selectedEmployeeDetail.empresa}</p>
-              </div>
-              <button onClick={() => setSelectedEmployeeDetail(null)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
+        <Modal
+          isOpen={Boolean(selectedEmployeeDetail)}
+          onClose={() => setSelectedEmployeeDetail(null)}
+          titleId="employee-detail-modal-title"
+          className={`${MODAL_PANEL} max-w-lg`}
+        >
+          <ModalHeader
+            title={selectedEmployeeDetail.nombre}
+            titleId="employee-detail-modal-title"
+            subtitle={`${selectedEmployeeDetail.area || 'Sin área'} · ${selectedEmployeeDetail.empresa || 'ITZ'}`}
+            icon={Laptop}
+            onClose={() => setSelectedEmployeeDetail(null)}
+          />
+
+          <div className="flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
+              <h4 className={MODAL_SECTION_TITLE}>Equipos asignados</h4>
+              <span className="font-mono text-xs tabular-nums text-stone-400">
+                {selectedEmployeeDetail.equipos_asignados?.length || 0}
+              </span>
             </div>
 
-            <h4 className="font-bold text-xs text-gray-700 uppercase tracking-wider">
-              Equipos Actualmente Asignados ({selectedEmployeeDetail.equipos_asignados?.length || 0})
-            </h4>
-
-            <div className="space-y-2 max-h-64 overflow-y-auto">
-              {!selectedEmployeeDetail.equipos_asignados || selectedEmployeeDetail.equipos_asignados.length === 0 ? (
-                <p className="text-xs text-gray-500 text-center py-4">Este empleado no tiene equipos asignados actualmente.</p>
-              ) : (
-                selectedEmployeeDetail.equipos_asignados.map(eq => (
-                  <div key={eq.id} className="p-3 bg-amber-50/50 rounded-xl border border-amber-100 text-xs flex justify-between items-center">
-                    <div>
-                      <div className="font-mono font-bold text-amber-950">{eq.hostname || 'SIN HOSTNAME'}</div>
-                      <div className="text-gray-500 font-mono">S/N: {eq.serial} ({eq.marca} {eq.modelo})</div>
+            {!selectedEmployeeDetail.equipos_asignados || selectedEmployeeDetail.equipos_asignados.length === 0 ? (
+              <p className="py-6 text-center text-xs text-stone-500 dark:text-neutral-400">
+                Este empleado no tiene equipos asignados actualmente.
+              </p>
+            ) : (
+              <div className="max-h-72 divide-y divide-stone-100 overflow-y-auto dark:divide-neutral-800/80">
+                {selectedEmployeeDetail.equipos_asignados.map(eq => (
+                  <div key={eq.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="truncate font-mono font-semibold text-stone-950 dark:text-white">
+                        {eq.hostname || 'SIN HOSTNAME'}
+                      </div>
+                      <div className="truncate font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                        S/N: {eq.serial} ({eq.marca} {eq.modelo})
+                      </div>
                     </div>
-                    <span className="px-2 py-0.5 bg-amber-100 text-amber-950 font-bold rounded text-[10px]">
+                    <span className="shrink-0 font-medium text-emerald-700 dark:text-emerald-400">
                       {eq.estado_nombre || 'Asignado'}
                     </span>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
+          </div>
 
-            <button
-              onClick={() => setSelectedEmployeeDetail(null)}
-              className="w-full py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold rounded-xl text-xs"
-            >
+          <ModalFooter>
+            <button type="button" onClick={() => setSelectedEmployeeDetail(null)} className={MODAL_BTN_SECONDARY}>
               Cerrar
             </button>
-          </div>
-        </div>
+          </ModalFooter>
+        </Modal>
       )}
 
       {pinResult && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
-          <div className="max-w-sm w-full bg-white rounded-2xl p-6 shadow-2xl text-center space-y-4">
-            <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center"><KeyRound className="w-6 h-6" /></div>
-            <div><h3 className="text-lg font-bold text-gray-900">PIN de Mesa de Ayuda</h3><p className="text-xs text-gray-500 mt-1">Entrega este código a <strong>{pinResult.employee}</strong>. Sólo se muestra ahora.</p></div>
-            <div className="font-mono text-3xl font-black tracking-[0.3em] bg-slate-100 border border-slate-200 rounded-xl py-3 pl-[0.3em]">{pinResult.pin}</div>
-            <div className="flex gap-2"><button onClick={copyPin} className="flex-1 py-2.5 bg-amber-50 text-amber-800 font-bold rounded-xl text-sm flex justify-center items-center gap-1"><Copy className="w-4 h-4" />Copiar</button><button onClick={() => setPinResult(null)} className="flex-1 py-2.5 bg-black text-white font-bold rounded-xl text-sm">Listo</button></div>
+        <Modal
+          isOpen={Boolean(pinResult)}
+          onClose={() => setPinResult(null)}
+          titleId="employee-pin-modal-title"
+          className={`${MODAL_PANEL} max-w-sm`}
+        >
+          <ModalHeader
+            title="PIN de Mesa de Ayuda"
+            titleId="employee-pin-modal-title"
+            subtitle="Solo se muestra una vez"
+            icon={KeyRound}
+            onClose={() => setPinResult(null)}
+          />
+
+          <div className="space-y-4 p-5 text-center">
+            <p className="text-xs text-stone-600 dark:text-neutral-400">
+              Entrega este código a <strong className="font-semibold text-stone-950 dark:text-white">{pinResult.employee}</strong>.
+            </p>
+            <div className="rounded-md border border-stone-200 bg-[#FAFAF8] py-3.5 pl-[0.3em] font-mono text-3xl font-semibold tracking-[0.3em] text-stone-950 dark:border-neutral-800 dark:bg-[#111113] dark:text-[#FEC926]">
+              {pinResult.pin}
+            </div>
           </div>
-        </div>
+
+          <ModalFooter>
+            <button type="button" onClick={copyPin} className={MODAL_BTN_SECONDARY}>
+              <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Copiar</span>
+            </button>
+            <button type="button" onClick={() => setPinResult(null)} className={MODAL_BTN_DARK}>
+              Listo
+            </button>
+          </ModalFooter>
+        </Modal>
       )}
 
       <EmployeeImportModal
