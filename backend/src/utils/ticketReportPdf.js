@@ -66,12 +66,12 @@ function createTicketReportPdf(ticket, options = {}) {
     const company = present(ticket.empresa_documento || ticket.empresa).toUpperCase();
     const isItz = /ITZAMNA|ITZ/.test(company) && !/MCCLICK|MOS/.test(company);
     const barColor = isItz ? ITZ_YELLOW : BLUE;
-    const asset = /MCCLICK|\bMOS\b/.test(company) ? 'ticket-report-logo-mos.jpg' : /ITZAMNA|\bITZ\b/.test(company) ? 'ticket-report-logo.jpg' : null;
+    const asset = /MCCLICK|\bMOS\b/.test(company) ? 'MOS.png' : /ITZAMNA|\bITZ\b/.test(company) ? 'ITZ.png' : null;
     try {
       if (!asset) throw new Error('Sin logotipo identificado');
-      const bytes = fs.readFileSync(path.join(__dirname, '../assets', asset));
-      const logoWidth = asset.includes('-mos') ? 20 : 37;
-      doc.addImage(bytes.toString('base64'), 'JPEG', margin + (x1 - margin - logoWidth) / 2, top + 1, logoWidth, 16);
+      const bytes = fs.readFileSync(path.join(__dirname, '../../../frontend/src/assets/logotiposQR', asset));
+      const logoWidth = asset === 'MOS.png' ? 20 : 37;
+      doc.addImage(bytes.toString('base64'), 'PNG', margin + (x1 - margin - logoWidth) / 2, top + 1, logoWidth, 16);
     } catch { font(7, 'bold'); doc.text(doc.splitTextToSize(present(ticket.empresa), x1 - margin - 3).slice(0, 2), (margin + x1) / 2, top + 8, { align: 'center' }); }
     font(10, 'bold'); doc.text('CÓDIGO', (x1 + x2) / 2, top + 7.5, { align: 'center' });
     doc.text('R4PTI1', (x1 + x2) / 2, top + 13, { align: 'center' });
