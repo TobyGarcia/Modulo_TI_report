@@ -251,6 +251,10 @@ export default function HelpdeskBoard({
       return 'Base Peru';
     }
   });
+  const companyStorageKey = `mesa_ticket_empresa_${currentUser?.id || currentUser?.object_id || 'usuario'}`;
+  const [documentCompany, setDocumentCompany] = useState(() => {
+    try { return localStorage.getItem(companyStorageKey) === 'MCCLICK' ? 'MCCLICK' : 'ITZAMNA'; } catch { return 'ITZAMNA'; }
+  });
   const [closure, setClosure] = useState({ diagnostico: '', solucion: '', observaciones: '', mantenimiento_id: '', calificacion: '' });
   const [closureRatingEnabled, setClosureRatingEnabled] = useState(false);
   const [rating, setRating] = useState('');
@@ -1343,6 +1347,7 @@ export default function HelpdeskBoard({
                             ...closure,
                             calificacion: closureRatingEnabled ? closure.calificacion : '',
                             proyecto_nombre: projectName,
+                            empresa_documento: documentCompany,
                           });
                           setNotice(
                             result.documento_estado === 'listo'
@@ -1408,6 +1413,13 @@ export default function HelpdeskBoard({
                           >
                             <option>Base Peru</option>
                             <option>Base YL</option>
+                          </select>
+                        </label>
+                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                          Empresa del documento
+                          <select required className={`${field} mt-1.5`} value={documentCompany} onChange={e => { setDocumentCompany(e.target.value); try { localStorage.setItem(companyStorageKey, e.target.value); } catch {} }}>
+                            <option value="ITZAMNA">Itzamná</option>
+                            <option value="MCCLICK">McClick</option>
                           </select>
                         </label>
                       </div>

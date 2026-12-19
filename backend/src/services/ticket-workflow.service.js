@@ -110,7 +110,9 @@ async function createTicket(user, input, key, dbPool = pool) {
     const duplicate = await db.query(`SELECT count(*)::int AS total FROM tickets_mantenimiento WHERE empleado_id=$1
       AND estado NOT IN ('cerrado','rechazado','cancelado') AND lower(titulo)=lower($2)
       AND (creador_id=$3 OR empleado_id=$4)`, [beneficiary.empleado_id, title, user.id, user.empleado_id]);
-    const folio = `TCK-${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replaceAll('-', '')}-${String((await db.query("SELECT nextval('ticket_workflow_folio_seq') AS n")).rows[0].n).padStart(8, '0')}`;
+    const folioCompany = /MCCLICK|MOS/.test(String(beneficiary.empresa || '').toUpperCase()) ? 'MCC' : 'ITZ';
+    const sequence = folioCompany === 'MCC' ? 'ticket_workflow_folio_mcc_seq' : 'ticket_workflow_folio_itz_seq';
+    const folio = `${folioCompany}-${new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replaceAll('-', '')}-${String((await db.query(`SELECT nextval('${sequence}') AS n`)).rows[0].n).padStart(6, '0')}`;
     const { rows } = await db.query(`INSERT INTO tickets_mantenimiento(folio,workflow_version,titulo,motivo_grupo,motivo_opcion,motivo_otro,observaciones_solicitante,
       creador_id,creador_snapshot,beneficiario_snapshot,empleado_id,solicitante_nombre,solicitante_email,solicitante_puesto,area_solicitante,area_afectada,empresa,categoria_falla,descripcion_problema,prioridad,estado)
       VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'nuevo') RETURNING *`,
@@ -280,13 +282,15 @@ async function closeTicket(user, id, input, dbPool = pool, renderer = createTick
   const observations = input.observaciones ? text(input.observaciones, 'Observaciones', 1) : '';
   const projectName = text(input.proyecto_nombre || 'Base Peru', 'Nombre del Proyecto', 1, 150);
   if (!['Base Peru','Base YL'].includes(projectName)) throw fail(400, 'Selecciona un Nombre del Proyecto válido.');
+  const documentCompany = text(input.empresa_documento || 'ITZAMNA', 'Empresa del documento', 1, 30).toUpperCase();
+  if (!['ITZAMNA','MCCLICK'].includes(documentCompany)) throw fail(400, 'Selecciona una empresa válida.');
   const rating = closingRating(input.calificacion);
   const result = await transaction(dbPool, async db => {
     const t = await load(db, id, true);
     if (!canWork(user, t)) throw fail(403, 'No puedes cerrar este ticket.');
     if (t.cierre_snapshot) {
       const savedRating = t.cierre_snapshot.calificacion_servicio == null ? null : Number(t.cierre_snapshot.calificacion_servicio);
-      if (t.cierre_snapshot.diagnostico_tecnico !== diagnosis || t.cierre_snapshot.solucion_tecnico !== solution || (t.cierre_snapshot.observaciones_tecnico || '') !== observations || t.cierre_snapshot.proyecto_nombre !== projectName || (rating !== null && savedRating !== rating)) throw fail(409,'El ticket ya fue cerrado. Sus datos de cierre se conservan sin cambios.');
+      if (t.cierre_snapshot.diagnostico_tecnico !== diagnosis || t.cierre_snapshot.solucion_tecnico !== solution || (t.cierre_snapshot.observaciones_tecnico || '') !== observations || t.cierre_snapshot.proyecto_nombre !== projectName || t.cierre_snapshot.empresa_documento !== documentCompany || (rating !== null && savedRating !== rating)) throw fail(409,'El ticket ya fue cerrado. Sus datos de cierre se conservan sin cambios.');
       return { ticket: t, repetido: true };
     }
     editable(t);
@@ -305,16 +309,16 @@ async function closeTicket(user, id, input, dbPool = pool, renderer = createTick
     const actor = await person(db, user), ended = new Date().toISOString();
     const events = (await db.query('SELECT tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id',[id])).rows;
     const snapshotRating = rating ?? t.calificacion_servicio ?? null;
-    const snapshot = { ...t, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis, proyecto_nombre: projectName,
+    const snapshot = { ...t, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis, proyecto_nombre: projectName, empresa_documento: documentCompany,
       solucion_tecnico: solution, observaciones_tecnico: observations, fecha_resolucion: ended, calificacion_servicio: snapshotRating,
       fecha_calificacion: rating === null ? t.fecha_calificacion : ended,
       cerrado_por: { id: user.id, ...actor }, equipo: equipment, mantenimiento: maintenance,
       eventos: [...events,{tipo:'cerrado',actor_nombre:user.nombre,created_at:ended,datos:{}}, ...(rating === null ? [] : [{tipo:'encuesta_respondida_en_cierre',actor_nombre:user.nombre,created_at:ended,datos:{calificacion:rating,origen:'cliente_presente'}}])],
       equipo_hostname: equipment?.hostname, equipo_serial: equipment?.serial, equipo_marca: equipment?.marca, equipo_modelo: equipment?.modelo };
-    await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,proyecto_nombre=$5,
-      fecha_resolucion=$6,calificacion_servicio=$7,fecha_calificacion=CASE WHEN $7::int IS NULL THEN fecha_calificacion ELSE $6 END,
-      calificacion_pendiente=false,cierre_snapshot=$8,documento_estado='pendiente',
-      mantenimiento_id=COALESCE($9,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, projectName, ended, rating, snapshot, maintenance?.id || null]);
+    await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,proyecto_nombre=$5,empresa_documento=$6,
+      fecha_resolucion=$7,calificacion_servicio=$8,fecha_calificacion=CASE WHEN $8::int IS NULL THEN fecha_calificacion ELSE $7 END,
+      calificacion_pendiente=false,cierre_snapshot=$9,documento_estado='pendiente',
+      mantenimiento_id=COALESCE($10,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, projectName, documentCompany, ended, rating, snapshot, maintenance?.id || null]);
     await event(db, id, user, 'cerrado', { equipo_id: t.equipo_id, sin_equipo_motivo: t.sin_equipo_motivo });
     if (rating !== null) await event(db, id, user, 'encuesta_respondida_en_cierre', { calificacion: rating, origen: 'cliente_presente' });
     return { ticket: await load(db, id), repetido: false };

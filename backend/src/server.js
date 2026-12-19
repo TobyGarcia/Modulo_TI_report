@@ -795,6 +795,7 @@ async function initDatabase() {
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS cliente_token_hash VARCHAR(64);
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS solicitante_puesto VARCHAR(100);
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS proyecto_nombre VARCHAR(150);
+      ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS empresa_documento VARCHAR(30) DEFAULT 'ITZAMNA';
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS numero_orden VARCHAR(30);
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS fecha_abierto TIMESTAMP;
       ALTER TABLE tickets_mantenimiento ADD COLUMN IF NOT EXISTS fecha_asignado TIMESTAMP;
