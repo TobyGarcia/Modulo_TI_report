@@ -56,10 +56,22 @@ async function attachCategoryAttributes(client, equipo) {
   };
 }
 
+function normalizeGpuTipo(value) {
+  const raw = String(value || '').trim().toUpperCase();
+  if (!raw) return null;
+  if (raw === 'DEDICADO' || raw === 'DEDICADA') return 'DEDICADO';
+  if (raw === 'INTEGRADA' || raw === 'INTEGRADO') return 'INTEGRADA';
+  return raw;
+}
+
 function categoryValuesFromRequest(attributes, legacyValues) {
   // Mantiene compatibilidad con importaciones y formularios anteriores, pero
   // prioriza el formulario estructurado de la categoría.
-  return { ...legacyValues, ...(attributes || {}) };
+  const merged = { ...legacyValues, ...(attributes || {}) };
+  if ('gpu_tipo' in merged) {
+    merged.gpu_tipo = normalizeGpuTipo(merged.gpu_tipo);
+  }
+  return merged;
 }
 
 function normalizeBitLocker(data = {}) {
@@ -716,7 +728,7 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
         cpu: record.cpu || null,
         ram_capacidad: record.ram_capacidad || null,
         disco_capacidad: record.disco_capacidad || null,
-        gpu_tipo: record.gpu_tipo || null,
+        gpu_tipo: normalizeGpuTipo(record.gpu_tipo),
         gpu_modelo: record.gpu_modelo || null,
         estado_fisico: record.estado_fisico || null,
         mac_wifi: record.mac_wifi || null,

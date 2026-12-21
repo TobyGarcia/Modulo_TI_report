@@ -45,7 +45,7 @@ const INITIAL_FORM = {
   cpu: '',
   ram_capacidad: '',
   disco_capacidad: '',
-  gpu_tipo: 'Integrada',
+  gpu_tipo: 'INTEGRADA',
   gpu_modelo: '',
   estado_fisico: 'Excelente',
   mac_wifi: '',
@@ -520,12 +520,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   <label className={MODAL_LABEL}>Tipo GPU</label>
                   <select
                     name="gpu_tipo"
-                    value={formData.gpu_tipo || 'Integrada'}
+                    value={String(formData.gpu_tipo || '').trim().toUpperCase().startsWith('DEDICAD') ? 'DEDICADO' : 'INTEGRADA'}
                     onChange={handleChange}
                     className={MODAL_FIELD}
                   >
-                    <option value="Integrada">Integrada</option>
-                    <option value="Dedicada">Dedicada</option>
+                    <option value="INTEGRADA">INTEGRADA</option>
+                    <option value="DEDICADO">DEDICADO</option>
                   </select>
                 </div>
               </div>
