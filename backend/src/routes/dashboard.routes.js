@@ -80,17 +80,23 @@ router.get('/stats', async (req, res) => {
             AND fecha_realizado < date_trunc('month', CURRENT_DATE) + interval '1 month'
         `);
 
-    // 2. Conteo de Equipos por Categoría (Tipos de Equipo)
+    // 2. Conteo de Equipos por Categoría con desglose granular por estado (Asignado / Resguardo / Mantenimiento / Baja)
     const porCategoriaQuery = pool.query(
       `SELECT
         te.id as tipo_id,
         te.nombre as tipo_nombre,
-        COUNT(e.id)::int as cantidad
+        COUNT(e.id) FILTER (WHERE e.estado_id != 4 OR e.estado_id IS NULL)::int as cantidad,
+        COUNT(e.id) FILTER (WHERE LOWER(COALESCE(se.nombre, '')) LIKE '%asignado%')::int as asignados,
+        COUNT(e.id) FILTER (WHERE LOWER(COALESCE(se.nombre, '')) LIKE '%resguardo%')::int as resguardo,
+        COUNT(e.id) FILTER (WHERE LOWER(COALESCE(se.nombre, '')) LIKE '%mantenimiento%')::int as mantenimiento,
+        COUNT(e.id) FILTER (WHERE LOWER(COALESCE(se.nombre, '')) LIKE '%baja%' OR e.estado_id = 4)::int as bajas,
+        COUNT(e.id) FILTER (WHERE LOWER(COALESCE(se.nombre, '')) LIKE '%validar%')::int as por_validar
       FROM tipos_equipo te
       LEFT JOIN equipos e
         ON e.tipo_equipo_id = te.id
-       AND (e.estado_id != 4 OR e.estado_id IS NULL)
        ${selectedBase ? `AND ${equipoBaseSql} = $1` : ''}
+      LEFT JOIN estados_equipo se
+        ON se.id = e.estado_id
       GROUP BY te.id, te.nombre
       ORDER BY cantidad DESC, te.nombre ASC`,
       params

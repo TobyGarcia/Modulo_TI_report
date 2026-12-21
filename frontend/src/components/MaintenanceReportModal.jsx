@@ -13,7 +13,9 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  CheckCircle2
+  CheckCircle2,
+  ClipboardCheck,
+  Wrench
 } from 'lucide-react';
 import SignatureCanvas from './SignatureCanvas';
 import Modal, {
@@ -592,7 +594,7 @@ export default function MaintenanceReportModal({
       isOpen={isOpen}
       onClose={handleClose}
       titleId="maintenance-report-modal-title"
-      className={`${MODAL_PANEL} max-w-2xl`}
+      className={`${MODAL_PANEL} max-w-2xl rounded-t-lg sm:rounded-lg`}
     >
       <ModalHeader
         title="Reporte de mantenimiento (SGI R2PTI1)"
@@ -602,13 +604,14 @@ export default function MaintenanceReportModal({
         onClose={handleClose}
       />
 
-      {/* Stepper plano con subrayado (sin pastillas ni cajas anidadas) */}
+      {/* Navegación por pestañas arquitectónica con iconos (sin círculos numerados) */}
       <nav
-        aria-label="Progreso del reporte de mantenimiento"
+        aria-label="Secciones del reporte de mantenimiento"
         className="shrink-0 border-b border-stone-200 bg-[#FAFAF8] px-3 sm:px-6 dark:border-neutral-800 dark:bg-[#111113]"
       >
-        <ol className="grid grid-cols-4">
+        <ol className="grid grid-cols-4 divide-x divide-stone-200/70 dark:divide-neutral-800/70">
           {WIZARD_STEPS.map((step, index) => {
+            const StepIcon = [Laptop, ClipboardCheck, Wrench, Camera][index] || FileCheck;
             const isActive = index === currentStep;
             const isCompleted = index < currentStep;
             const isClickable = index <= maxVisitedStep || index === currentStep + 1;
@@ -620,30 +623,30 @@ export default function MaintenanceReportModal({
                   onClick={() => isClickable && goToStep(index)}
                   disabled={!isClickable}
                   aria-current={isActive ? 'step' : undefined}
-                  className={`relative flex w-full items-center justify-center gap-1.5 py-3 text-xs transition-colors ${
+                  className={`relative flex w-full items-center justify-center gap-1.5 px-2 py-3 text-xs transition-colors ${
                     isActive
                       ? 'font-semibold text-stone-950 dark:text-white'
                       : isCompleted
                         ? 'cursor-pointer font-medium text-stone-700 hover:text-stone-950 dark:text-neutral-300 dark:hover:text-white'
                         : isClickable
                           ? 'cursor-pointer font-normal text-stone-500 hover:text-stone-800 dark:text-neutral-400 dark:hover:text-neutral-200'
-                          : 'cursor-not-allowed font-normal text-stone-400 opacity-60 dark:text-neutral-600'
+                          : 'cursor-not-allowed font-normal text-stone-400 opacity-55 dark:text-neutral-600'
                   }`}
                 >
-                  <span
-                    className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-semibold ${
-                      isActive
-                        ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
-                        : isCompleted
-                          ? 'bg-emerald-600 text-white'
-                          : 'border border-stone-300 text-stone-500 dark:border-neutral-700 dark:text-neutral-500'
-                    }`}
-                  >
-                    {isCompleted ? <Check className="h-3 w-3" strokeWidth={2.5} aria-hidden="true" /> : index + 1}
-                  </span>
+                  {isCompleted ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" strokeWidth={2} aria-hidden="true" />
+                  ) : (
+                    <StepIcon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isActive ? 'text-amber-700 dark:text-[#FEC926]' : 'text-stone-400 dark:text-neutral-500'
+                      }`}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  )}
                   <span className="truncate">{step.shortTitle}</span>
                   {isActive && (
-                    <span className="absolute inset-x-1 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
                   )}
                 </button>
               </li>
@@ -655,18 +658,13 @@ export default function MaintenanceReportModal({
       {/* Formulario Wizard */}
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div ref={bodyScrollRef} className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
-          <div className="flex items-baseline justify-between gap-2 border-b border-stone-200 pb-3 dark:border-neutral-800">
-            <h3
-              ref={stepHeadingRef}
-              tabIndex={-1}
-              className="text-sm font-semibold tracking-tight text-stone-950 outline-none sm:text-base dark:text-white"
-            >
-              {activeStepMeta.title}
-            </h3>
-            <span className="shrink-0 font-mono text-xs tabular-nums text-stone-400 dark:text-neutral-500">
-              {currentStep + 1} / {WIZARD_STEPS.length}
-            </span>
-          </div>
+          <h3
+            ref={stepHeadingRef}
+            tabIndex={-1}
+            className="text-sm font-semibold tracking-tight text-stone-950 outline-none dark:text-white"
+          >
+            {activeStepMeta.title}
+          </h3>
 
           {stepError && (
             <div
@@ -716,23 +714,43 @@ export default function MaintenanceReportModal({
                 </div>
               )}
 
-              {/* Ficha plana del equipo seleccionado */}
+              {/* Ficha técnica limpia del equipo seleccionado (sin dobles líneas) */}
               {selectedEq && (
-                <div className="space-y-2.5 border-y border-stone-200 py-3.5 dark:border-neutral-800">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-3 rounded-md border border-stone-200/90 bg-stone-50/70 p-4 dark:border-neutral-800 dark:bg-neutral-900/50">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 pb-2.5 dark:border-neutral-800">
                     <span className="inline-flex items-center gap-2 text-sm font-semibold text-stone-950 dark:text-white">
-                      <Laptop className="h-4 w-4 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
+                      <Laptop className="h-4 w-4 text-amber-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
                       <span className="font-mono">{selectedEq.hostname || 'SIN HOSTNAME'}</span>
                     </span>
                     <span className="font-mono text-xs text-stone-500 dark:text-neutral-400">
                       S/N: {selectedEq.serial || 'N/A'}
                     </span>
                   </div>
-                  <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-xs text-stone-600 sm:grid-cols-2 dark:text-neutral-400">
-                    <div><span className="text-stone-400">Marca/Modelo:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{[selectedEq.marca, selectedEq.modelo].filter(Boolean).join(' ') || 'N/A'}</strong></div>
-                    <div><span className="text-stone-400">SO:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{selectedEq.so || 'N/A'}</strong></div>
-                    <div><span className="text-stone-400">Responsable:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{selectedEq.personal_asignado || selectedEq.empleado_nombre || 'No asignado'}</strong></div>
-                    <div><span className="text-stone-400">Área:</span> <strong className="font-medium text-stone-900 dark:text-neutral-200">{selectedEq.area || 'N/A'}</strong></div>
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-xs text-stone-600 sm:grid-cols-2 dark:text-neutral-400">
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-stone-400 dark:text-neutral-500">Marca / Modelo</dt>
+                      <dd className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-200">
+                        {[selectedEq.marca, selectedEq.modelo].filter(Boolean).join(' ') || 'N/A'}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-stone-400 dark:text-neutral-500">Sistema operativo</dt>
+                      <dd className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-200">
+                        {selectedEq.so || 'N/A'}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-stone-400 dark:text-neutral-500">Responsable</dt>
+                      <dd className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-200">
+                        {selectedEq.personal_asignado || selectedEq.empleado_nombre || 'No asignado'}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] text-stone-400 dark:text-neutral-500">Área</dt>
+                      <dd className="mt-0.5 truncate font-medium text-stone-900 dark:text-neutral-200">
+                        {selectedEq.area || 'N/A'}
+                      </dd>
+                    </div>
                   </dl>
                 </div>
               )}
@@ -768,48 +786,46 @@ export default function MaintenanceReportModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="wizard-empleado-responsable" className={MODAL_LABEL}>
-                    Empleado / Responsable del equipo
+              <div>
+                <label htmlFor="wizard-empleado-responsable" className={MODAL_LABEL}>
+                  Empleado / Responsable del equipo
+                </label>
+                <input
+                  id="wizard-empleado-responsable"
+                  type="text"
+                  value={formData.empleado_responsable}
+                  onChange={(e) => updateFormField('empleado_responsable', e.target.value)}
+                  placeholder="Nombre del usuario que utiliza el equipo"
+                  className={MODAL_FIELD}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <label htmlFor="wizard-tecnico-nombre" className={MODAL_LABEL}>
+                    Técnico TI
                   </label>
                   <input
-                    id="wizard-empleado-responsable"
+                    id="wizard-tecnico-nombre"
                     type="text"
-                    value={formData.empleado_responsable}
-                    onChange={(e) => updateFormField('empleado_responsable', e.target.value)}
-                    placeholder="Nombre del usuario que utiliza el equipo"
+                    value={formData.tecnico_nombre}
+                    onChange={(e) => updateFormField('tecnico_nombre', e.target.value)}
+                    placeholder="Nombre del técnico"
                     className={MODAL_FIELD}
                   />
                 </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="wizard-tecnico-nombre" className={MODAL_LABEL}>
-                      Técnico TI
-                    </label>
-                    <input
-                      id="wizard-tecnico-nombre"
-                      type="text"
-                      value={formData.tecnico_nombre}
-                      onChange={(e) => updateFormField('tecnico_nombre', e.target.value)}
-                      placeholder="Nombre técnico"
-                      className={MODAL_FIELD}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="wizard-tecnico-no-empleado" className={MODAL_LABEL}>
-                      No. Empleado TI
-                    </label>
-                    <input
-                      id="wizard-tecnico-no-empleado"
-                      type="text"
-                      value={formData.tecnico_no_empleado}
-                      onChange={(e) => updateFormField('tecnico_no_empleado', e.target.value)}
-                      placeholder="Ej: TI-01"
-                      className={MODAL_FIELD}
-                    />
-                  </div>
+                <div>
+                  <label htmlFor="wizard-tecnico-no-empleado" className={MODAL_LABEL}>
+                    No. Empleado TI
+                  </label>
+                  <input
+                    id="wizard-tecnico-no-empleado"
+                    type="text"
+                    value={formData.tecnico_no_empleado}
+                    onChange={(e) => updateFormField('tecnico_no_empleado', e.target.value)}
+                    placeholder="Ej: TI-01"
+                    className={MODAL_FIELD}
+                  />
                 </div>
               </div>
             </div>
@@ -1241,10 +1257,10 @@ export default function MaintenanceReportModal({
                 />
               </div>
 
-              {/* Resumen plano antes de guardar */}
-              <div className="space-y-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
+              {/* Resumen estructurado antes de guardar */}
+              <div className="space-y-2.5 rounded-md border border-stone-200/90 bg-stone-50/70 p-4 dark:border-neutral-800 dark:bg-neutral-900/50">
                 <p className={MODAL_SECTION_TITLE}>Resumen del reporte</p>
-                <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-xs text-stone-600 sm:grid-cols-2 dark:text-neutral-400">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-xs text-stone-600 sm:grid-cols-2 dark:text-neutral-400">
                   <div><span className="text-stone-400">Equipo:</span> <strong className="font-mono font-medium text-stone-950 dark:text-white">{selectedEq.hostname || selectedEq.serial}</strong></div>
                   <div><span className="text-stone-400">Tipo:</span> <strong className="font-medium capitalize text-stone-950 dark:text-white">{formData.tipo_mantenimiento}</strong></div>
                   <div><span className="text-stone-400">Responsable:</span> <strong className="font-medium text-stone-950 dark:text-white">{formData.empleado_responsable || 'N/A'}</strong></div>
@@ -1257,16 +1273,11 @@ export default function MaintenanceReportModal({
           )}
         </div>
 
-        {/* Footer Fijo */}
+        {/* Footer Fijo limpio y simétrico */}
         <ModalFooter className="justify-between">
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={handleClose} className={MODAL_BTN_SECONDARY}>
-              Cancelar
-            </button>
-            <span className="hidden font-mono text-xs tabular-nums text-stone-400 sm:inline dark:text-neutral-500">
-              Paso {currentStep + 1} de {WIZARD_STEPS.length}
-            </span>
-          </div>
+          <button type="button" onClick={handleClose} className={MODAL_BTN_SECONDARY}>
+            Cancelar
+          </button>
 
           <div className="ml-auto flex items-center gap-2">
             {currentStep > 0 && (

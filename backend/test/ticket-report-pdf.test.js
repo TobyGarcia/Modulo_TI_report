@@ -1,6 +1,14 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createTicketReportPdf, completionDateParts, motivePrintableFields } = require('../src/utils/ticketReportPdf');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  createTicketReportPdf,
+  completionDateParts,
+  motivePrintableFields,
+  readPngDimensions,
+  fitPngInsideBox,
+} = require('../src/utils/ticketReportPdf');
 
 test('usa la fecha de finalización en la zona de México sin inventar fechas faltantes', () => {
   assert.deepEqual(completionDateParts('2026-12-05T04:30:00Z'), { day: '04', month: '12', year: '2026' });
@@ -42,4 +50,37 @@ test('no agrega técnico, cierre ni mantenimiento dentro de solución u observac
   const ticket = { solucion_tecnico: 'Solución escrita por TI', observaciones_tecnico: 'Observación escrita por TI', tecnico_nombre: 'Técnico que atendió', fecha_resolucion: '2026-12-17T12:00:00Z' };
   assert.equal(ticket.solucion_tecnico, 'Solución escrita por TI');
   assert.equal(ticket.observaciones_tecnico, 'Observación escrita por TI');
+});
+
+test('ajusta los logotipos de McClick e ITZ dentro del encabezado manteniendo su proporción exacta', () => {
+  const logosDir = path.join(__dirname, '../../frontend/src/assets/logotiposQR');
+  const boxW = 46.056;
+  const boxH = 18;
+
+  for (const file of ['MOS.png', 'ITZ.png']) {
+    const bytes = fs.readFileSync(path.join(logosDir, file));
+    const dims = readPngDimensions(bytes);
+    assert.ok(dims && dims.width > 0 && dims.height > 0, `Debe leer dimensiones reales de ${file}`);
+    const naturalRatio = dims.width / dims.height;
+
+    const fitted = fitPngInsideBox(bytes, boxW, boxH, 2.2, 1.4);
+    const renderedRatio = fitted.width / fitted.height;
+
+    assert.ok(Math.abs(renderedRatio - naturalRatio) < 0.001, `No debe distorsionar ${file}`);
+    assert.ok(fitted.width <= boxW - 4.3 && fitted.height <= boxH - 2.7, `Debe respetar el margen interno en ${file}`);
+    assert.ok(fitted.xOffset >= 2.1 && fitted.yOffset >= 1.3, `Debe centrarse dentro de la celda en ${file}`);
+  }
+
+  const mcclickPdf = createTicketReportPdf({
+    folio: 'MCC-20261221-000009',
+    empresa: 'MCCLICK OILFIELD SERVICES',
+    empresa_documento: 'MCCLICK',
+    solicitante_nombre: 'Andrés Domínguez',
+    calificacion_servicio: 5,
+    descripcion_problema: 'Prueba de logotipo McClick',
+    diagnostico_tecnico: 'Diagnóstico',
+    solucion_tecnico: 'Solución',
+  });
+  assert.ok(Buffer.isBuffer(mcclickPdf));
+  assert.equal(mcclickPdf.subarray(0, 5).toString(), '%PDF-');
 });
