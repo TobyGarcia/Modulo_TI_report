@@ -1569,11 +1569,11 @@ export default function HelpdeskBoard({
                   <History className="h-4 w-4 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
                   <span>Historial</span>
                 </h3>
-                {!ticket.eventos.length ? (
+                {!(Array.isArray(ticket.eventos) ? ticket.eventos : []).length ? (
                   <p className="text-sm text-stone-500">Registro anterior al nuevo flujo. Se conservan sus datos y mensajes.</p>
                 ) : (
                   <ol className="space-y-2.5 border-l border-stone-200 pl-4 dark:border-neutral-800">
-                    {ticket.eventos.map(e => (
+                    {(Array.isArray(ticket.eventos) ? ticket.eventos : []).map(e => (
                       <li key={e.id} className="text-xs">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           <span className="font-semibold capitalize text-stone-900 dark:text-neutral-100">
