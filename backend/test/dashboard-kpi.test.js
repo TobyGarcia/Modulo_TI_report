@@ -52,6 +52,14 @@ test('dashboard filtra por base PERU/YL y devuelve KPIs del flujo v2 de Mesa de 
     if (sql.includes('AS preventivos_completados')) {
       return { rows: [{ preventivos: 6, correctivos: 2, realizados: 5, programados: 2, en_proceso: 1, preventivos_completados: 4, preventivos_evaluados: 6 }] };
     }
+    if (sql.includes('as resguardo') && sql.includes('FROM tipos_equipo')) {
+      return {
+        rows: [
+          { tipo_id: 1, tipo_nombre: 'Equipo de Cómputo', cantidad: 92, asignados: 74, resguardo: 18, mantenimiento: 0, bajas: 5, por_validar: 0 },
+          { tipo_id: 2, tipo_nombre: 'Redes y Comunicaciones', cantidad: 74, asignados: 48, resguardo: 26, mantenimiento: 0, bajas: 2, por_validar: 0 },
+        ],
+      };
+    }
     if (sql.includes('AS sin_asignar')) {
       return { rows: [{ total: 14, recibidos: 3, sin_asignar: 2, asignados: 2, en_proceso: 3, activos: 8, finalizados: 6, rechazados: 0, prioritarios_activos: 2, finalizados_mes: 4, con_reporte_pdf: 6, total_calificados: 5, promedio_satisfaccion: '4.8' }] };
     }
@@ -74,6 +82,11 @@ test('dashboard filtra por base PERU/YL y devuelve KPIs del flujo v2 de Mesa de 
     assert.equal(resPeru.status, 200);
     const bodyPeru = await resPeru.json();
     assert.equal(bodyPeru.baseActiva, 'PERU');
+    assert.equal(bodyPeru.porCategoria.length, 2);
+    assert.equal(bodyPeru.porCategoria[0].tipo_nombre, 'Equipo de Cómputo');
+    assert.equal(bodyPeru.porCategoria[0].asignados, 74);
+    assert.equal(bodyPeru.porCategoria[0].resguardo, 18);
+    assert.equal(bodyPeru.porCategoria[1].resguardo, 26);
     assert.equal(bodyPeru.mesaTickets.resumen.activos, 8);
     assert.equal(bodyPeru.mesaTickets.resumen.sin_asignar, 2);
     assert.equal(bodyPeru.mesaTickets.resumen.en_proceso, 3);

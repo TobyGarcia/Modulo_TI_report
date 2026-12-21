@@ -257,7 +257,8 @@ export function DonutChart({
 }
 
 /**
- * Interactive Vertical Column Bar Chart (ideal for Equipment Categories).
+ * Interactive Vertical Column Bar Chart with optional stacked status breakdown
+ * (Asignados vs Resguardo vs Mantenimiento) and click-to-filter support.
  */
 export function VerticalBarChart({
   title,
@@ -267,12 +268,23 @@ export function VerticalBarChart({
   maxItems = 7,
   headerAction = null,
   embedded = false,
+  selectedKey = null,
+  onSelect = null,
 }) {
   const gradId = useId().replace(/:/g, '');
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const visible = data.slice(0, maxItems);
   const maxVal = Math.max(...visible.map((d) => Number(d.value) || 0), 0);
   const total = visible.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  const hasStacked = visible.some((d) => d.asignados != null || d.resguardo != null);
+  const hasMant = visible.some((d) => (Number(d.mantenimiento) || 0) > 0);
+
+  const activeItem =
+    hoveredIdx !== null && visible[hoveredIdx]
+      ? visible[hoveredIdx]
+      : selectedKey != null
+        ? visible.find((d) => String(d.key) === String(selectedKey)) || null
+        : null;
 
   const shortenLabel = (label = '') => {
     const clean = String(label).trim();
@@ -289,12 +301,32 @@ export function VerticalBarChart({
 
   return (
     <div className={wrapperClass}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           {title && <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">{title}</h3>}
           {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
         </div>
-        {headerAction}
+        <div className="flex flex-wrap items-center gap-3">
+          {hasStacked && (
+            <div className="flex items-center gap-3 text-[11px] text-stone-500 dark:text-neutral-400" aria-label="Leyenda de columnas">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                Asignados
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#FEC926]" aria-hidden="true" />
+                Resguardo
+              </span>
+              {hasMant && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-full bg-blue-600" aria-hidden="true" />
+                  Mant.
+                </span>
+              )}
+            </div>
+          )}
+          {headerAction}
+        </div>
       </div>
 
       {visible.length === 0 || maxVal === 0 ? (
@@ -303,21 +335,38 @@ export function VerticalBarChart({
         </div>
       ) : (
         <div className="space-y-3">
-          {/* Interactive hover detail readout */}
-          <div className="flex h-6 items-center justify-between text-xs">
-            {hoveredIdx !== null && visible[hoveredIdx] ? (
+          {/* Interactive hover / selected detail readout */}
+          <div className="flex min-h-[24px] flex-wrap items-center justify-between gap-2 text-xs">
+            {activeItem ? (
               <>
-                <span className="truncate font-semibold text-stone-900 dark:text-white">
-                  {visible[hoveredIdx].label}
+                <span className="truncate font-semibold text-stone-950 dark:text-white">
+                  {activeItem.label}
                 </span>
-                <span className="shrink-0 font-mono font-semibold text-amber-700 dark:text-[#FEC926]">
-                  {visible[hoveredIdx].value} unidades ·{' '}
-                  {total > 0 ? Math.round((visible[hoveredIdx].value / total) * 100) : 0}%
-                </span>
+                {hasStacked ? (
+                  <span className="flex shrink-0 flex-wrap items-center gap-2 font-mono text-[11px]">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      {Number(activeItem.asignados) || 0} asignados
+                    </span>
+                    <span className="text-stone-300 dark:text-neutral-700">·</span>
+                    <span className="font-semibold text-amber-700 dark:text-[#FEC926]">
+                      {Number(activeItem.resguardo) || 0} resguardo
+                    </span>
+                    <span className="text-stone-400 dark:text-neutral-500">
+                      ({activeItem.value} total)
+                    </span>
+                  </span>
+                ) : (
+                  <span className="shrink-0 font-mono font-semibold text-amber-700 dark:text-[#FEC926]">
+                    {activeItem.value} unidades ·{' '}
+                    {total > 0 ? Math.round((activeItem.value / total) * 100) : 0}%
+                  </span>
+                )}
               </>
             ) : (
               <>
-                <span className="text-stone-400 dark:text-neutral-500">Top {visible.length} categorías</span>
+                <span className="text-stone-400 dark:text-neutral-500">
+                  {onSelect ? 'Haz clic en una categoría para filtrar' : `Top ${visible.length} categorías`}
+                </span>
                 <span className="font-mono font-medium text-stone-500 dark:text-neutral-400">
                   {total} activos
                 </span>
@@ -343,14 +392,28 @@ export function VerticalBarChart({
               {visible.map((item, idx) => {
                 const val = Number(item.value) || 0;
                 const heightPct = maxVal > 0 ? Math.max(val > 0 ? 10 : 0, Math.round((val / maxVal) * 100)) : 0;
+                const isSelected = selectedKey != null && String(item.key) === String(selectedKey);
                 const isHovered = hoveredIdx === idx;
-                const isDimmed = hoveredIdx !== null && !isHovered;
+                const isFocused = isHovered || isSelected;
+                const isDimmed =
+                  (hoveredIdx !== null && !isHovered) ||
+                  (hoveredIdx === null && selectedKey != null && !isSelected);
+
+                const asig = Number(item.asignados) || 0;
+                const resg = Number(item.resguardo) || 0;
+                const mant = Number(item.mantenimiento) || 0;
+                const stackSum = Math.max(asig + resg + mant, val, 1);
+                const asigPct = (asig / stackSum) * 100;
+                const resgPct = (resg / stackSum) * 100;
+                const mantPct = (mant / stackSum) * 100;
 
                 return (
                   <button
                     key={item.key ?? item.label ?? idx}
                     type="button"
                     role="listitem"
+                    aria-pressed={onSelect ? isSelected : undefined}
+                    onClick={onSelect ? () => onSelect(isSelected ? null : item.key) : undefined}
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
                     onFocus={() => setHoveredIdx(idx)}
@@ -361,8 +424,8 @@ export function VerticalBarChart({
                   >
                     <span
                       className={`mb-1.5 font-mono text-xs font-bold tabular-nums transition-colors ${
-                        isHovered
-                          ? 'text-amber-700 dark:text-[#FEC926]'
+                        isFocused
+                          ? 'text-stone-950 dark:text-[#FEC926]'
                           : 'text-stone-700 dark:text-neutral-300'
                       }`}
                     >
@@ -370,23 +433,58 @@ export function VerticalBarChart({
                     </span>
 
                     <div className="flex h-36 w-full max-w-[44px] items-end justify-center">
-                      <div
-                        className={`dash-col-fill w-full rounded-t-[4px] transition-colors duration-150 ${
-                          isHovered
-                            ? 'bg-[#D97706]'
-                            : idx === 0
-                              ? 'bg-[#FEC926]'
-                              : 'bg-stone-900 dark:bg-neutral-500'
-                        }`}
-                        style={{
-                          height: `${heightPct}%`,
-                          animationDelay: `${idx * 55}ms`,
-                        }}
-                      />
+                      {hasStacked ? (
+                        <div
+                          className={`dash-col-fill flex w-full flex-col-reverse overflow-hidden rounded-t-[4px] bg-stone-200 transition-all duration-150 dark:bg-neutral-700 ${
+                            isSelected ? 'ring-2 ring-stone-950 ring-offset-2 ring-offset-white dark:ring-[#FEC926] dark:ring-offset-[#141416]' : ''
+                          }`}
+                          style={{
+                            height: `${heightPct}%`,
+                            animationDelay: `${idx * 55}ms`,
+                          }}
+                        >
+                          {asig > 0 && (
+                            <div
+                              className="w-full bg-emerald-600 transition-all duration-300"
+                              style={{ height: `${asigPct}%` }}
+                            />
+                          )}
+                          {resg > 0 && (
+                            <div
+                              className="w-full bg-[#FEC926] transition-all duration-300"
+                              style={{ height: `${resgPct}%` }}
+                            />
+                          )}
+                          {mant > 0 && (
+                            <div
+                              className="w-full bg-blue-600 transition-all duration-300"
+                              style={{ height: `${mantPct}%` }}
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <div
+                          className={`dash-col-fill w-full rounded-t-[4px] transition-colors duration-150 ${
+                            isFocused
+                              ? 'bg-[#D97706]'
+                              : idx === 0
+                                ? 'bg-[#FEC926]'
+                                : 'bg-stone-900 dark:bg-neutral-500'
+                          }`}
+                          style={{
+                            height: `${heightPct}%`,
+                            animationDelay: `${idx * 55}ms`,
+                          }}
+                        />
+                      )}
                     </div>
 
                     <span
-                      className="mt-2.5 w-full truncate text-center text-[11px] font-medium text-stone-500 transition-colors group-hover:text-stone-950 dark:text-neutral-400 dark:group-hover:text-white"
+                      className={`mt-2.5 w-full truncate text-center text-[11px] transition-colors ${
+                        isSelected
+                          ? 'font-semibold text-stone-950 dark:text-[#FEC926]'
+                          : 'font-medium text-stone-500 group-hover:text-stone-950 dark:text-neutral-400 dark:group-hover:text-white'
+                      }`}
                       title={item.label}
                     >
                       {shortenLabel(item.label)}

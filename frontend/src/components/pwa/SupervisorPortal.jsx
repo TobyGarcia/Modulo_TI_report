@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ShieldCheck, CheckCircle, Clock, AlertTriangle, UserCheck,
   Calendar, CheckSquare, XCircle, ChevronRight, Search,
-  LogOut, Star, BarChart3, Filter, X, Inbox, QrCode, BellRing, ArrowRight
+  LogOut, BarChart3, Filter, X, Inbox, QrCode, BellRing, ArrowRight
 } from 'lucide-react';
 import TechAuthStage from '../auth/TechAuthStage';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
@@ -725,7 +725,9 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
                 <p className="text-xs text-slate-500">Basado en las evaluaciones de los empleados</p>
               </div>
               <div className="flex items-center gap-1.5 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl font-black text-base text-amber-700">
-                <Star className="w-5 h-5 fill-amber-500 text-amber-500" />
+                <span className="text-lg leading-none" aria-hidden="true">
+                  {(['☹️', '🙁', '😐', '🙂', '😀'])[Math.min(5, Math.max(1, Math.round(Number(stats.promedio_satisfaccion) || 5))) - 1]}
+                </span>
                 <span>{stats.promedio_satisfaccion || '5.0'} / 5</span>
               </div>
             </div>

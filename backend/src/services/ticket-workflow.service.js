@@ -154,6 +154,9 @@ async function detail(user, id, db = pool) {
   const { cliente_token_hash, ...ticket } = t;
   ticket.eventos = (await db.query('SELECT id,tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id', [id])).rows;
   ticket.tiene_pdf = (await db.query('SELECT ticket_id FROM reportes_tickets WHERE ticket_id=$1', [id])).rowCount > 0;
+  ticket.equipo_detalle = ticket.equipo_id ? (await db.query(
+    'SELECT id, hostname, serial, marca, modelo FROM equipos WHERE id=$1', [ticket.equipo_id]
+  )).rows[0] || null : null;
   return ticket;
 }
 async function assign(user, id, targetId, reason, dbPool = pool) {
@@ -307,19 +310,26 @@ async function closeTicket(user, id, input, dbPool = pool, renderer = createTick
         JOIN insumos i ON i.id=mi.insumo_id WHERE mi.mantenimiento_id=$1 ORDER BY mi.id`, [maintenance.id])).rows;
     }
     const actor = await person(db, user), ended = new Date().toISOString();
+    const folioPrefix = documentCompany === 'MCCLICK' ? 'MCC' : 'ITZ';
+    let finalFolio = t.folio;
+    if (!finalFolio.startsWith(`${folioPrefix}-`)) {
+      const sequence = folioPrefix === 'MCC' ? 'ticket_workflow_folio_mcc_seq' : 'ticket_workflow_folio_itz_seq';
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).replaceAll('-', '');
+      finalFolio = `${folioPrefix}-${date}-${String((await db.query(`SELECT nextval('${sequence}') AS n`)).rows[0].n).padStart(6, '0')}`;
+    }
     const events = (await db.query('SELECT tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id',[id])).rows;
     const snapshotRating = rating ?? t.calificacion_servicio ?? null;
-    const snapshot = { ...t, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis, proyecto_nombre: projectName, empresa_documento: documentCompany,
+    const snapshot = { ...t, folio: finalFolio, folio_original: t.folio === finalFolio ? undefined : t.folio, cliente_token_hash: undefined, cierre_snapshot: undefined, estado: 'cerrado', diagnostico_tecnico: diagnosis, proyecto_nombre: projectName, empresa_documento: documentCompany,
       solucion_tecnico: solution, observaciones_tecnico: observations, fecha_resolucion: ended, calificacion_servicio: snapshotRating,
       fecha_calificacion: rating === null ? t.fecha_calificacion : ended,
       cerrado_por: { id: user.id, ...actor }, equipo: equipment, mantenimiento: maintenance,
       eventos: [...events,{tipo:'cerrado',actor_nombre:user.nombre,created_at:ended,datos:{}}, ...(rating === null ? [] : [{tipo:'encuesta_respondida_en_cierre',actor_nombre:user.nombre,created_at:ended,datos:{calificacion:rating,origen:'cliente_presente'}}])],
       equipo_hostname: equipment?.hostname, equipo_serial: equipment?.serial, equipo_marca: equipment?.marca, equipo_modelo: equipment?.modelo };
-    await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,proyecto_nombre=$5,empresa_documento=$6,
+    await db.query(`UPDATE tickets_mantenimiento SET estado='cerrado',folio=$11,diagnostico_tecnico=$2,solucion_tecnico=$3,observaciones_tecnico=$4,proyecto_nombre=$5,empresa_documento=$6,
       fecha_resolucion=$7,calificacion_servicio=$8,fecha_calificacion=CASE WHEN $8::int IS NULL THEN fecha_calificacion ELSE $7 END,
       calificacion_pendiente=false,cierre_snapshot=$9,documento_estado='pendiente',
-      mantenimiento_id=COALESCE($10,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, projectName, documentCompany, ended, rating, snapshot, maintenance?.id || null]);
-    await event(db, id, user, 'cerrado', { equipo_id: t.equipo_id, sin_equipo_motivo: t.sin_equipo_motivo });
+      mantenimiento_id=COALESCE($10,mantenimiento_id),updated_at=now() WHERE id=$1`, [id, diagnosis, solution, observations, projectName, documentCompany, ended, rating, snapshot, maintenance?.id || null, finalFolio]);
+    await event(db, id, user, 'cerrado', { equipo_id: t.equipo_id, sin_equipo_motivo: t.sin_equipo_motivo, folio_anterior: t.folio === finalFolio ? null : t.folio, folio_final: finalFolio });
     if (rating !== null) await event(db, id, user, 'encuesta_respondida_en_cierre', { calificacion: rating, origen: 'cliente_presente' });
     return { ticket: await load(db, id), repetido: false };
   });

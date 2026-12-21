@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BarChart3, Calendar, CheckCircle2, Clock, Flag, Monitor, Star, User, Wrench, X, Maximize2 } from 'lucide-react';
+import { BarChart3, Calendar, CheckCircle2, Clock, Flag, Monitor, User, Wrench, X, Maximize2 } from 'lucide-react';
 import Modal, {
   MODAL_BTN_SECONDARY,
   MODAL_PANEL,
@@ -21,23 +21,25 @@ const PRIORITY_TONE = {
   baja: 'text-stone-500 dark:text-neutral-400',
 };
 
-function StarRating({ value }) {
-  const rating = Number(value) || 0;
-  if (!rating) {
+const RATING_FACES = {
+  1: { face: '☹️', label: 'Muy insatisfecho' },
+  2: { face: '🙁', label: 'Insatisfecho' },
+  3: { face: '😐', label: 'Neutral' },
+  4: { face: '🙂', label: 'Satisfecho' },
+  5: { face: '😀', label: 'Muy satisfecho' },
+};
+
+function FaceRating({ value }) {
+  const rating = Math.round(Number(value) || 0);
+  if (rating < 1 || rating > 5) {
     return <span className="text-xs text-stone-400 dark:text-neutral-500">Sin calificación registrada</span>;
   }
+  const meta = RATING_FACES[rating];
   return (
-    <div className="flex items-center gap-1" aria-label={`Calificación: ${rating} de 5 estrellas`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Star
-          key={star}
-          className={`h-3.5 w-3.5 ${
-            star <= rating ? 'fill-[#FEC926] text-[#FEC926]' : 'text-stone-200 dark:text-neutral-700'
-          }`}
-          strokeWidth={1.75}
-        />
-      ))}
-      <span className="ml-1 font-mono text-xs font-semibold tabular-nums text-stone-900 dark:text-white">{rating} / 5</span>
+    <div className="flex items-center gap-2" aria-label={`Calificación: ${meta.label} (${rating} de 5)`}>
+      <span className="text-base leading-none" aria-hidden="true">{meta.face}</span>
+      <span className="text-xs font-semibold text-stone-900 dark:text-white">{meta.label}</span>
+      <span className="font-mono text-xs tabular-nums text-stone-500 dark:text-neutral-400">({rating} / 5)</span>
     </div>
   );
 }
@@ -174,7 +176,7 @@ function TicketStatsBody({ ticket, compact = false }) {
       <div className="space-y-1 border-t border-stone-200 pt-3 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
           <span className={MODAL_SECTION_TITLE}>Calificación del cliente</span>
-          <StarRating value={ticket.calificacion_servicio} />
+          <FaceRating value={ticket.calificacion_servicio} />
         </div>
         {ticket.comentarios_cierre && (
           <p className="text-xs italic text-stone-600 dark:text-neutral-400">“{ticket.comentarios_cierre}”</p>

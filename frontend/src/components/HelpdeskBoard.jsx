@@ -455,7 +455,9 @@ export default function HelpdeskBoard({
 
   async function associate() {
     await run(async () => {
-      await action('equipo', noEquipment ? { no_aplica: true, motivo: 'No requiere equipo físico' } : { qr, justificacion: justification });
+      const updated = await action('equipo', noEquipment ? { no_aplica: true, motivo: 'No requiere equipo físico' } : { qr, justificacion: justification });
+      setTicket(await api(`/tickets/${updated.id}`));
+      setQr('');
       setNotice('Asociación registrada. La asignación del inventario se conserva.');
     });
   }
@@ -1241,74 +1243,118 @@ export default function HelpdeskBoard({
               {/* Equipo y cierre del ticket */}
               {work && ticket.estado === 'en_proceso' && (
                 <>
-                  <section className="space-y-3.5 border-t border-stone-200 pt-6 dark:border-neutral-800">
-                    <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-stone-950 dark:text-white">
-                      <Monitor className="h-4 w-4 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Equipo vinculado</span>
-                    </h3>
+                  <section className="space-y-4 border-t border-stone-200 pt-6 dark:border-neutral-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="inline-flex items-center gap-2 text-sm font-semibold text-stone-950 dark:text-white">
+                        <Monitor className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Equipo vinculado</span>
+                      </h3>
 
-                    <p className="break-words text-sm text-stone-600 dark:text-neutral-300">
-                      {ticket.equipo_id
-                        ? `Equipo vinculado: #${ticket.equipo_id} · QR ${ticket.equipo_qr || 'pendiente de escanear'}`
-                        : ticket.sin_equipo_motivo
+                      <label className="inline-flex cursor-pointer items-center gap-2.5 text-xs font-medium text-stone-700 select-none dark:text-neutral-300">
+                        <span className="relative inline-flex shrink-0 items-center">
+                          <input
+                            type="checkbox"
+                            role="switch"
+                            aria-checked={noEquipment}
+                            className="peer sr-only"
+                            checked={noEquipment}
+                            disabled={busy}
+                            onChange={toggleNoEquipment}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="h-5 w-9 rounded-full bg-stone-300 transition-colors duration-150 peer-checked:bg-[#FEC926] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#c68a1d] peer-disabled:opacity-50 dark:bg-neutral-700"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-150 peer-checked:translate-x-4 peer-checked:bg-neutral-950"
+                          />
+                        </span>
+                        <span>No aplica equipo</span>
+                      </label>
+                    </div>
+
+                    {ticket.equipo_id ? (
+                      <div className="rounded-md border border-stone-200/90 bg-stone-50/70 p-3.5 dark:border-neutral-800 dark:bg-neutral-900/50">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-950 dark:text-white">
+                            <span className="h-2 w-2 rounded-full bg-emerald-600" aria-hidden="true" />
+                            <span className="font-mono">{ticket.equipo_detalle?.hostname || 'Sin hostname'}</span>
+                          </span>
+                          <span className="font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                            S/N: {ticket.equipo_detalle?.serial || 'Sin dato'}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs text-stone-600 dark:text-neutral-400">
+                          {[ticket.equipo_detalle?.marca, ticket.equipo_detalle?.modelo].filter(Boolean).join(' ') || 'Sin marca / modelo'}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="break-words text-xs text-stone-500 dark:text-neutral-400">
+                        {ticket.sin_equipo_motivo
                           ? `No aplica equipo: ${ticket.sin_equipo_motivo}`
-                          : 'Pendiente de asociar equipo o indicar que no aplica.'}
-                    </p>
-
-                    <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-stone-800 dark:text-neutral-200">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-stone-300 text-stone-950 focus:ring-[#FEC926]"
-                        checked={noEquipment}
-                        disabled={busy}
-                        onChange={toggleNoEquipment}
-                      />
-                      <span>No aplica equipo</span>
-                    </label>
+                          : 'Escanea el QR o escribe el número de serie para vincular el activo a esta solicitud.'}
+                      </p>
+                    )}
 
                     {noEquipment ? (
                       <p className="text-xs text-stone-500 dark:text-neutral-400">
                         Se registrará automáticamente que esta solicitud no requiere equipo físico.
                       </p>
                     ) : (
-                      <div className="max-w-xl space-y-3">
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                      <div className="space-y-2.5">
+                        <label className="block text-xs font-medium text-stone-700 dark:text-neutral-300">
                           QR del equipo o número de serie
+                        </label>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                           <input
                             aria-label="QR del equipo o número de serie"
-                            className={`${field} mt-1.5`}
+                            className={`${field} flex-1`}
                             value={qr}
                             onChange={e => setQr(e.target.value)}
                             placeholder="Escanea el QR o escribe el número de serie"
                           />
-                        </label>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            className={secondaryBtn}
-                            onClick={() => setScanner(true)}
-                          >
-                            <Camera className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Escanear con cámara</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={secondaryBtn}
-                            disabled={busy || !qr.trim()}
-                            onClick={associate}
-                          >
-                            <Link2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                            <span>Registrar asociación</span>
-                          </button>
+                          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                            <button
+                              type="button"
+                              className={`${secondaryBtn} whitespace-nowrap`}
+                              onClick={() => setScanner(true)}
+                            >
+                              <Camera className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <span>Escanear QR</span>
+                            </button>
+                            <button
+                              type="button"
+                              className={`${primaryBtn} whitespace-nowrap`}
+                              disabled={busy || !qr.trim()}
+                              onClick={associate}
+                            >
+                              <Link2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <span>Asociar</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
 
                     {ticket.equipo_id && ticket.equipo_qr && !ticket.mantenimiento_id && (
-                      <div className="pt-1">
+                      <div className="flex flex-col justify-between gap-3 rounded-md border border-stone-200/90 bg-white p-3.5 dark:border-neutral-800 dark:bg-[#141416] sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#111112] text-[#FEC926] dark:bg-[#FEC926]/15">
+                            <ClipboardList className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-stone-950 dark:text-white">
+                              Reporte de mantenimiento (SGI R2PTI1)
+                            </p>
+                            <p className="text-[11px] text-stone-500 dark:text-neutral-400">
+                              Checklist operativo, insumos, evidencias y firma
+                            </p>
+                          </div>
+                        </div>
                         <button
                           type="button"
-                          className={secondaryBtn}
+                          className={`${primaryBtn} w-full shrink-0 sm:w-auto`}
                           disabled={busy}
                           onClick={() =>
                             run(async () => {
@@ -1320,14 +1366,14 @@ export default function HelpdeskBoard({
                             })
                           }
                         >
-                          <ClipboardList className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                          <span>Registrar mantenimiento, evidencias y firmas</span>
+                          <ClipboardList className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Registrar reporte</span>
                         </button>
                       </div>
                     )}
 
                     {ticket.mantenimiento_id && (
-                      <p className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
+                      <p className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                         <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>Mantenimiento vinculado: #{ticket.mantenimiento_id}</span>
                       </p>
@@ -1386,44 +1432,46 @@ export default function HelpdeskBoard({
                         </label>
                       </div>
 
-                      <div className="ticket-form-asym">
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                      <div className="ticket-form-asym items-stretch">
+                        <label className="flex flex-col text-sm font-medium text-stone-700 dark:text-neutral-300">
                           Observaciones
                           <textarea
                             maxLength={12000}
-                            rows={2}
-                            className={`${field} mt-1.5 resize-y`}
+                            rows={4}
+                            className={`${field} mt-1.5 flex-1 min-h-[112px] resize-y`}
                             value={closure.observaciones}
                             onChange={e => setClosure(c => ({ ...c, observaciones: e.target.value }))}
                           />
                         </label>
 
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
-                          Nombre del Proyecto
-                          <select
-                            required
-                            className={`${field} mt-1.5`}
-                            value={projectName}
-                            onChange={e => {
-                              setProjectName(e.target.value);
-                              try {
-                                localStorage.setItem(projectStorageKey, e.target.value);
-                              } catch {
-                                // Ignorar almacenamiento bloqueado.
-                              }
-                            }}
-                          >
-                            <option>Base Peru</option>
-                            <option>Base YL</option>
-                          </select>
-                        </label>
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
-                          Empresa del documento
-                          <select required className={`${field} mt-1.5`} value={documentCompany} onChange={e => { setDocumentCompany(e.target.value); try { localStorage.setItem(companyStorageKey, e.target.value); } catch {} }}>
-                            <option value="ITZAMNA">Itzamná</option>
-                            <option value="MCCLICK">McClick</option>
-                          </select>
-                        </label>
+                        <div className="flex flex-col gap-3.5">
+                          <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                            Nombre del Proyecto
+                            <select
+                              required
+                              className={`${field} mt-1.5`}
+                              value={projectName}
+                              onChange={e => {
+                                setProjectName(e.target.value);
+                                try {
+                                  localStorage.setItem(projectStorageKey, e.target.value);
+                                } catch {
+                                  // Ignorar almacenamiento bloqueado.
+                                }
+                              }}
+                            >
+                              <option>Base Peru</option>
+                              <option>Base YL</option>
+                            </select>
+                          </label>
+                          <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                            Empresa del documento
+                            <select required className={`${field} mt-1.5`} value={documentCompany} onChange={e => { setDocumentCompany(e.target.value); try { localStorage.setItem(companyStorageKey, e.target.value); } catch {} }}>
+                              <option value="ITZAMNA">Itzamná</option>
+                              <option value="MCCLICK">McClick</option>
+                            </select>
+                          </label>
+                        </div>
                       </div>
 
                       <div className="space-y-3">
@@ -1986,7 +2034,9 @@ export default function HelpdeskBoard({
         onClose={() => setScanner(false)}
         rawPayload
         onScanSuccess={value => {
-          setQr(String(value));
+          const raw = String(value).trim();
+          const match = raw.match(/^https?:\/\/[^/]+\/scan\/(\d+)\/?(?:[?#].*)?$/i);
+          setQr(match ? match[1] : raw);
           setScanner(false);
         }}
       />

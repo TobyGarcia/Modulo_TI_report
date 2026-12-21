@@ -46,6 +46,33 @@ function motivePrintableFields(ticket = {}) {
   };
 }
 
+function readPngDimensions(bytes) {
+  if (!Buffer.isBuffer(bytes) || bytes.length < 24) return null;
+  if (bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') return null;
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (!width || !height) return null;
+  return { width, height };
+}
+
+function fitPngInsideBox(bytes, boxWidth, boxHeight, padX = 2.2, padY = 1.4) {
+  const maxW = Math.max(1, boxWidth - padX * 2);
+  const maxH = Math.max(1, boxHeight - padY * 2);
+  const dims = readPngDimensions(bytes);
+  if (!dims) {
+    return { xOffset: padX, yOffset: padY, width: maxW, height: maxH };
+  }
+  const scale = Math.min(maxW / dims.width, maxH / dims.height);
+  const width = dims.width * scale;
+  const height = dims.height * scale;
+  return {
+    xOffset: (boxWidth - width) / 2,
+    yOffset: (boxHeight - height) / 2,
+    width,
+    height,
+  };
+}
+
 function createTicketReportPdf(ticket, options = {}) {
   const { allowUnrated = false } = options;
   const parsedRating = Number(ticket?.calificacion_servicio);
@@ -70,8 +97,8 @@ function createTicketReportPdf(ticket, options = {}) {
     try {
       if (!asset) throw new Error('Sin logotipo identificado');
       const bytes = fs.readFileSync(path.join(__dirname, '../../../frontend/src/assets/logotiposQR', asset));
-      const logoWidth = asset === 'MOS.png' ? 20 : 37;
-      doc.addImage(bytes.toString('base64'), 'PNG', margin + (x1 - margin - logoWidth) / 2, top + 1, logoWidth, 16);
+      const box = fitPngInsideBox(bytes, x1 - margin, h, 2.2, 1.4);
+      doc.addImage(bytes.toString('base64'), 'PNG', margin + box.xOffset, top + box.yOffset, box.width, box.height);
     } catch { font(7, 'bold'); doc.text(doc.splitTextToSize(present(ticket.empresa), x1 - margin - 3).slice(0, 2), (margin + x1) / 2, top + 8, { align: 'center' }); }
     font(10, 'bold'); doc.text('CÓDIGO', (x1 + x2) / 2, top + 7.5, { align: 'center' });
     doc.text('R4PTI1', (x1 + x2) / 2, top + 13, { align: 'center' });
@@ -202,4 +229,4 @@ function createTicketReportPdf(ticket, options = {}) {
   return Buffer.from(doc.output('arraybuffer'));
 }
 
-module.exports = { createTicketReportPdf, completionDateParts, motivePrintableFields };
+module.exports = { createTicketReportPdf, completionDateParts, motivePrintableFields, readPngDimensions, fitPngInsideBox };
