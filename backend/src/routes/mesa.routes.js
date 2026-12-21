@@ -5,27 +5,31 @@ const { createRateLimiter } = require('../middleware/security.middleware');
 const directory = require('../services/entra-directory.service');
 const flow = require('../services/ticket-workflow.service');
 const { sendTransactionalEmail } = require('../services/email.service');
+const { buildTicketNotificationEmail } = require('../utils/ticketEmailTemplates');
 const router = express.Router();
 router.use(authenticateToken, authorizeRoles('cliente','tecnico','supervisor','admin'));
 const staff = authorizeRoles('admin','supervisor','tecnico');
-const escapeMailHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function notifyTicketEmail(ticket, event, pdf = null) {
   if (!ticket?.solicitante_email) return;
-  const labels = {
-    ticket_recibido: ['Solicitud recibida', 'Recibimos tu solicitud y quedó registrada para revisión.'],
-    ticket_asignado: ['Ticket asignado', 'Tu solicitud fue asignada al equipo de TI para su atención.'],
-    ticket_en_proceso: ['Ticket en proceso', 'El técnico ya inició la atención de tu solicitud.'],
-    ticket_finalizado: ['Ticket finalizado', pdf ? 'Tu ticket fue finalizado. Adjuntamos el reporte oficial.' : 'Tu ticket fue finalizado. Puedes consultar el reporte en la mesa de ayuda.']
-  };
-  const [title, message] = labels[event] || labels.ticket_recibido;
   const folio = String(ticket.folio || `#${ticket.id}`);
+  const safeFolio = folio.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const pdfFileName = `Reporte-${safeFolio}.pdf`;
+  const { subject, htmlContent, textContent, inlineAttachments } = buildTicketNotificationEmail({
+    ticket,
+    event,
+    recipientName: ticket.solicitante_nombre || 'Usuario',
+    hasPdf: Boolean(pdf),
+    pdfFileName
+  });
   void sendTransactionalEmail({
-    ticketId: ticket.id, evento: event,
+    ticketId: ticket.id,
+    evento: event,
     to: { email: ticket.solicitante_email, name: ticket.solicitante_nombre || 'Usuario' },
-    subject: `[Mesa de Ayuda TI] ${title} — ${folio}`,
-    htmlContent: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto"><h2>${escapeMailHtml(title)}</h2><p>Hola ${escapeMailHtml(ticket.solicitante_nombre || 'Usuario')},</p><p>${escapeMailHtml(message)}</p><p><strong>Folio:</strong> ${escapeMailHtml(folio)}</p><p><strong>Motivo:</strong> ${escapeMailHtml(ticket.motivo_opcion || ticket.titulo || 'Soporte técnico')}</p></div>`,
-    textContent: `Hola ${ticket.solicitante_nombre || 'Usuario'}, ${message} Folio: ${folio}.`,
-    attachments: pdf ? [{ name: `Reporte-${folio}.pdf`, contentType: 'application/pdf', contentBase64: pdf.toString('base64') }] : []
+    subject,
+    htmlContent,
+    textContent,
+    attachments: pdf ? [{ name: pdfFileName, contentType: 'application/pdf', contentBase64: pdf.toString('base64') }] : [],
+    inlineAttachments
   }).catch(error => console.warn(`Correo ${event} no enviado:`, error.message));
 }
 const wrap = fn => async (req, res) => {

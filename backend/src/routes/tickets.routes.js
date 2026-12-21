@@ -8,6 +8,7 @@ const { createRateLimiter } = require('../middleware/security.middleware');
 const { createTicketReportPdf } = require('../utils/ticketReportPdf');
 const { archivePdfSafely } = require('../services/sharepoint-archive.service');
 const { sendTransactionalEmail, getTicketEmailLogs } = require('../services/email.service');
+const { buildTicketNotificationEmail, buildTestNotificationEmail } = require('../utils/ticketEmailTemplates');
 
 const router = express.Router();
 
@@ -282,61 +283,15 @@ function notifyTicketEmail(ticket, { event, extra = {} }) {
     try {
       const to = await resolveTicketRecipient(ticket);
       const folio = ticket.folio || `#${ticket.id}`;
-      const tecnico = ticket.tecnico_nombre || 'Equipo de TI';
-      const categoria = ticket.categoria_falla || 'Soporte Técnico';
-      const descripcion = ticket.descripcion_problema || '';
 
-      if (event === 'ticket_aceptado') {
-        const subject = `[Mesa de Ayuda TI] Ticket ${folio} aceptado y asignado`;
-        const fecha = formatMxDateTime(ticket.fecha_programada_atencion || ticket.fecha_asignado || ticket.fecha_abierto);
-        const htmlContent = `
-          <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
-            <div style="background:#17365d;color:#ffffff;padding:16px 20px">
-              <h2 style="margin:0;font-size:18px">Tu solicitud ha sido aceptada</h2>
-              <p style="margin:4px 0 0;font-size:13px;opacity:0.9">Folio: <strong>${escapeHtml(folio)}</strong></p>
-            </div>
-            <div style="padding:20px;font-size:14px;line-height:1.5">
-              <p>Hola <strong>${escapeHtml(to.name)}</strong>,</p>
-              <p>Te confirmamos que tu ticket de soporte ha sido aceptado y asignado para su atención.</p>
-              <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">
-                <tr><td style="padding:6px 0;color:#64748b;width:150px">Folio:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(folio)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Técnico asignado:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(tecnico)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Categoría:</td><td style="padding:6px 0">${escapeHtml(categoria)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Fecha de atención:</td><td style="padding:6px 0">${escapeHtml(fecha)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Descripción:</td><td style="padding:6px 0">${escapeHtml(descripcion)}</td></tr>
-              </table>
-              <p style="font-size:12px;color:#64748b;margin-top:20px">Este correo sirve como comprobante automático de seguimiento de Mesa de Ayuda TI.</p>
-            </div>
-          </div>`;
-        const textContent = `Hola ${to.name}, tu ticket ${folio} ha sido aceptado y asignado a ${tecnico}. Categoría: ${categoria}. Fecha: ${fecha}.`;
-        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent });
-        return;
-      }
-
-      if (event === 'ticket_en_proceso') {
-        const subject = `[Mesa de Ayuda TI] Ticket ${folio} en proceso de atención`;
-        const fechaInicio = formatMxDateTime(ticket.fecha_inicio_atencion || new Date());
-        const htmlContent = `
-          <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
-            <div style="background:#1d4ed8;color:#ffffff;padding:16px 20px">
-              <h2 style="margin:0;font-size:18px">Tu ticket está en proceso</h2>
-              <p style="margin:4px 0 0;font-size:13px;opacity:0.9">Folio: <strong>${escapeHtml(folio)}</strong></p>
-            </div>
-            <div style="padding:20px;font-size:14px;line-height:1.5">
-              <p>Hola <strong>${escapeHtml(to.name)}</strong>,</p>
-              <p>Te informamos que el técnico asignado ya inició la atención de tu solicitud.</p>
-              <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">
-                <tr><td style="padding:6px 0;color:#64748b;width:150px">Folio:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(folio)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Técnico:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(tecnico)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Categoría:</td><td style="padding:6px 0">${escapeHtml(categoria)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Inicio de atención:</td><td style="padding:6px 0">${escapeHtml(fechaInicio)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Descripción:</td><td style="padding:6px 0">${escapeHtml(descripcion)}</td></tr>
-              </table>
-              <p style="font-size:12px;color:#64748b;margin-top:20px">Este correo queda registrado como seguimiento automático de Mesa de Ayuda TI.</p>
-            </div>
-          </div>`;
-        const textContent = `Hola ${to.name}, tu ticket ${folio} ya está en proceso de atención con ${tecnico} (inicio: ${fechaInicio}). Categoría: ${categoria}.`;
-        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent });
+      if (event === 'ticket_aceptado' || event === 'ticket_en_proceso') {
+        const { subject, htmlContent, textContent, inlineAttachments } = buildTicketNotificationEmail({
+          ticket,
+          event,
+          recipientName: to.name,
+          extra
+        });
+        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent, inlineAttachments });
         return;
       }
 
@@ -352,20 +307,16 @@ function notifyTicketEmail(ticket, { event, extra = {} }) {
           WHERE t.id = $1
         `, [ticket.id]);
         const fullTicket = fullRes.rows[0] || ticket;
-        const diagnostico = extra.diagnostico || fullTicket.diagnostico_tecnico || 'Atendido';
-        const solucion = extra.solucion || fullTicket.solucion_tecnico || 'Servicio completado';
-        const fechaCierre = formatMxDateTime(fullTicket.fecha_calificacion || fullTicket.fecha_resolucion || new Date());
-        const calificacion = fullTicket.calificacion_servicio ? `${fullTicket.calificacion_servicio} / 5` : 'Registrada';
-        const comentarios = fullTicket.comentarios_cierre || 'Sin comentarios adicionales';
+        const safeFolio = String(folio).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const pdfFileName = `Reporte-Ticket-${safeFolio}.pdf`;
 
         let attachments = [];
         try {
           const pdfBuffer = fullTicket.reporte_pdf
             ? Buffer.from(fullTicket.reporte_pdf)
             : createTicketReportPdf(fullTicket, { allowUnrated: true });
-          const safeFolio = String(folio).replace(/[^a-zA-Z0-9_-]/g, '_');
           attachments = [{
-            name: `Reporte-Ticket-${safeFolio}.pdf`,
+            name: pdfFileName,
             contentType: 'application/pdf',
             contentBase64: pdfBuffer.toString('base64')
           }];
@@ -373,30 +324,15 @@ function notifyTicketEmail(ticket, { event, extra = {} }) {
           console.warn(`No se pudo generar el PDF adjunto para ticket ${folio}:`, pdfErr.message);
         }
 
-        const subject = `[Mesa de Ayuda TI] Ticket ${folio} finalizado y calificado — Documento R4PTI1 adjunto`;
-        const htmlContent = `
-          <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1e293b;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
-            <div style="background:#0f766e;color:#ffffff;padding:16px 20px">
-              <h2 style="margin:0;font-size:18px">Ticket finalizado y documentado</h2>
-              <p style="margin:4px 0 0;font-size:13px;opacity:0.9">Folio: <strong>${escapeHtml(folio)}</strong></p>
-            </div>
-            <div style="padding:20px;font-size:14px;line-height:1.5">
-              <p>Hola <strong>${escapeHtml(to.name)}</strong>,</p>
-              <p>Gracias por confirmar y calificar la atención. Adjuntamos el documento oficial completo (<strong>R4PTI1</strong>) en PDF, listo para imprimir y recabar firmas, como evidencia de cierre del ticket.</p>
-              <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px">
-                <tr><td style="padding:6px 0;color:#64748b;width:150px">Folio:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(folio)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Técnico:</td><td style="padding:6px 0">${escapeHtml(tecnico)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Fecha de cierre:</td><td style="padding:6px 0">${escapeHtml(fechaCierre)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Diagnóstico:</td><td style="padding:6px 0">${escapeHtml(diagnostico)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Solución:</td><td style="padding:6px 0">${escapeHtml(solucion)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b">Calificación:</td><td style="padding:6px 0;font-weight:bold">${escapeHtml(calificacion)}</td></tr>
-                <tr><td style="padding:6px 0;color:#64748b;vertical-align:top">Comentarios:</td><td style="padding:6px 0">${escapeHtml(comentarios)}</td></tr>
-              </table>
-              <p style="font-size:12px;color:#64748b;margin-top:20px">Este correo y el PDF adjunto quedan registrados como evidencia oficial de finalización de Mesa de Ayuda TI.</p>
-            </div>
-          </div>`;
-        const textContent = `Hola ${to.name}, tu ticket ${folio} fue finalizado y calificado (${calificacion}) el ${fechaCierre}. Técnico: ${tecnico}. Diagnóstico: ${diagnostico}. Solución: ${solucion}. Comentarios: ${comentarios}. Se adjunta el PDF oficial R4PTI1 listo para imprimir y recabar firmas.`;
-        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent, attachments });
+        const { subject, htmlContent, textContent, inlineAttachments } = buildTicketNotificationEmail({
+          ticket: fullTicket,
+          event,
+          recipientName: to.name,
+          hasPdf: attachments.length > 0,
+          pdfFileName,
+          extra
+        });
+        await sendTransactionalEmail({ ticketId: ticket.id, evento: event, to, subject, htmlContent, textContent, attachments, inlineAttachments });
       }
     } catch (err) {
       console.warn('Error en notifyTicketEmail:', err.message);
@@ -1542,16 +1478,14 @@ router.post('/test-email', authenticateToken, authorizeRoles('admin'), async (re
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ error: 'Indica un correo destino válido en el campo "to"' });
     }
+    const testMail = buildTestNotificationEmail({ name: nombre });
     const result = await sendTransactionalEmail({
       evento: 'prueba_manual',
       to: { email, name: nombre },
-      subject: '[Mesa de Ayuda TI] Correo de prueba — Sistema QR',
-      htmlContent: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:20px;border:1px solid #e2e8f0;border-radius:12px">
-        <h2 style="margin:0 0 8px;color:#17365d">Prueba de correo exitosa</h2>
-        <p style="margin:0 0 12px;color:#334155">Hola <strong>${escapeHtml(nombre)}</strong>,</p>
-        <p style="margin:0;color:#334155">Este es un correo de prueba enviado desde <strong>Sistema QR / Mesa de Ayuda TI</strong>.</p>
-      </div>`,
-      textContent: `Hola ${nombre}, este es un correo de prueba enviado desde Sistema QR / Mesa de Ayuda TI.`
+      subject: testMail.subject,
+      htmlContent: testMail.htmlContent,
+      textContent: testMail.textContent,
+      inlineAttachments: testMail.inlineAttachments
     });
     if (result.error) return res.status(502).json({ error: result.error, result });
     if (result.skipped) return res.status(400).json({ error: result.reason || 'Envío omitido', result });
