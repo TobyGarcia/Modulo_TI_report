@@ -7,58 +7,87 @@ const DEFAULT_PALETTE = [
   '#2563EB',
   '#059669',
   '#78716C',
-  '#B45309',
+  '#D97706',
   '#DC2626',
 ];
 
+function polarToCartesian(cx, cy, r, angleDeg) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function describeArc(cx, cy, r, startAngle, endAngle) {
+  const start = polarToCartesian(cx, cy, r, startAngle);
+  const end = polarToCartesian(cx, cy, r, endAngle);
+  const largeArcFlag = endAngle - startAngle <= 180 ? '0' : '1';
+  return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArcFlag} 1 ${end.x} ${end.y}`;
+}
+
 /**
- * Animated Radial Progress Gauge (e.g., Preventive Maintenance Compliance).
+ * 240-degree open-arc executive gauge with smooth stroke sweep and subtle gold gradient.
  */
 export function RadialGauge({
   value = null,
-  size = 128,
-  strokeWidth = 11,
+  size = 164,
+  strokeWidth = 12,
   color = '#FEC926',
   label = 'Cumplimiento',
   sublabel = '',
 }) {
+  const gradId = useId().replace(/:/g, '');
   const safeVal = value == null || Number.isNaN(Number(value)) ? null : Math.min(100, Math.max(0, Number(value)));
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = safeVal == null ? circumference : circumference * (1 - safeVal / 100);
+  const cx = size / 2;
+  const cy = size / 2 + 6;
+  const radius = (size - strokeWidth * 2 - 6) / 2;
+  const startAngle = -120;
+  const endAngle = 120;
+  const sweep = endAngle - startAngle; // 240 deg
+  const arcLen = (2 * Math.PI * radius * sweep) / 360;
+  const filledLen = safeVal == null ? 0 : (arcLen * safeVal) / 100;
+  const trackPath = describeArc(cx, cy, radius, startAngle, endAngle);
 
   return (
-    <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90" role="img" aria-label={`${label}: ${safeVal == null ? 'Sin datos' : `${safeVal}%`}`}>
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={radius}
-          fill="transparent"
-          className="stroke-stone-100 dark:stroke-neutral-800"
+    <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size - 10 }}>
+      <svg
+        viewBox={`0 0 ${size} ${size - 6}`}
+        className="h-full w-full overflow-visible"
+        role="img"
+        aria-label={`${label}: ${safeVal == null ? 'Sin datos' : `${safeVal}%`}`}
+      >
+        <defs>
+          <linearGradient id={`${gradId}-arc`} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#D97706" />
+            <stop offset="55%" stopColor={color} />
+            <stop offset="100%" stopColor="#FDE047" />
+          </linearGradient>
+        </defs>
+        <path
+          d={trackPath}
+          fill="none"
+          className="stroke-stone-200/80 dark:stroke-neutral-800"
           strokeWidth={strokeWidth}
+          strokeLinecap="round"
         />
-        {safeVal != null && (
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="transparent"
-            stroke={color}
+        {safeVal != null && safeVal > 0 && (
+          <path
+            d={trackPath}
+            fill="none"
+            stroke={`url(#${gradId}-arc)`}
             strokeWidth={strokeWidth}
-            strokeDasharray={circumference}
-            strokeDashoffset={dashOffset}
             strokeLinecap="round"
-            style={{ transition: 'stroke-dashoffset 680ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+            strokeDasharray={`${filledLen} ${arcLen}`}
+            style={{
+              transition: 'stroke-dasharray 720ms cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
           />
         )}
       </svg>
-      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-mono text-2xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pt-2 text-center">
+        <span className="font-mono text-3xl font-bold leading-none tracking-tight tabular-nums text-stone-950 dark:text-white">
           {safeVal == null ? '—' : `${safeVal}%`}
         </span>
         {sublabel && (
-          <span className="mt-1 text-[10px] font-medium uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+          <span className="mt-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-stone-400 dark:text-neutral-500">
             {sublabel}
           </span>
         )}
@@ -68,7 +97,7 @@ export function RadialGauge({
 }
 
 /**
- * Interactive SVG Donut Chart with smooth arc transitions and balanced vertical layout.
+ * Refined Thin-Ring Interactive SVG Donut Chart with crisp center readout and hover spotlight.
  */
 export function DonutChart({
   title,
@@ -84,7 +113,7 @@ export function DonutChart({
   const items = data.filter((d) => (Number(d.value) || 0) > 0);
   const total = items.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
 
-  const radius = 56;
+  const radius = 58;
   const circumference = 2 * Math.PI * radius;
 
   let cumulativeOffset = 0;
@@ -110,20 +139,20 @@ export function DonutChart({
   const displayLabel = activeSegment ? activeSegment.label : centerLabel;
 
   const wrapperClass = embedded
-    ? 'flex flex-col gap-4'
-    : 'dash-card flex flex-col gap-4 rounded-xl border border-stone-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416]';
+    ? 'flex h-full flex-col gap-5'
+    : 'dash-card flex h-full flex-col gap-5 rounded-md border border-stone-200/90 bg-white p-6 dark:border-neutral-800 dark:bg-[#141416]';
 
   return (
     <div className={wrapperClass}>
       {(title || subtitle) && (
         <div>
-          {title && <h3 className="text-sm font-semibold text-stone-950 dark:text-white">{title}</h3>}
+          {title && <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">{title}</h3>}
           {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
         </div>
       )}
 
       {total === 0 ? (
-        <div className="my-auto rounded-lg border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
+        <div className="my-auto rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
           {emptyMessage}
         </div>
       ) : (
@@ -141,8 +170,8 @@ export function DonutChart({
                 cy="80"
                 r={radius}
                 fill="transparent"
-                className="stroke-stone-100 dark:stroke-neutral-800"
-                strokeWidth="18"
+                className="stroke-stone-100 dark:stroke-neutral-800/90"
+                strokeWidth="14"
               />
               {segments.map((seg) => {
                 const isActive = activeKey === seg.key;
@@ -155,12 +184,14 @@ export function DonutChart({
                     r={radius}
                     fill="transparent"
                     stroke={seg.color}
-                    strokeWidth={isActive ? 23 : 18}
+                    strokeWidth={isActive ? 19 : 14}
                     strokeDasharray={`${seg.strokeLength} ${circumference}`}
                     strokeDashoffset={seg.dashOffset}
                     strokeLinecap="butt"
-                    opacity={isDimmed ? 0.3 : 1}
-                    style={{ transition: 'stroke-dasharray 520ms cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 520ms cubic-bezier(0.16, 1, 0.3, 1), stroke-width 180ms ease, opacity 180ms ease' }}
+                    opacity={isDimmed ? 0.25 : 1}
+                    style={{
+                      transition: 'stroke-dasharray 540ms cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 540ms cubic-bezier(0.16, 1, 0.3, 1), stroke-width 180ms ease, opacity 180ms ease',
+                    }}
                     className="cursor-pointer"
                     onMouseEnter={() => setActiveKey(seg.key)}
                     onMouseLeave={() => setActiveKey(null)}
@@ -174,13 +205,13 @@ export function DonutChart({
               <span className="font-mono text-2xl font-bold leading-none tabular-nums text-stone-950 transition-all dark:text-white">
                 {displayValue}
               </span>
-              <span className="mt-1 line-clamp-2 text-[10px] font-medium uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+              <span className="mt-1.5 line-clamp-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-stone-400 dark:text-neutral-500">
                 {displayLabel}
               </span>
             </div>
           </div>
 
-          <ul className="w-full flex-1 divide-y divide-stone-100 dark:divide-neutral-800/80" aria-label="Leyenda de gráfica">
+          <ul className="w-full flex-1 space-y-1" aria-label="Leyenda de gráfica">
             {data.map((item, idx) => {
               const key = item.key ?? item.label ?? idx;
               const value = Number(item.value) || 0;
@@ -196,13 +227,13 @@ export function DonutChart({
                     onMouseLeave={() => setActiveKey(null)}
                     onFocus={() => setActiveKey(key)}
                     onBlur={() => setActiveKey(null)}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors outline-none ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors outline-none ${
                       isActive
-                        ? 'bg-stone-100/90 dark:bg-neutral-800/70'
+                        ? 'bg-stone-100 dark:bg-neutral-800/80'
                         : 'hover:bg-stone-50 dark:hover:bg-neutral-800/40'
                     }`}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-2.5">
                       <span
                         className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isActive ? 'scale-125' : ''}`}
                         style={{ backgroundColor: color }}
@@ -212,7 +243,7 @@ export function DonutChart({
                     </span>
                     <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
                       {value}{' '}
-                      <span className="font-normal text-stone-400 dark:text-neutral-500">({percentage}%)</span>
+                      <span className="font-normal text-stone-400 dark:text-neutral-500">{percentage}%</span>
                     </span>
                   </button>
                 </li>
@@ -226,7 +257,155 @@ export function DonutChart({
 }
 
 /**
- * Animated Horizontal Bar Chart with subtle gradient fills and interactive hover highlight.
+ * Interactive Vertical Column Bar Chart (ideal for Equipment Categories).
+ */
+export function VerticalBarChart({
+  title,
+  subtitle,
+  data = [],
+  emptyMessage = 'Sin datos suficientes',
+  maxItems = 7,
+  headerAction = null,
+  embedded = false,
+}) {
+  const gradId = useId().replace(/:/g, '');
+  const [hoveredIdx, setHoveredIdx] = useState(null);
+  const visible = data.slice(0, maxItems);
+  const maxVal = Math.max(...visible.map((d) => Number(d.value) || 0), 0);
+  const total = visible.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+
+  const shortenLabel = (label = '') => {
+    const clean = String(label).trim();
+    const slash = clean.split('/')[0].trim();
+    if (slash.length <= 13) return slash;
+    const words = slash.split(/\s+/);
+    if (words[0].length >= 4 && words.length > 1) return words[0];
+    return `${slash.slice(0, 11)}…`;
+  };
+
+  const wrapperClass = embedded
+    ? 'flex h-full flex-col justify-between gap-5'
+    : 'dash-card flex h-full flex-col justify-between gap-5 rounded-md border border-stone-200/90 bg-white p-6 dark:border-neutral-800 dark:bg-[#141416]';
+
+  return (
+    <div className={wrapperClass}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          {title && <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">{title}</h3>}
+          {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
+        </div>
+        {headerAction}
+      </div>
+
+      {visible.length === 0 || maxVal === 0 ? (
+        <div className="my-auto rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-12 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
+          {emptyMessage}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Interactive hover detail readout */}
+          <div className="flex h-6 items-center justify-between text-xs">
+            {hoveredIdx !== null && visible[hoveredIdx] ? (
+              <>
+                <span className="truncate font-semibold text-stone-900 dark:text-white">
+                  {visible[hoveredIdx].label}
+                </span>
+                <span className="shrink-0 font-mono font-semibold text-amber-700 dark:text-[#FEC926]">
+                  {visible[hoveredIdx].value} unidades ·{' '}
+                  {total > 0 ? Math.round((visible[hoveredIdx].value / total) * 100) : 0}%
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-stone-400 dark:text-neutral-500">Top {visible.length} categorías</span>
+                <span className="font-mono font-medium text-stone-500 dark:text-neutral-400">
+                  {total} activos
+                </span>
+              </>
+            )}
+          </div>
+
+          {/* Vertical bars grid */}
+          <div className="relative pt-2">
+            {/* Subtle horizontal reference guides */}
+            <div className="pointer-events-none absolute inset-x-0 top-2 bottom-9 flex flex-col justify-between" aria-hidden="true">
+              <div className="border-t border-dashed border-stone-200/70 dark:border-neutral-800/80" />
+              <div className="border-t border-dashed border-stone-200/70 dark:border-neutral-800/80" />
+              <div className="border-t border-stone-200 dark:border-neutral-800" />
+            </div>
+
+            <div
+              className="relative grid items-end gap-2 sm:gap-3"
+              style={{ gridTemplateColumns: `repeat(${visible.length}, minmax(0, 1fr))` }}
+              role="list"
+              aria-label={title || 'Gráfica de columnas'}
+            >
+              {visible.map((item, idx) => {
+                const val = Number(item.value) || 0;
+                const heightPct = maxVal > 0 ? Math.max(val > 0 ? 10 : 0, Math.round((val / maxVal) * 100)) : 0;
+                const isHovered = hoveredIdx === idx;
+                const isDimmed = hoveredIdx !== null && !isHovered;
+
+                return (
+                  <button
+                    key={item.key ?? item.label ?? idx}
+                    type="button"
+                    role="listitem"
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    onFocus={() => setHoveredIdx(idx)}
+                    onBlur={() => setHoveredIdx(null)}
+                    className={`group flex cursor-pointer flex-col items-center outline-none transition-opacity duration-150 ${
+                      isDimmed ? 'opacity-40' : 'opacity-100'
+                    }`}
+                  >
+                    <span
+                      className={`mb-1.5 font-mono text-xs font-bold tabular-nums transition-colors ${
+                        isHovered
+                          ? 'text-amber-700 dark:text-[#FEC926]'
+                          : 'text-stone-700 dark:text-neutral-300'
+                      }`}
+                    >
+                      {val}
+                    </span>
+
+                    <div className="flex h-36 w-full max-w-[44px] items-end justify-center">
+                      <div
+                        className={`dash-col-fill w-full rounded-t-[4px] transition-colors duration-150 ${
+                          isHovered
+                            ? 'bg-[#D97706]'
+                            : idx === 0
+                              ? 'bg-[#FEC926]'
+                              : 'bg-stone-900 dark:bg-neutral-500'
+                        }`}
+                        style={{
+                          height: `${heightPct}%`,
+                          animationDelay: `${idx * 55}ms`,
+                        }}
+                      />
+                    </div>
+
+                    <span
+                      className="mt-2.5 w-full truncate text-center text-[11px] font-medium text-stone-500 transition-colors group-hover:text-stone-950 dark:text-neutral-400 dark:group-hover:text-white"
+                      title={item.label}
+                    >
+                      {shortenLabel(item.label)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {/* Keep gradId referenced cleanly */}
+          <span className="sr-only" data-chart-id={gradId} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Animated Horizontal Bar Chart with optional avatar initials (leaderboard mode).
  */
 export function HorizontalBarChart({
   title,
@@ -236,20 +415,32 @@ export function HorizontalBarChart({
   barColorEnd = null,
   valueSuffix = '',
   renderSubtext,
+  showInitials = false,
   emptyMessage = 'Sin datos suficientes',
   maxItems = 6,
   headerAction = null,
+  embedded = false,
 }) {
   const visible = data.slice(0, maxItems);
   const maxVal = Math.max(...visible.map((d) => Number(d.value) || 0), 0);
   const total = visible.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
 
+  const initialsOf = (name = '') => {
+    const parts = String(name).trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'TI';
+    return ((parts[0][0] || '') + (parts[1]?.[0] || parts[0][1] || '')).toUpperCase();
+  };
+
+  const wrapperClass = embedded
+    ? 'flex h-full flex-col gap-5'
+    : 'dash-card flex h-full flex-col gap-5 rounded-md border border-stone-200/90 bg-white p-6 dark:border-neutral-800 dark:bg-[#141416]';
+
   return (
-    <div className="dash-card flex flex-col gap-4 rounded-xl border border-stone-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416]">
+    <div className={wrapperClass}>
       {(title || subtitle || headerAction) && (
         <div className="flex items-start justify-between gap-3">
           <div>
-            {title && <h3 className="text-sm font-semibold text-stone-950 dark:text-white">{title}</h3>}
+            {title && <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">{title}</h3>}
             {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
           </div>
           {headerAction}
@@ -257,11 +448,11 @@ export function HorizontalBarChart({
       )}
 
       {visible.length === 0 || maxVal === 0 ? (
-        <div className="my-auto rounded-lg border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
+        <div className="my-auto rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
           {emptyMessage}
         </div>
       ) : (
-        <div className="space-y-3.5" role="list" aria-label={title || 'Gráfica de barras'}>
+        <div className="space-y-3" role="list" aria-label={title || 'Gráfica de barras'}>
           {visible.map((item, idx) => {
             const value = Number(item.value) || 0;
             const widthPct = maxVal > 0 ? Math.max(value > 0 ? 5 : 0, Math.round((value / maxVal) * 100)) : 0;
@@ -275,34 +466,49 @@ export function HorizontalBarChart({
               <div
                 key={item.key ?? item.label ?? idx}
                 role="listitem"
-                className="group space-y-1.5 rounded-md px-1 -mx-1 py-0.5 transition-colors hover:bg-stone-50/90 dark:hover:bg-neutral-800/30"
+                className="group flex items-center gap-3 rounded-lg px-1.5 -mx-1.5 py-1 transition-colors hover:bg-stone-50 dark:hover:bg-neutral-800/35"
               >
-                <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="truncate font-medium text-stone-800 dark:text-neutral-200">{item.label}</span>
-                  <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
-                    {value}
-                    {valueSuffix}{' '}
-                    <span className="font-normal text-stone-400 dark:text-neutral-500">({sharePct}%)</span>
+                {showInitials && (
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold ${
+                      idx === 0
+                        ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                        : 'bg-stone-100 text-stone-700 dark:bg-neutral-800 dark:text-neutral-300'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {initialsOf(item.label)}
                   </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800/90">
-                  <div
-                    className="dash-bar-fill h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${widthPct}%`,
-                      background,
-                      animationDelay: `${idx * 45}ms`,
-                    }}
-                    role="progressbar"
-                    aria-valuenow={value}
-                    aria-valuemin={0}
-                    aria-valuemax={maxVal}
-                    aria-label={`${item.label}: ${value}${valueSuffix}`}
-                  />
-                </div>
-                {renderSubtext && (
-                  <div className="text-[11px] text-stone-500 dark:text-neutral-400">{renderSubtext(item)}</div>
                 )}
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-xs">
+                    <span className="truncate font-medium text-stone-800 dark:text-neutral-200">{item.label}</span>
+                    <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
+                      {value}
+                      {valueSuffix}{' '}
+                      <span className="font-normal text-stone-400 dark:text-neutral-500">{sharePct}%</span>
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800/90">
+                    <div
+                      className="dash-bar-fill h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${widthPct}%`,
+                        background,
+                        animationDelay: `${idx * 45}ms`,
+                      }}
+                      role="progressbar"
+                      aria-valuenow={value}
+                      aria-valuemin={0}
+                      aria-valuemax={maxVal}
+                      aria-label={`${item.label}: ${value}${valueSuffix}`}
+                    />
+                  </div>
+                  {renderSubtext && (
+                    <div className="text-[11px] text-stone-500 dark:text-neutral-400">{renderSubtext(item)}</div>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -330,7 +536,69 @@ function computeNiceYMax(rawMax) {
 }
 
 /**
- * Interactive SVG Area + Line + Dot Chart for ticket lifecycle times by week or month.
+ * Fritsch-Carlson monotone cubic Hermite spline (matches d3.curveMonotoneX).
+ * Guarantees smooth curves without overshooting local peaks or dipping below baseline.
+ */
+function buildSmoothSplinePath(points, minY = -Infinity, maxY = Infinity) {
+  const clampY = (y) => Math.min(maxY, Math.max(minY, y));
+  const n = points.length;
+  if (n === 0) return '';
+  if (n === 1) return `M ${points[0].x} ${points[0].y}`;
+  if (n === 2) {
+    const [p0, p1] = points;
+    const dx = (p1.x - p0.x) / 3;
+    return `M ${p0.x} ${p0.y} C ${p0.x + dx} ${p0.y}, ${p1.x - dx} ${p1.y}, ${p1.x} ${p1.y}`;
+  }
+
+  const m = new Array(n - 1);
+  for (let i = 0; i < n - 1; i++) {
+    const dx = points[i + 1].x - points[i].x;
+    m[i] = dx !== 0 ? (points[i + 1].y - points[i].y) / dx : 0;
+  }
+
+  const t = new Array(n);
+  t[0] = m[0];
+  t[n - 1] = m[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (m[i - 1] * m[i] <= 0) {
+      t[i] = 0;
+    } else {
+      t[i] = (m[i - 1] + m[i]) / 2;
+    }
+  }
+
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) {
+      t[i] = 0;
+      t[i + 1] = 0;
+    } else {
+      const a = t[i] / m[i];
+      const b = t[i + 1] / m[i];
+      const h = Math.hypot(a, b);
+      if (h > 3) {
+        const s = 3 / h;
+        t[i] = s * a * m[i];
+        t[i + 1] = s * b * m[i];
+      }
+    }
+  }
+
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 0; i < n - 1; i++) {
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const dx = (p2.x - p1.x) / 3;
+    const cp1x = p1.x + dx;
+    const cp1y = clampY(p1.y + dx * t[i]);
+    const cp2x = p2.x - dx;
+    const cp2y = clampY(p2.y - dx * t[i + 1]);
+    d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+  }
+  return d;
+}
+
+/**
+ * Smooth Cubic-Bezier Spline Area Chart with integrated KPI summary header.
  */
 export function TimeSeriesDotChart({
   title = 'Tiempos de atención',
@@ -338,6 +606,7 @@ export function TimeSeriesDotChart({
   tickets = [],
   emptyMessage = 'Sin tickets con fechas registradas para graficar',
   defaultGranularity = 'week',
+  embedded = false,
 }) {
   const gradPrefix = useId().replace(/:/g, '');
   const [granularity, setGranularity] = useState(defaultGranularity === 'month' ? 'month' : 'week');
@@ -359,6 +628,28 @@ export function TimeSeriesDotChart({
     [activeSeries]
   );
 
+  // Overall weighted averages across periods for the inline KPI summary strip
+  const summaryAverages = useMemo(() => {
+    let totalCount = 0;
+    let respSum = 0;
+    let procSum = 0;
+    let totalSum = 0;
+    for (const b of buckets) {
+      const c = Number(b.count) || 0;
+      totalCount += c;
+      respSum += (Number(b.respuestaAvg) || 0) * c;
+      procSum += (Number(b.procesoAvg) || 0) * c;
+      totalSum += (Number(b.finalizadosAvg) || 0) * c;
+    }
+    if (!totalCount) return null;
+    return {
+      respuesta: Math.round(respSum / totalCount),
+      proceso: Math.round(procSum / totalCount),
+      ciclo: Math.round(totalSum / totalCount),
+      totalCount,
+    };
+  }, [buckets]);
+
   const toggleSeries = (key) => {
     setActiveSeries((prev) => {
       const enabledCount = Object.values(prev).filter(Boolean).length;
@@ -372,8 +663,8 @@ export function TimeSeriesDotChart({
   };
 
   const width = 720;
-  const height = 250;
-  const pad = { left: 58, right: 20, top: 18, bottom: 38 };
+  const height = 225;
+  const pad = { left: 56, right: 20, top: 16, bottom: 34 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -414,90 +705,120 @@ export function TimeSeriesDotChart({
   const hoveredBucket = hoveredIdx !== null ? buckets[hoveredIdx] || null : null;
   const colWidth = buckets.length > 1 ? plotW / (buckets.length - 1) : plotW;
 
+  const wrapperClass = embedded
+    ? 'flex h-full flex-col justify-between gap-4'
+    : 'dash-card flex h-full flex-col justify-between gap-4 rounded-md border border-stone-200/90 bg-white p-6 dark:border-neutral-800 dark:bg-[#141416]';
+
   return (
-    <div className="dash-card flex flex-col gap-4 rounded-xl border border-stone-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416]">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          {title && <h3 className="text-sm font-semibold text-stone-950 dark:text-white">{title}</h3>}
-          {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
-        </div>
+    <div className={wrapperClass}>
+      <div className="space-y-4">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            {title && <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">{title}</h3>}
+            {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
+          </div>
 
-        <div
-          className="inline-flex items-center self-start rounded-lg border border-stone-200 bg-stone-50 p-0.5 dark:border-neutral-800 dark:bg-neutral-900 sm:self-auto"
-          role="group"
-          aria-label="Agrupación temporal"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setGranularity('week');
-              setHoveredIdx(null);
-            }}
-            aria-pressed={granularity === 'week'}
-            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
-              granularity === 'week'
-                ? 'bg-stone-950 text-[#FEC926] shadow-xs dark:bg-[#FEC926] dark:text-neutral-950'
-                : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
-            }`}
+          <div
+            className="inline-flex items-center self-start rounded-md border border-stone-200 bg-stone-50 p-0.5 dark:border-neutral-800 dark:bg-neutral-900 sm:self-auto"
+            role="group"
+            aria-label="Agrupación temporal"
           >
-            Semana
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setGranularity('month');
-              setHoveredIdx(null);
-            }}
-            aria-pressed={granularity === 'month'}
-            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
-              granularity === 'month'
-                ? 'bg-stone-950 text-[#FEC926] shadow-xs dark:bg-[#FEC926] dark:text-neutral-950'
-                : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
-            }`}
-          >
-            Mes
-          </button>
-        </div>
-      </div>
-
-      {/* Controles de series */}
-      <div className="flex flex-wrap items-center gap-4 border-b border-stone-100 pb-3 dark:border-neutral-800/80" role="group" aria-label="Etapas visibles">
-        {TIMESERIES_SERIES.map((s) => {
-          const isOn = activeSeries[s.key];
-          return (
             <button
-              key={s.key}
               type="button"
-              onClick={() => toggleSeries(s.key)}
-              aria-pressed={isOn}
-              className={`inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition-opacity outline-none ${
-                isOn
-                  ? 'text-stone-800 dark:text-neutral-200'
-                  : 'text-stone-400 opacity-40 hover:opacity-80 dark:text-neutral-500'
+              onClick={() => {
+                setGranularity('week');
+                setHoveredIdx(null);
+              }}
+              aria-pressed={granularity === 'week'}
+              className={`cursor-pointer rounded-[4px] px-3 py-1 text-xs font-semibold transition-colors ${
+                granularity === 'week'
+                  ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                  : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
               }`}
             >
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
-                style={{ backgroundColor: s.color }}
-                aria-hidden="true"
-              />
-              <span>{s.label}</span>
+              Semana
             </button>
-          );
-        })}
-        {visibleSeries.length < TIMESERIES_SERIES.length && (
-          <button
-            type="button"
-            onClick={showAllSeries}
-            className="cursor-pointer text-xs font-medium text-stone-600 underline hover:text-stone-950 dark:text-[#FEC926]"
-          >
-            Todas
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setGranularity('month');
+                setHoveredIdx(null);
+              }}
+              aria-pressed={granularity === 'month'}
+              className={`cursor-pointer rounded-[4px] px-3 py-1 text-xs font-semibold transition-colors ${
+                granularity === 'month'
+                  ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                  : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
+              }`}
+            >
+              Mes
+            </button>
+          </div>
+        </div>
+
+        {/* Inline average KPI summary strip (clean hairline dividers, no nested box) */}
+        {summaryAverages && (
+          <div className="grid grid-cols-3 divide-x divide-stone-200/80 border-y border-stone-100 py-3 dark:divide-neutral-800 dark:border-neutral-800/80">
+            <div className="pr-3">
+              <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">Asignación prom.</span>
+              <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-stone-950 dark:text-white">
+                {formatDurationMinutes(summaryAverages.respuesta)}
+              </p>
+            </div>
+            <div className="px-3">
+              <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">Atención prom.</span>
+              <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-blue-700 dark:text-blue-400">
+                {formatDurationMinutes(summaryAverages.proceso)}
+              </p>
+            </div>
+            <div className="pl-3">
+              <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">Ciclo total prom.</span>
+              <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {formatDurationMinutes(summaryAverages.ciclo)}
+              </p>
+            </div>
+          </div>
         )}
+
+        {/* Controles de series */}
+        <div className="flex flex-wrap items-center gap-4" role="group" aria-label="Etapas visibles">
+          {TIMESERIES_SERIES.map((s) => {
+            const isOn = activeSeries[s.key];
+            return (
+              <button
+                key={s.key}
+                type="button"
+                onClick={() => toggleSeries(s.key)}
+                aria-pressed={isOn}
+                className={`inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition-opacity outline-none ${
+                  isOn
+                    ? 'text-stone-800 dark:text-neutral-200'
+                    : 'text-stone-400 opacity-35 hover:opacity-80 dark:text-neutral-500'
+                }`}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: s.color }}
+                  aria-hidden="true"
+                />
+                <span>{s.label}</span>
+              </button>
+            );
+          })}
+          {visibleSeries.length < TIMESERIES_SERIES.length && (
+            <button
+              type="button"
+              onClick={showAllSeries}
+              className="cursor-pointer text-xs font-medium text-stone-600 underline hover:text-stone-950 dark:text-[#FEC926]"
+            >
+              Todas
+            </button>
+          )}
+        </div>
       </div>
 
       {buckets.length === 0 ? (
-        <div className="my-auto rounded-lg border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
+        <div className="my-auto rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
           {emptyMessage}
         </div>
       ) : (
@@ -513,7 +834,7 @@ export function TimeSeriesDotChart({
             <defs>
               {TIMESERIES_SERIES.map((s) => (
                 <linearGradient key={s.key} id={`${gradPrefix}-area-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={s.color} stopOpacity="0.18" />
+                  <stop offset="0%" stopColor={s.color} stopOpacity="0.22" />
                   <stop offset="100%" stopColor={s.color} stopOpacity="0" />
                 </linearGradient>
               ))}
@@ -528,8 +849,8 @@ export function TimeSeriesDotChart({
                     y1={y}
                     x2={width - pad.right}
                     y2={y}
-                    className={tick === 0 ? 'stroke-stone-300 dark:stroke-neutral-700' : 'stroke-stone-200 dark:stroke-neutral-800'}
-                    strokeDasharray={tick === 0 ? undefined : '3 3'}
+                    className={tick === 0 ? 'stroke-stone-300 dark:stroke-neutral-700' : 'stroke-stone-200/80 dark:stroke-neutral-800'}
+                    strokeDasharray={tick === 0 ? undefined : '3 4'}
                     strokeWidth="1"
                   />
                   <text
@@ -544,16 +865,17 @@ export function TimeSeriesDotChart({
               );
             })}
 
-            {/* Translucent area fills under curves */}
+            {/* Translucent curved spline area fills */}
             {buckets.length >= 2 && visibleSeries.map((s) => {
-              const linePts = buckets.map((b, i) => `${getX(i)},${getY(Number(b[s.field]) || 0)}`);
-              const areaPath = `M ${getX(0)},${baselineY} L ${linePts.join(' L ')} L ${getX(buckets.length - 1)},${baselineY} Z`;
+              const pts = buckets.map((b, i) => ({ x: getX(i), y: getY(Number(b[s.field]) || 0) }));
+              const spline = buildSmoothSplinePath(pts, pad.top, baselineY);
+              const areaPath = `${spline} L ${pts[pts.length - 1].x} ${baselineY} L ${pts[0].x} ${baselineY} Z`;
               return (
                 <path
                   key={`area-${s.key}`}
                   d={areaPath}
                   fill={`url(#${gradPrefix}-area-${s.key})`}
-                  opacity={s.key === 'finalizados' || s.key === 'proceso' ? 0.9 : 0.45}
+                  opacity={s.key === 'finalizados' || s.key === 'proceso' ? 0.95 : 0.45}
                 />
               );
             })}
@@ -570,20 +892,19 @@ export function TimeSeriesDotChart({
               />
             )}
 
-            {visibleSeries.map((s) => {
-              if (buckets.length < 2) return null;
-              const points = buckets
-                .map((b, i) => `${getX(i)},${getY(Number(b[s.field]) || 0)}`)
-                .join(' ');
+            {/* Smooth cubic Bezier spline curves */}
+            {buckets.length >= 2 && visibleSeries.map((s) => {
+              const pts = buckets.map((b, i) => ({ x: getX(i), y: getY(Number(b[s.field]) || 0) }));
+              const spline = buildSmoothSplinePath(pts, pad.top, baselineY);
               return (
-                <polyline
+                <path
                   key={`line-${s.key}`}
                   fill="none"
                   stroke={s.color}
-                  strokeWidth="2.25"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  points={points}
+                  d={spline}
                   opacity={hoveredIdx !== null ? 0.9 : 1}
                 />
               );
@@ -613,9 +934,10 @@ export function TimeSeriesDotChart({
                       cx={cx}
                       cy={cy}
                       r={isHovered ? 5.5 : isPeak ? 4.5 : 3.5}
-                      fill={isPeak || isHovered ? s.color : '#ffffff'}
+                      fill={isPeak || isHovered ? s.color : undefined}
+                      className={isPeak || isHovered ? undefined : 'fill-white dark:fill-[#131316]'}
                       stroke={s.color}
-                      strokeWidth="2"
+                      strokeWidth="2.2"
                       style={{ transition: 'r 140ms ease' }}
                     />
                   </g>
@@ -630,7 +952,7 @@ export function TimeSeriesDotChart({
                 <text
                   key={`xlabel-${b.key}`}
                   x={x}
-                  y={height - 10}
+                  y={height - 8}
                   textAnchor="middle"
                   className={`text-[10px] font-medium ${
                     isHovered
@@ -669,7 +991,7 @@ export function TimeSeriesDotChart({
 
           {hoveredBucket && (
             <div
-              className="pointer-events-none z-10 mt-2 min-w-[205px] rounded-lg border border-neutral-800 bg-[#111112]/95 px-3.5 py-2.5 text-xs text-white shadow-xl backdrop-blur-sm sm:absolute sm:top-2 sm:mt-0"
+              className="pointer-events-none z-10 mt-2 min-w-[210px] rounded-lg border border-neutral-800 bg-[#111112] px-3.5 py-2.5 text-xs text-white shadow-md sm:absolute sm:top-2 sm:mt-0"
               style={{
                 left:
                   hoveredIdx !== null && buckets.length > 1
