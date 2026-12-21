@@ -443,7 +443,9 @@ export default function HelpdeskBoard({
 
   async function associate() {
     await run(async () => {
-      await action('equipo', noEquipment ? { no_aplica: true, motivo: 'No requiere equipo físico' } : { qr, justificacion: justification });
+      const updated = await action('equipo', noEquipment ? { no_aplica: true, motivo: 'No requiere equipo físico' } : { qr, justificacion: justification });
+      setTicket(await api(`/tickets/${updated.id}`));
+      setQr('');
       setNotice('Asociación registrada. La asignación del inventario se conserva.');
     });
   }
@@ -1226,7 +1228,7 @@ export default function HelpdeskBoard({
 
                     <p className="break-words text-sm text-stone-600 dark:text-neutral-300">
                       {ticket.equipo_id
-                        ? `Equipo vinculado: #${ticket.equipo_id} · QR ${ticket.equipo_qr || 'pendiente de escanear'}`
+                        ? `Inventario: ${ticket.equipo_detalle?.hostname || 'Sin dato'} · Marca: ${ticket.equipo_detalle?.marca || 'Sin dato'} · Modelo: ${ticket.equipo_detalle?.modelo || 'Sin dato'} · Serie: ${ticket.equipo_detalle?.serial || 'Sin dato'}`
                         : ticket.sin_equipo_motivo
                           ? `No aplica equipo: ${ticket.sin_equipo_motivo}`
                           : 'Pendiente de asociar equipo o indicar que no aplica.'}
@@ -1363,44 +1365,46 @@ export default function HelpdeskBoard({
                         </label>
                       </div>
 
-                      <div className="ticket-form-asym">
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                      <div className="ticket-form-asym items-stretch">
+                        <label className="flex flex-col text-sm font-medium text-stone-700 dark:text-neutral-300">
                           Observaciones
                           <textarea
                             maxLength={12000}
-                            rows={2}
-                            className={`${field} mt-1.5 resize-y`}
+                            rows={4}
+                            className={`${field} mt-1.5 flex-1 min-h-[112px] resize-y`}
                             value={closure.observaciones}
                             onChange={e => setClosure(c => ({ ...c, observaciones: e.target.value }))}
                           />
                         </label>
 
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
-                          Nombre del Proyecto
-                          <select
-                            required
-                            className={`${field} mt-1.5`}
-                            value={projectName}
-                            onChange={e => {
-                              setProjectName(e.target.value);
-                              try {
-                                localStorage.setItem(projectStorageKey, e.target.value);
-                              } catch {
-                                // Ignorar almacenamiento bloqueado.
-                              }
-                            }}
-                          >
-                            <option>Base Peru</option>
-                            <option>Base YL</option>
-                          </select>
-                        </label>
-                        <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
-                          Empresa del documento
-                          <select required className={`${field} mt-1.5`} value={documentCompany} onChange={e => { setDocumentCompany(e.target.value); try { localStorage.setItem(companyStorageKey, e.target.value); } catch {} }}>
-                            <option value="ITZAMNA">Itzamná</option>
-                            <option value="MCCLICK">McClick</option>
-                          </select>
-                        </label>
+                        <div className="flex flex-col gap-3.5">
+                          <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                            Nombre del Proyecto
+                            <select
+                              required
+                              className={`${field} mt-1.5`}
+                              value={projectName}
+                              onChange={e => {
+                                setProjectName(e.target.value);
+                                try {
+                                  localStorage.setItem(projectStorageKey, e.target.value);
+                                } catch {
+                                  // Ignorar almacenamiento bloqueado.
+                                }
+                              }}
+                            >
+                              <option>Base Peru</option>
+                              <option>Base YL</option>
+                            </select>
+                          </label>
+                          <label className="block text-sm font-medium text-stone-700 dark:text-neutral-300">
+                            Empresa del documento
+                            <select required className={`${field} mt-1.5`} value={documentCompany} onChange={e => { setDocumentCompany(e.target.value); try { localStorage.setItem(companyStorageKey, e.target.value); } catch {} }}>
+                              <option value="ITZAMNA">Itzamná</option>
+                              <option value="MCCLICK">McClick</option>
+                            </select>
+                          </label>
+                        </div>
                       </div>
 
                       <div className="space-y-3">
@@ -1963,7 +1967,9 @@ export default function HelpdeskBoard({
         onClose={() => setScanner(false)}
         rawPayload
         onScanSuccess={value => {
-          setQr(String(value));
+          const raw = String(value).trim();
+          const match = raw.match(/^https?:\/\/[^/]+\/scan\/(\d+)\/?(?:[?#].*)?$/i);
+          setQr(match ? match[1] : raw);
           setScanner(false);
         }}
       />

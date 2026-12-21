@@ -133,6 +133,9 @@ async function detail(user, id, db = pool) {
   const { cliente_token_hash, ...ticket } = t;
   ticket.eventos = (await db.query('SELECT id,tipo,actor_nombre,datos,created_at FROM ticket_eventos WHERE ticket_id=$1 ORDER BY id', [id])).rows;
   ticket.tiene_pdf = (await db.query('SELECT ticket_id FROM reportes_tickets WHERE ticket_id=$1', [id])).rowCount > 0;
+  ticket.equipo_detalle = ticket.equipo_id ? (await db.query(
+    'SELECT id, hostname, serial, marca, modelo FROM equipos WHERE id=$1', [ticket.equipo_id]
+  )).rows[0] || null : null;
   return ticket;
 }
 async function assign(user, id, targetId, reason, dbPool = pool) {
