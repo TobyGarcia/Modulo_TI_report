@@ -596,13 +596,15 @@ router.get('/stats/resumen', authenticateToken, authorizeRoles('admin', 'supervi
     const statsQuery = `
       SELECT
         COUNT(*) as total,
+        COUNT(*) FILTER (WHERE estado = 'nuevo') as nuevos,
         COUNT(*) FILTER (WHERE estado = 'abierto') as abiertos,
         COUNT(*) FILTER (WHERE estado = 'asignado') as asignados,
         COUNT(*) FILTER (WHERE estado = 'en_proceso') as en_proceso,
         COUNT(*) FILTER (WHERE estado = 'resuelto') as resueltos,
         COUNT(*) FILTER (WHERE estado = 'cerrado') as cerrados,
         COUNT(*) FILTER (WHERE estado = 'rechazado') as rechazados,
-        COUNT(*) FILTER (WHERE prioridad IN ('critica','urgente') AND estado NOT IN ('resuelto', 'cerrado', 'rechazado')) as criticos_pendientes,
+        COUNT(*) FILTER (WHERE estado NOT IN ('cerrado', 'rechazado', 'cancelado')) as activos,
+        COUNT(*) FILTER (WHERE prioridad IN ('critica','urgente') AND estado NOT IN ('resuelto', 'cerrado', 'rechazado', 'cancelado')) as criticos_pendientes,
         ROUND(AVG(calificacion_servicio) FILTER (WHERE calificacion_servicio IS NOT NULL), 1) as promedio_satisfaccion
       FROM tickets_mantenimiento;
     `;

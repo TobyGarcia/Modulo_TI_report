@@ -55,13 +55,14 @@ export function computeTicketIndividualStats(ticket) {
     return businessMinutes(from, to) ?? 0;
   };
 
-  const responseMinutes = measured(ticket.created_at, ticket.fecha_abierto);
+  const openedAt = ticket.fecha_abierto || ticket.fecha_asignado || null;
+  const responseMinutes = measured(ticket.created_at, openedAt);
   const analysisMinutes = measured(
-    ticket.fecha_abierto || ticket.created_at,
+    openedAt || ticket.created_at,
     ticket.fecha_inicio_atencion
   );
   const executionMinutes = measured(
-    ticket.fecha_inicio_atencion || ticket.fecha_abierto || ticket.created_at,
+    ticket.fecha_inicio_atencion || openedAt || ticket.created_at,
     ticket.fecha_resolucion
   );
   const totalBusinessMinutes = responseMinutes + analysisMinutes + executionMinutes;
@@ -175,12 +176,25 @@ export function aggregateClosedByTechnician(closedTickets = []) {
 }
 
 /**
- * Aggregates closed tickets by failure category.
+ * Aggregates v2 Mesa de Ayuda flow states cleanly (Recibidos, Asignados, En proceso, Finalizados).
+ */
+export function aggregateMesaFlowStates(mesaResumen = null) {
+  if (!mesaResumen) return [];
+  return [
+    { key: 'recibidos', label: 'Recibidos', value: Number(mesaResumen.recibidos) || 0, color: '#FEC926' },
+    { key: 'asignados', label: 'Asignados', value: Number(mesaResumen.asignados) || 0, color: '#78716C' },
+    { key: 'en_proceso', label: 'En proceso', value: Number(mesaResumen.en_proceso) || 0, color: '#2563EB' },
+    { key: 'finalizados', label: 'Finalizados', value: Number(mesaResumen.finalizados) || 0, color: '#059669' },
+  ];
+}
+
+/**
+ * Aggregates closed tickets by failure category or v2 motive group.
  */
 export function aggregateClosedByCategory(closedTickets = []) {
   const map = new Map();
   for (const ticket of closedTickets) {
-    const category = (ticket.categoria_falla || '').trim() || 'General';
+    const category = (ticket.motivo_grupo || ticket.categoria_falla || ticket.motivo_opcion || '').trim() || 'General';
     map.set(category, (map.get(category) || 0) + 1);
   }
   return Array.from(map.entries())

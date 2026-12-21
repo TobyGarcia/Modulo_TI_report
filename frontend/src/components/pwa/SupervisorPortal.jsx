@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ShieldCheck, CheckCircle, Clock, AlertTriangle, UserCheck,
   Calendar, CheckSquare, XCircle, ChevronRight, Search,
-  LogOut, Star, BarChart3, Filter, X, Inbox, QrCode, BellRing
+  LogOut, Star, BarChart3, Filter, X, Inbox, QrCode, BellRing, ArrowRight
 } from 'lucide-react';
+import TechAuthStage from '../auth/TechAuthStage';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
 import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
@@ -329,61 +330,56 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   // 1. Login de Supervisor si no está autenticado
   if (!token) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl space-y-4 border border-amber-600/30">
-          <div className="text-center space-y-2">
-            <div className="w-12 h-12 bg-amber-800 text-white rounded-2xl flex items-center justify-center mx-auto shadow-md">
-              <ShieldCheck className="w-7 h-7" />
+      <TechAuthStage title="Supervisión TI" headingId="supervisor-login-heading">
+        <form onSubmit={handleLogin} aria-labelledby="supervisor-login-heading" className="space-y-4">
+          {loginError && (
+            <div role="alert" className="rounded-md border border-red-500/30 bg-red-950/40 px-3 py-2.5 text-xs font-medium text-red-300">
+              {loginError}
             </div>
-            <h2 className="text-lg font-black text-slate-900">Portal Supervisión TI</h2>
-            <p className="text-xs text-slate-500">Aprobación, asignación de tareas y agenda de mantenimiento</p>
+          )}
+
+          <div>
+            <label htmlFor="supervisor-username" className="mb-1.5 block text-xs font-medium text-neutral-300">
+              Usuario
+            </label>
+            <input
+              id="supervisor-username"
+              type="text"
+              required
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Tu usuario"
+              className="min-h-[44px] w-full rounded-md border border-white/[0.12] bg-[#18181c] px-3 py-2 text-base text-white outline-none transition-colors placeholder:text-neutral-500 focus:border-[#FEC926] sm:text-sm"
+            />
           </div>
 
-          <form onSubmit={handleLogin} className="space-y-3">
-            {loginError && (
-              <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl font-medium">
-                {loginError}
-              </div>
-            )}
+          <div>
+            <label htmlFor="supervisor-password" className="mb-1.5 block text-xs font-medium text-neutral-300">
+              Contraseña
+            </label>
+            <input
+              id="supervisor-password"
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="min-h-[44px] w-full rounded-md border border-white/[0.12] bg-[#18181c] px-3 py-2 text-base text-white outline-none transition-colors placeholder:text-neutral-500 focus:border-[#FEC926] sm:text-sm"
+            />
+          </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Usuario Supervisor
-              </label>
-              <input
-                type="text"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="ej. supervisor"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-amber-600 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Contraseña
-              </label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-amber-600 outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full py-2.5 bg-amber-800 hover:bg-amber-800 text-white font-extrabold rounded-xl text-xs shadow-md transition"
-            >
-              {loginLoading ? 'Ingresando...' : 'Iniciar Sesión Supervisor'}
-            </button>
-          </form>
-        </div>
-      </div>
+          <button
+            type="submit"
+            disabled={loginLoading}
+            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[#FEC926] px-4 py-2.5 text-sm font-semibold text-neutral-950 transition-colors hover:bg-[#f5bf18] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span>{loginLoading ? 'Ingresando…' : 'Ingresar'}</span>
+            {!loginLoading && <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
+          </button>
+        </form>
+      </TechAuthStage>
     );
   }
 
