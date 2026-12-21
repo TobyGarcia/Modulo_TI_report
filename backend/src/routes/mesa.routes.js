@@ -10,6 +10,7 @@ const router = express.Router();
 router.use(authenticateToken, authorizeRoles('cliente','tecnico','supervisor','admin'));
 const staff = authorizeRoles('admin','supervisor','tecnico');
 function notifyTicketEmail(ticket, event, pdf = null) {
+  if (!['ticket_recibido', 'ticket_en_proceso', 'ticket_finalizado'].includes(event)) return;
   if (!ticket?.solicitante_email) return;
   const folio = String(ticket.folio || `#${ticket.id}`);
   const safeFolio = folio.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -62,7 +63,7 @@ router.post('/tickets', createRateLimiter({ windowMs: 60000, max: 30, keyGenerat
   res.status(result.repetido ? 200 : 201).json(result);
 }));
 router.get('/tickets/:id', wrap(async (req,res) => res.json(await flow.detail(req.user, req.params.id))));
-router.post('/tickets/:id/asignar', staff, wrap(async (req,res) => { const ticket = await flow.assign(req.user,req.params.id,req.body.responsable_id,req.body.motivo); notifyTicketEmail(ticket, 'ticket_asignado'); res.json(ticket); }));
+router.post('/tickets/:id/asignar', staff, wrap(async (req,res) => { const ticket = await flow.assign(req.user,req.params.id,req.body.responsable_id,req.body.motivo); res.json(ticket); }));
 router.post('/tickets/:id/iniciar', staff, wrap(async (req,res) => { const ticket = await flow.startAttention(req.user,req.params.id); notifyTicketEmail(ticket, 'ticket_en_proceso'); res.json(ticket); }));
 router.post('/tickets/:id/equipo', staff, wrap(async (req,res) => res.json(await flow.associate(req.user,req.params.id,req.body))));
 router.post('/tickets/:id/cerrar', staff, wrap(async (req,res) => { const result = await flow.closeTicket(req.user,req.params.id,req.body); if (!result.repetido) { let pdf = null; if (result.documento_estado === 'listo') { try { pdf = await flow.buildDocument(result.ticket.id); } catch (error) { console.warn('No se pudo adjuntar el PDF:', error.message); } } notifyTicketEmail(result.ticket, 'ticket_finalizado', pdf); } res.json(result); }));

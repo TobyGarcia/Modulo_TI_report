@@ -11,10 +11,12 @@ test('notificaciones de tickets escapan contenido e incluyen PDF solo cuando exi
   notifyTicketEmail(ticket, 'ticket_en_proceso');
   notifyTicketEmail(ticket, 'ticket_finalizado', Buffer.from('PDF'));
   notifyTicketEmail(ticket, 'ticket_finalizado');
+  notifyTicketEmail(ticket, 'ticket_asignado');
   assert.deepEqual(sent.map(item => item.evento), ['ticket_recibido','ticket_en_proceso','ticket_finalizado','ticket_finalizado']);
   assert.match(sent[0].htmlContent, /&lt;img/);
   assert.doesNotMatch(sent[0].htmlContent, /<script>/);
   assert.equal(sent[2].attachments[0].contentBase64, Buffer.from('PDF').toString('base64'));
   assert.equal(sent[3].attachments.length, 0);
   assert.doesNotMatch(sent[3].htmlContent, /Adjuntamos/);
+  assert.equal(sent.length, 4);
 });
