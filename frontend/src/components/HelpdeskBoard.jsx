@@ -1539,12 +1539,12 @@ export default function HelpdeskBoard({
                     <p className="text-sm text-stone-500">Este registro histórico no tiene PDF guardado. Su historial se conserva.</p>
                   )}
 
-                  {participant && ticket.calificacion_servicio ? (
+                  {!isStaff && participant && ticket.calificacion_servicio ? (
                     <p className="border-l-2 border-emerald-500 pl-3.5 text-sm text-stone-700 dark:text-neutral-300">
                       Calificación registrada: {ratingLabel(ticket.calificacion_servicio)?.face}{' '}
                       <b>{ratingLabel(ticket.calificacion_servicio)?.label}</b>. Ya no puede modificarse.
                     </p>
-                  ) : participant ? (
+                  ) : !isStaff && participant ? (
                     <div className="space-y-3 border-t border-stone-200 pt-4 dark:border-neutral-800">
                       <RatingFaces value={rating} onChange={setRating} legend="Encuesta de satisfacción opcional" />
                       <div className="flex flex-wrap items-center gap-3">

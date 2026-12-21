@@ -2,17 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { aggregateTicketTimeseries, formatDurationMinutes } from '../../utils/ticketStats';
 
 const DEFAULT_PALETTE = [
-  '#000000',
+  '#141416',
   '#FEC926',
-  '#10B981',
-  '#8A6500',
-  '#5C5C58',
-  '#E5B217',
-  '#262626',
+  '#2563EB',
+  '#059669',
+  '#78716C',
+  '#B45309',
+  '#DC2626',
 ];
 
 /**
- * Accessible SVG Donut Chart with interactive legend.
+ * Accessible SVG Donut Chart with interactive legend (ITZ Swiss-editorial).
  */
 export function DonutChart({
   title,
@@ -22,6 +22,7 @@ export function DonutChart({
   centerValue,
   emptyMessage = 'Sin datos disponibles',
   ariaLabel,
+  embedded = false,
 }) {
   const [activeKey, setActiveKey] = useState(null);
   const items = data.filter((d) => (Number(d.value) || 0) > 0);
@@ -52,25 +53,29 @@ export function DonutChart({
   const displayValue = activeSegment ? activeSegment.value : (centerValue ?? total);
   const displayLabel = activeSegment ? activeSegment.label : centerLabel;
 
+  const wrapperClass = embedded
+    ? 'flex flex-col justify-between gap-4'
+    : 'rounded-lg border border-stone-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416] flex flex-col justify-between gap-4';
+
   return (
-    <div className="itz-card p-5 flex flex-col justify-between gap-4">
+    <div className={wrapperClass}>
       {(title || subtitle) && (
         <div>
-          {title && <h3 className="text-sm font-extrabold text-black itz-title-rule">{title}</h3>}
-          {subtitle && <p className="text-xs text-neutral-500 mt-1.5">{subtitle}</p>}
+          {title && <h3 className="text-sm font-semibold text-stone-950 dark:text-white">{title}</h3>}
+          {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
         </div>
       )}
 
       {total === 0 ? (
-        <div className="py-10 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+        <div className="rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
           {emptyMessage}
         </div>
       ) : (
-        <div className="flex flex-col sm:flex-row items-center gap-6">
-          <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
+        <div className="flex flex-col items-center gap-5 sm:flex-row">
+          <div className="relative flex h-36 w-36 shrink-0 items-center justify-center">
             <svg
               viewBox="0 0 160 160"
-              className="w-full h-full -rotate-90"
+              className="h-full w-full -rotate-90"
               role="img"
               aria-label={ariaLabel || title || 'Gráfica de distribución'}
             >
@@ -80,8 +85,8 @@ export function DonutChart({
                 cy="80"
                 r={radius}
                 fill="transparent"
-                stroke="#f1f5f9"
-                strokeWidth="22"
+                className="stroke-stone-100 dark:stroke-neutral-800"
+                strokeWidth="20"
               />
               {segments.map((seg) => {
                 const isActive = activeKey === seg.key;
@@ -94,12 +99,12 @@ export function DonutChart({
                     r={radius}
                     fill="transparent"
                     stroke={seg.color}
-                    strokeWidth={isActive ? 26 : 22}
+                    strokeWidth={isActive ? 24 : 20}
                     strokeDasharray={`${seg.strokeLength} ${circumference}`}
                     strokeDashoffset={seg.dashOffset}
                     strokeLinecap="butt"
                     opacity={isDimmed ? 0.35 : 1}
-                    className="transition-all duration-200 cursor-pointer"
+                    className="cursor-pointer transition-all duration-150"
                     onMouseEnter={() => setActiveKey(seg.key)}
                     onMouseLeave={() => setActiveKey(null)}
                   >
@@ -108,15 +113,17 @@ export function DonutChart({
                 );
               })}
             </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-4">
-              <span className="text-2xl font-black text-slate-900 leading-none">{displayValue}</span>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mt-1 line-clamp-2">
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-4 text-center">
+              <span className="font-mono text-2xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
+                {displayValue}
+              </span>
+              <span className="mt-1 line-clamp-2 text-[10px] font-medium uppercase tracking-wider text-stone-500 dark:text-neutral-400">
                 {displayLabel}
               </span>
             </div>
           </div>
 
-          <ul className="flex-1 w-full space-y-2" aria-label="Leyenda de gráfica">
+          <ul className="w-full flex-1 divide-y divide-stone-100 dark:divide-neutral-800/80" aria-label="Leyenda de gráfica">
             {data.map((item, idx) => {
               const key = item.key ?? item.label ?? idx;
               const value = Number(item.value) || 0;
@@ -132,20 +139,23 @@ export function DonutChart({
                     onMouseLeave={() => setActiveKey(null)}
                     onFocus={() => setActiveKey(key)}
                     onBlur={() => setActiveKey(null)}
-                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition text-left outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926] ${
-                      isActive ? 'bg-[#FFF9E6]' : 'hover:bg-neutral-50'
+                    className={`flex w-full cursor-pointer items-center justify-between gap-2 px-1.5 py-2 text-left text-xs transition-colors outline-none ${
+                      isActive
+                        ? 'bg-stone-50 dark:bg-neutral-800/60'
+                        : 'hover:bg-stone-50/70 dark:hover:bg-neutral-800/40'
                     }`}
                   >
-                    <span className="flex items-center gap-2 min-w-0">
+                    <span className="flex min-w-0 items-center gap-2">
                       <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: color }}
                         aria-hidden="true"
                       />
-                      <span className="font-semibold text-slate-700 truncate">{item.label}</span>
+                      <span className="truncate font-medium text-stone-700 dark:text-neutral-200">{item.label}</span>
                     </span>
-                    <span className="font-mono font-bold text-slate-900 shrink-0">
-                      {value} <span className="text-slate-400 font-normal">({percentage}%)</span>
+                    <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
+                      {value}{' '}
+                      <span className="font-normal text-stone-400 dark:text-neutral-500">({percentage}%)</span>
                     </span>
                   </button>
                 </li>
@@ -159,7 +169,7 @@ export function DonutChart({
 }
 
 /**
- * Accessible Horizontal Bar Chart for breakdowns (technicians, categories, ratings).
+ * Accessible Horizontal Bar Chart for breakdowns (technicians, motives, categories).
  */
 export function HorizontalBarChart({
   title,
@@ -176,39 +186,39 @@ export function HorizontalBarChart({
   const total = visible.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
 
   return (
-    <div className="itz-card p-5 flex flex-col gap-4">
+    <div className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416]">
       {(title || subtitle) && (
         <div>
-          {title && <h3 className="text-sm font-extrabold text-black itz-title-rule">{title}</h3>}
-          {subtitle && <p className="text-xs text-neutral-500 mt-1.5">{subtitle}</p>}
+          {title && <h3 className="text-sm font-semibold text-stone-950 dark:text-white">{title}</h3>}
+          {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
         </div>
       )}
 
       {visible.length === 0 || maxVal === 0 ? (
-        <div className="py-10 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+        <div className="rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
           {emptyMessage}
         </div>
       ) : (
         <div className="space-y-3" role="list" aria-label={title || 'Gráfica de barras'}>
           {visible.map((item, idx) => {
             const value = Number(item.value) || 0;
-            const widthPct = maxVal > 0 ? Math.max(value > 0 ? 6 : 0, Math.round((value / maxVal) * 100)) : 0;
+            const widthPct = maxVal > 0 ? Math.max(value > 0 ? 5 : 0, Math.round((value / maxVal) * 100)) : 0;
             const sharePct = total > 0 ? Math.round((value / total) * 100) : 0;
             const color = item.color || barColor;
 
             return (
-              <div key={item.key ?? item.label ?? idx} role="listitem" className="space-y-1">
+              <div key={item.key ?? item.label ?? idx} role="listitem" className="space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2 text-xs">
-                  <span className="font-bold text-slate-800 truncate">{item.label}</span>
-                  <span className="font-mono font-bold text-slate-900 shrink-0">
+                  <span className="truncate font-medium text-stone-800 dark:text-neutral-200">{item.label}</span>
+                  <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
                     {value}
                     {valueSuffix}{' '}
-                    <span className="text-[11px] font-normal text-slate-400">({sharePct}%)</span>
+                    <span className="font-normal text-stone-400 dark:text-neutral-500">({sharePct}%)</span>
                   </span>
                 </div>
-                <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full overflow-hidden rounded-sm bg-stone-100 dark:bg-neutral-800">
                   <div
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-sm transition-all duration-300"
                     style={{ width: `${widthPct}%`, backgroundColor: color }}
                     role="progressbar"
                     aria-valuenow={value}
@@ -218,7 +228,7 @@ export function HorizontalBarChart({
                   />
                 </div>
                 {renderSubtext && (
-                  <div className="text-[11px] text-slate-500">{renderSubtext(item)}</div>
+                  <div className="text-[11px] text-stone-500 dark:text-neutral-400">{renderSubtext(item)}</div>
                 )}
               </div>
             );
@@ -230,10 +240,10 @@ export function HorizontalBarChart({
 }
 
 const TIMESERIES_SERIES = [
-  { key: 'respuesta', field: 'respuestaAvg', label: 'Respuesta', color: '#FEC926' },
-  { key: 'abiertos', field: 'abiertosAvg', label: 'Abiertos', color: '#D97706' },
-  { key: 'proceso', field: 'procesoAvg', label: 'Proceso', color: '#5C5C58' },
-  { key: 'finalizados', field: 'finalizadosAvg', label: 'Finalizados', color: '#000000' },
+  { key: 'respuesta', field: 'respuestaAvg', label: 'Asignación', color: '#FEC926' },
+  { key: 'abiertos', field: 'abiertosAvg', label: 'Espera', color: '#78716C' },
+  { key: 'proceso', field: 'procesoAvg', label: 'Atención', color: '#2563EB' },
+  { key: 'finalizados', field: 'finalizadosAvg', label: 'Ciclo total', color: '#059669' },
 ];
 
 function computeNiceYMax(rawMax) {
@@ -247,11 +257,11 @@ function computeNiceYMax(rawMax) {
 }
 
 /**
- * Interactive SVG Dot & Peak Line Histogram for ticket lifecycle times by week or month.
+ * Interactive SVG Dot & Peak Line Chart for ticket lifecycle times by week or month.
  */
 export function TimeSeriesDotChart({
-  title = 'Comportamiento de tiempos por etapa',
-  subtitle = 'Promedios y picos de duración laboral en Respuesta, Abiertos, Proceso y Finalizados',
+  title = 'Tiempos de atención',
+  subtitle = '',
   tickets = [],
   emptyMessage = 'Sin tickets con fechas registradas para graficar',
   defaultGranularity = 'week',
@@ -287,10 +297,9 @@ export function TimeSeriesDotChart({
     setActiveSeries({ respuesta: true, abiertos: true, proceso: true, finalizados: true });
   };
 
-  // SVG layout
   const width = 720;
-  const height = 280;
-  const pad = { left: 62, right: 24, top: 24, bottom: 44 };
+  const height = 260;
+  const pad = { left: 60, right: 20, top: 20, bottom: 40 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -314,7 +323,6 @@ export function TimeSeriesDotChart({
   };
   const getY = (val) => pad.top + plotH - (Math.min(Math.max(0, val), yMax) / yMax) * plotH;
 
-  // Identify peak value per active series
   const seriesPeaks = useMemo(() => {
     const peaks = {};
     for (const s of visibleSeries) {
@@ -332,15 +340,15 @@ export function TimeSeriesDotChart({
   const colWidth = buckets.length > 1 ? plotW / (buckets.length - 1) : plotW;
 
   return (
-    <div className="itz-card p-5 flex flex-col gap-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-4 rounded-lg border border-stone-200 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416]">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          {title && <h3 className="text-sm font-extrabold text-black itz-title-rule">{title}</h3>}
-          {subtitle && <p className="text-xs text-neutral-500 mt-1.5">{subtitle}</p>}
+          {title && <h3 className="text-sm font-semibold text-stone-950 dark:text-white">{title}</h3>}
+          {subtitle && <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">{subtitle}</p>}
         </div>
 
         <div
-          className="inline-flex items-center rounded-xl bg-neutral-100 p-1 self-start sm:self-auto"
+          className="inline-flex items-center self-start rounded-md border border-stone-200 bg-stone-50 p-0.5 dark:border-neutral-800 dark:bg-neutral-900 sm:self-auto"
           role="group"
           aria-label="Agrupación temporal"
         >
@@ -351,13 +359,13 @@ export function TimeSeriesDotChart({
               setHoveredIdx(null);
             }}
             aria-pressed={granularity === 'week'}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+            className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors ${
               granularity === 'week'
-                ? 'bg-black text-[#FEC926] shadow-sm'
-                : 'text-neutral-600 hover:text-black'
+                ? 'bg-stone-950 text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
             }`}
           >
-            Por Semana
+            Semana
           </button>
           <button
             type="button"
@@ -366,19 +374,19 @@ export function TimeSeriesDotChart({
               setHoveredIdx(null);
             }}
             aria-pressed={granularity === 'month'}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+            className={`cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors ${
               granularity === 'month'
-                ? 'bg-black text-[#FEC926] shadow-sm'
-                : 'text-neutral-600 hover:text-black'
+                ? 'bg-stone-950 text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                : 'text-stone-600 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
             }`}
           >
-            Por Mes
+            Mes
           </button>
         </div>
       </div>
 
-      {/* Series Legend Pills */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Etapas visibles">
+      {/* Controles de series */}
+      <div className="flex flex-wrap items-center gap-4 border-b border-stone-100 pb-3 dark:border-neutral-800/80" role="group" aria-label="Etapas visibles">
         {TIMESERIES_SERIES.map((s) => {
           const isOn = activeSeries[s.key];
           return (
@@ -387,14 +395,14 @@ export function TimeSeriesDotChart({
               type="button"
               onClick={() => toggleSeries(s.key)}
               aria-pressed={isOn}
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition outline-none focus-visible:ring-2 focus-visible:ring-amber-600 ${
+              className={`inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition-opacity outline-none ${
                 isOn
-                  ? 'bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
-                  : 'bg-white border-slate-200 text-slate-400 opacity-60 hover:opacity-90'
+                  ? 'text-stone-800 dark:text-neutral-200'
+                  : 'text-stone-400 opacity-45 hover:opacity-80 dark:text-neutral-500'
               }`}
             >
               <span
-                className="w-2.5 h-2.5 rounded-full shrink-0"
+                className="h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: s.color }}
                 aria-hidden="true"
               />
@@ -406,28 +414,27 @@ export function TimeSeriesDotChart({
           <button
             type="button"
             onClick={showAllSeries}
-            className="text-[11px] font-bold text-amber-800 hover:text-amber-950 px-2 py-1"
+            className="cursor-pointer text-xs font-medium text-stone-600 underline hover:text-stone-950 dark:text-[#FEC926]"
           >
-            Mostrar todas
+            Todas
           </button>
         )}
       </div>
 
       {buckets.length === 0 ? (
-        <div className="py-10 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+        <div className="rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-10 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
           {emptyMessage}
         </div>
       ) : (
         <div className="relative">
           <svg
             viewBox={`0 0 ${width} ${height}`}
-            className="w-full h-auto overflow-visible select-none"
+            className="h-auto w-full select-none overflow-visible"
             role="img"
             aria-label={`${title} (${granularity === 'week' ? 'Por Semana' : 'Por Mes'})`}
           >
             <title>{title}</title>
 
-            {/* Horizontal gridlines & Y-axis labels */}
             {yTicks.map((tick) => {
               const y = getY(tick);
               return (
@@ -437,15 +444,15 @@ export function TimeSeriesDotChart({
                     y1={y}
                     x2={width - pad.right}
                     y2={y}
-                    stroke={tick === 0 ? '#cbd5e1' : '#e2e8f0'}
-                    strokeDasharray={tick === 0 ? undefined : '4 4'}
+                    className={tick === 0 ? 'stroke-stone-300 dark:stroke-neutral-700' : 'stroke-stone-200 dark:stroke-neutral-800'}
+                    strokeDasharray={tick === 0 ? undefined : '3 3'}
                     strokeWidth="1"
                   />
                   <text
                     x={pad.left - 8}
                     y={y + 4}
                     textAnchor="end"
-                    className="fill-slate-400 text-[10px] font-mono"
+                    className="fill-stone-400 font-mono text-[10px] dark:fill-neutral-500"
                   >
                     {formatDurationMinutes(tick)}
                   </text>
@@ -453,20 +460,18 @@ export function TimeSeriesDotChart({
               );
             })}
 
-            {/* Active hover vertical guide */}
             {hoveredIdx !== null && buckets[hoveredIdx] && (
               <line
                 x1={getX(hoveredIdx)}
                 y1={pad.top}
                 x2={getX(hoveredIdx)}
                 y2={pad.top + plotH}
-                stroke="#94a3b8"
+                className="stroke-stone-400 dark:stroke-neutral-600"
                 strokeDasharray="3 3"
-                strokeWidth="1.5"
+                strokeWidth="1"
               />
             )}
 
-            {/* Series connecting lines */}
             {visibleSeries.map((s) => {
               if (buckets.length < 2) return null;
               const points = buckets
@@ -477,7 +482,7 @@ export function TimeSeriesDotChart({
                   key={`line-${s.key}`}
                   fill="none"
                   stroke={s.color}
-                  strokeWidth="2.5"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   points={points}
@@ -486,7 +491,6 @@ export function TimeSeriesDotChart({
               );
             })}
 
-            {/* Dots & peak markers */}
             {visibleSeries.map((s) => {
               const peakVal = seriesPeaks[s.key] || 0;
               return buckets.map((b, i) => {
@@ -502,7 +506,7 @@ export function TimeSeriesDotChart({
                       <circle
                         cx={cx}
                         cy={cy}
-                        r={isHovered ? 11 : 9}
+                        r={isHovered ? 9 : 7}
                         fill={s.color}
                         fillOpacity="0.16"
                       />
@@ -510,17 +514,16 @@ export function TimeSeriesDotChart({
                     <circle
                       cx={cx}
                       cy={cy}
-                      r={isHovered ? 6 : isPeak ? 5.5 : 4}
+                      r={isHovered ? 5 : isPeak ? 4.5 : 3.5}
                       fill={isPeak || isHovered ? s.color : '#ffffff'}
                       stroke={s.color}
-                      strokeWidth="2.5"
+                      strokeWidth="2"
                     />
                   </g>
                 );
               });
             })}
 
-            {/* X-axis period labels */}
             {buckets.map((b, i) => {
               const x = getX(i);
               const isHovered = hoveredIdx === i;
@@ -528,10 +531,12 @@ export function TimeSeriesDotChart({
                 <text
                   key={`xlabel-${b.key}`}
                   x={x}
-                  y={height - 14}
+                  y={height - 12}
                   textAnchor="middle"
-                  className={`text-[10px] font-semibold ${
-                    isHovered ? 'fill-slate-900 font-bold' : 'fill-slate-500'
+                  className={`text-[10px] font-medium ${
+                    isHovered
+                      ? 'fill-stone-950 font-semibold dark:fill-white'
+                      : 'fill-stone-500 dark:fill-neutral-400'
                   }`}
                 >
                   {b.label}
@@ -539,7 +544,6 @@ export function TimeSeriesDotChart({
               );
             })}
 
-            {/* Interactive hover/focus columns */}
             {buckets.map((b, i) => {
               const x = getX(i);
               const hitW = Math.max(24, colWidth);
@@ -549,7 +553,7 @@ export function TimeSeriesDotChart({
                   x={x - hitW / 2}
                   y={pad.top}
                   width={hitW}
-                  height={plotH + 24}
+                  height={plotH + 20}
                   fill="transparent"
                   className="cursor-pointer outline-none"
                   tabIndex={0}
@@ -564,10 +568,9 @@ export function TimeSeriesDotChart({
             })}
           </svg>
 
-          {/* Interactive Tooltip */}
           {hoveredBucket && (
             <div
-              className="mt-2 sm:mt-0 sm:absolute sm:top-2 z-10 bg-black text-white border border-white/15 rounded-xl px-3.5 py-2.5 shadow-xl text-xs pointer-events-none min-w-[210px]"
+              className="pointer-events-none z-10 mt-2 min-w-[205px] rounded-md border border-neutral-800 bg-[#111112] px-3.5 py-2.5 text-xs text-white shadow-lg sm:absolute sm:top-2 sm:mt-0"
               style={{
                 left:
                   hoveredIdx !== null && buckets.length > 1
@@ -575,30 +578,30 @@ export function TimeSeriesDotChart({
                     : '50%',
               }}
             >
-              <div className="flex items-center justify-between gap-3 pb-1.5 mb-1.5 border-b border-slate-700">
-                <span className="font-black text-white">{hoveredBucket.label}</span>
-                <span className="text-[11px] font-semibold text-slate-300">
+              <div className="mb-1.5 flex items-center justify-between gap-3 border-b border-neutral-800 pb-1.5">
+                <span className="font-semibold text-white">{hoveredBucket.label}</span>
+                <span className="font-mono text-[11px] text-neutral-400">
                   {hoveredBucket.count} {hoveredBucket.count === 1 ? 'ticket' : 'tickets'}
                 </span>
               </div>
               <div className="space-y-1">
                 {visibleSeries.map((s) => (
                   <div key={s.key} className="flex items-center justify-between gap-4">
-                    <span className="flex items-center gap-1.5 text-slate-200">
+                    <span className="flex items-center gap-1.5 text-neutral-300">
                       <span
-                        className="w-2 h-2 rounded-full shrink-0"
+                        className="h-2 w-2 shrink-0 rounded-full"
                         style={{ backgroundColor: s.color }}
                       />
                       {s.label}
                     </span>
-                    <span className="font-mono font-bold text-white">
+                    <span className="font-mono font-semibold text-white">
                       {formatDurationMinutes(hoveredBucket[s.field])}
                     </span>
                   </div>
                 ))}
-                <div className="pt-1 mt-1 border-t border-white/15 flex items-center justify-between gap-4 text-[11px] text-[#FEC926]">
+                <div className="mt-1 flex items-center justify-between gap-4 border-t border-neutral-800 pt-1 text-[11px] text-[#FEC926]">
                   <span>Pico máximo</span>
-                  <span className="font-mono font-bold">
+                  <span className="font-mono font-semibold">
                     {formatDurationMinutes(hoveredBucket.peakMaxMinutes)}
                   </span>
                 </div>

@@ -509,14 +509,9 @@ export default function App() {
     if (!isNativeApp) {
       return (
         <TechAuthStage title="Acceso restringido">
-          <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-neutral-400">
-              Este código QR solo puede consultarse desde la aplicación móvil oficial por personal técnico.
-            </p>
-            <div className="flex items-center gap-2 rounded-md border border-[#FEC926]/25 bg-[#FEC926]/10 px-3 py-2.5 text-xs font-medium text-[#FEC926]">
-              <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-              <span>Solo personal técnico autorizado</span>
-            </div>
+          <div className="flex items-center gap-2.5 rounded-md border border-[#FEC926]/25 bg-[#FEC926]/10 px-3.5 py-3 text-xs font-medium text-[#FEC926]">
+            <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Disponible únicamente desde la aplicación móvil de TI.</span>
           </div>
         </TechAuthStage>
       );
