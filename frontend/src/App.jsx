@@ -24,11 +24,19 @@ import QrScannerModal from './components/pwa/QrScannerModal';
 // Assets
 import ItzLogo from './components/ui/ItzLogo';
 import TechAuthStage from './components/auth/TechAuthStage';
+import MicrosoftSignInButton from './components/MicrosoftSignInButton';
 import { Wrench, ShieldCheck, Laptop, Lock, ArrowRight } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useDialog } from './components/ui/DialogProvider';
 import * as microsoftTeams from '@microsoft/teams-js';
-import { OAUTH_CHANNEL_NAME, OAUTH_POPUP_NAME, OAUTH_RESULT_TYPE, tryInitializeTeamsSdk } from './utils/microsoftOAuth';
+import {
+  ANDROID_OAUTH_DEEP_LINK,
+  ANDROID_OAUTH_RETURN_PATH,
+  OAUTH_CHANNEL_NAME,
+  OAUTH_POPUP_NAME,
+  OAUTH_RESULT_TYPE,
+  tryInitializeTeamsSdk,
+} from './utils/microsoftOAuth';
 import {
   getAuthToken,
   getAuthUser,
@@ -313,6 +321,11 @@ export default function App() {
       })
       .then(async (data) => {
         if (await notifyPopupParent({ token: data.token, user: data.user, returnTo: data.returnTo })) {
+          return;
+        }
+        if (data.returnTo === ANDROID_OAUTH_RETURN_PATH) {
+          const encoded = encodeURIComponent(JSON.stringify({ token: data.token, user: data.user }));
+          window.location.replace(`${ANDROID_OAUTH_DEEP_LINK}#payload=${encoded}`);
           return;
         }
         const rawReturn = typeof data.returnTo === 'string' ? data.returnTo : '/';
@@ -603,18 +616,46 @@ export default function App() {
   if (!token) {
     if (isNativeApp && !selectedNativeRole) return (
       <TechAuthStage title="Selecciona tu acceso">
-        <div className="space-y-2.5">
-          {[['admin', 'Administrador'], ['tecnico', 'Técnico'], ['cliente', 'Empleado']].map(([role, label]) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }}
-              className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-md border border-white/[0.12] bg-[#18181c] px-4 py-2.5 text-sm font-medium text-neutral-100 transition-colors hover:border-[#FEC926]/60 hover:bg-white/[0.06] hover:text-white"
-            >
-              <span>{label}</span>
-              <ArrowRight className="h-4 w-4 text-[#FEC926] transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          ))}
+        <div className="space-y-3">
+          <MicrosoftSignInButton
+            forceDark
+            hideDivider
+            label="Ingresar con Microsoft (Tenant ITZ)"
+            onAuthError={setMicrosoftAuthError}
+            onAuthSuccess={(tok, usr) => {
+              if (usr?.role === 'cliente') {
+                try {
+                  localStorage.setItem('cliente_pin_session', JSON.stringify({ token: tok, user: usr }));
+                } catch {}
+                setShowClientPortal(true);
+              } else {
+                handleLoginSuccess(tok, usr);
+              }
+            }}
+          />
+          {microsoftAuthError && (
+            <p role="alert" className="rounded-md border border-red-500/30 bg-red-950/40 px-3 py-2 text-xs font-medium text-red-300">
+              {microsoftAuthError}
+            </p>
+          )}
+          <div className="flex items-center gap-3 py-0.5">
+            <div className="flex-1 border-t border-white/[0.10]" />
+            <span className="text-[11px] font-medium text-neutral-500">o acceso local por rol</span>
+            <div className="flex-1 border-t border-white/[0.10]" />
+          </div>
+          <div className="space-y-2.5">
+            {[['admin', 'Administrador'], ['tecnico', 'Técnico'], ['cliente', 'Empleado']].map(([role, label]) => (
+              <button
+                key={role}
+                type="button"
+                onClick={() => { setSelectedNativeRole(role); if (role === 'cliente') setShowClientPortal(true); else setStaffLoginRole(role); }}
+                className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between rounded-md border border-white/[0.12] bg-[#18181c] px-4 py-2.5 text-sm font-medium text-neutral-100 transition-colors hover:border-[#FEC926]/60 hover:bg-white/[0.06] hover:text-white"
+              >
+                <span>{label}</span>
+                <ArrowRight className="h-4 w-4 text-[#FEC926] transition-transform duration-150 group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
         </div>
       </TechAuthStage>
     );

@@ -27,7 +27,6 @@ export default function MicrosoftSignInButton({
   useEffect(() => () => cleanupRef.current?.(), []);
 
   useEffect(() => {
-    if (isNative) return undefined;
     const controller = new AbortController();
     fetch('/api/auth/microsoft/config', {
       cache: 'no-store',
@@ -37,16 +36,16 @@ export default function MicrosoftSignInButton({
       .then((data) => setEnabled(Boolean(data?.enabled)))
       .catch(() => setEnabled(false));
     return () => controller.abort();
-  }, [isNative]);
+  }, []);
 
-  if (isNative || !enabled) return null;
+  if (!enabled) return null;
 
   const handleClick = () => {
     if (disabled || redirecting) return;
     setRedirecting(true);
     cleanupRef.current?.();
     cleanupRef.current = startMicrosoftLogin({
-      returnTo: sanitizeLocalPath(returnTo),
+      returnTo: isNative ? '/auth/android-callback' : sanitizeLocalPath(returnTo),
       onSuccess: (payload) => {
         setRedirecting(false);
         if (onAuthSuccess) {
