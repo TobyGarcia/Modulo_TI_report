@@ -120,7 +120,10 @@ test('sendViaMicrosoftGraph envía adjuntos PNG inline con isInline=true y conte
         return { ok: true, status: 200, json: async () => ({ access_token: 'tok-m365' }) };
       }
       if (String(url).includes('/sendMail')) {
-        graphPayload = JSON.parse(options.body);
+        const contentType = options.headers?.['content-type'] || options.headers?.['Content-Type'] || '';
+        graphPayload = contentType === 'text/plain'
+          ? Buffer.from(options.body, 'base64').toString('utf8')
+          : JSON.parse(options.body);
         return {
           ok: true,
           status: 202,
@@ -170,26 +173,16 @@ test('sendViaMicrosoftGraph envía adjuntos PNG inline con isInline=true y conte
     });
 
     assert.equal(result.skipped, false);
-    assert.equal(result.messageId, 'req-m365-001');
-    assert.equal(graphPayload.message.body.contentType, 'HTML');
-
-    const inlineParts = graphPayload.message.attachments.filter((a) => a.isInline === true);
-    const pdfParts = graphPayload.message.attachments.filter((a) => !a.isInline);
-    assert.equal(inlineParts.length, 2);
-    assert.deepEqual(
-      inlineParts.map((a) => a.contentId).sort(),
-      ['itz-isologo-amarillo', 'itz-logo-blanco']
-    );
-    for (const part of inlineParts) {
-      assert.equal(part['@odata.type'], '#microsoft.graph.fileAttachment');
-      assert.equal(part.contentType, 'image/png');
-      assert.ok(part.contentBytes.startsWith(PNG_BASE64_PREFIX));
-    }
-
-    assert.equal(pdfParts.length, 1);
-    assert.equal(pdfParts[0].name, 'Reporte-ITZ-20261221-000015.pdf');
-    assert.equal(pdfParts[0].contentType, 'application/pdf');
-    assert.equal(loggedRow[7], 'Reporte-ITZ-20261221-000015.pdf');
+    assert.ok(result.messageId);
+    assert.equal(typeof graphPayload, 'string');
+    assert.match(graphPayload, /Message-ID: </);
+    assert.match(graphPayload, /Content-Type: text\/html; charset=UTF-8/);
+    assert.match(graphPayload, /Content-Disposition: attachment; filename="Reporte-ITZ-20261221-000015\.pdf"/);
+    const htmlB64Match = graphPayload.match(/Content-Type: text\/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n([^\r\n]+)/);
+    assert.ok(htmlB64Match);
+    const decodedHtml = Buffer.from(htmlB64Match[1], 'base64').toString('utf8');
+    assert.match(decodedHtml, new RegExp(`data:image/png;base64,${PNG_BASE64_PREFIX}`));
+    assert.equal(loggedRow[8], 'Reporte-ITZ-20261221-000015.pdf');
   } finally {
     global.fetch = originalFetch;
     pool.query = originalQuery;
