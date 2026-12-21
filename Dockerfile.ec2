@@ -6,6 +6,7 @@ RUN npm ci
 COPY frontend/index.html frontend/vite.config.js frontend/postcss.config.js frontend/tailwind.config.js ./
 COPY frontend/public ./public
 COPY frontend/src ./src
+COPY shared /app/shared
 # El valor vacío evita compilar la URL de la API de Render en el sitio de EC2.
 ENV VITE_API_URL=""
 RUN npm run build
@@ -22,6 +23,7 @@ COPY --from=backend-deps --chown=node:node /app/backend/node_modules ./node_modu
 COPY --chown=node:node backend/package*.json ./
 COPY --chown=node:node backend/src ./src
 COPY --chown=node:node backend/migrations ./migrations
+COPY --chown=node:node shared /app/shared
 COPY --from=frontend-build --chown=node:node /app/frontend/dist /app/frontend/dist
 USER node
 EXPOSE 3000
