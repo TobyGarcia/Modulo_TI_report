@@ -33,7 +33,7 @@ async function syncAccessAccount(client, employee, { username, password, role })
   const existingResult = await client.query('SELECT * FROM usuarios WHERE empleado_id = $1 LIMIT 1', [employee.id]);
   const existing = existingResult.rows[0];
 
-  // Los clientes entran con PIN; la cuenta se crea al asignar el PIN.
+  // Los clientes se provisionan al iniciar sesión con Microsoft Entra.
   if (selectedRole === 'cliente' && !existing) return;
 
   if (!existing && (!username?.trim() || !password)) {
@@ -108,8 +108,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
   try {
     const { q } = req.query;
     let query = `
-      SELECT e.*, account.username, (account.id IS NOT NULL) AS tiene_acceso,
-      EXISTS (SELECT 1 FROM usuarios pu WHERE pu.empleado_id = e.id AND pu.pin_hash IS NOT NULL) AS tiene_pin
+      SELECT e.*, account.username, (account.id IS NOT NULL) AS tiene_acceso
       FROM empleados e
       -- Un empleado puede conservar cuentas históricas mientras se corrige el
       -- padrón. Elegimos una sola cuenta representativa para que el catálogo
@@ -119,7 +118,6 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
         FROM usuarios u
         WHERE u.empleado_id = e.id
         ORDER BY CASE WHEN u.role = e.role THEN 0 ELSE 1 END,
-                 CASE WHEN u.pin_hash IS NOT NULL THEN 0 ELSE 1 END,
                  u.id DESC
         LIMIT 1
       ) account ON TRUE
@@ -143,51 +141,6 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
   } catch (err) {
     console.error('Error al obtener empleados:', err);
     res.status(500).json({ error: 'Error al consultar la lista de empleados' });
-  }
-});
-
-// Genera o renueva el PIN de Mesa de Ayuda directamente desde el personal.
-// La cuenta de cliente interna se crea sólo si el empleado aún no la tiene.
-router.post('/:id/generar-pin', authenticateToken, authorizeRoles('admin'), async (req, res) => {
-  return res.status(410).json({ error: 'La asignación de PIN fue retirada; usa Microsoft Entra.' });
-  try {
-    const employeeId = parseInt(req.params.id, 10);
-    if (!employeeId) return res.status(400).json({ error: 'Empleado inválido' });
-    const protectedReason = await getProtectedEmployeeReason(pool, employeeId, req.user);
-    if (protectedReason) return res.status(403).json({ error: protectedReason });
-
-    const employeeResult = await pool.query(
-      "SELECT id, nombre, email, role FROM empleados WHERE id = $1 AND estado = 'activo'",
-      [employeeId]
-    );
-    if (!employeeResult.rows.length) return res.status(404).json({ error: 'Empleado no encontrado o inactivo' });
-
-    const employee = employeeResult.rows[0];
-    if (employee.role !== 'cliente') return res.status(400).json({ error: 'El PIN sólo aplica a personal con rol Cliente' });
-    const pin = String(crypto.randomInt(0, 10000).toString().padStart(4, '0'));
-    const pinHash = await bcrypt.hash(pin, 10);
-    const existing = await pool.query(
-      "SELECT id FROM usuarios WHERE empleado_id = $1",
-      [employeeId]
-    );
-
-    if (existing.rows.length) {
-      await pool.query(
-        "UPDATE usuarios SET nombre = $1, email = $2, role = 'cliente', pin_hash = $3 WHERE id = $4",
-        [employee.nombre, employee.email || null, pinHash, existing.rows[0].id]
-      );
-    } else {
-      const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
-      await pool.query(`
-        INSERT INTO usuarios (nombre, username, email, password_hash, role, empleado_id, pin_hash)
-        VALUES ($1, $2, $3, $4, 'cliente', $5, $6)
-      `, [employee.nombre, `cliente_${employeeId}`, employee.email || null, passwordHash, employeeId, pinHash]);
-    }
-
-    res.json({ message: 'PIN generado correctamente', pin, employee_id: employeeId });
-  } catch (err) {
-    console.error('Error al generar PIN de empleado:', err);
-    res.status(500).json({ error: 'No fue posible generar el PIN' });
   }
 });
 

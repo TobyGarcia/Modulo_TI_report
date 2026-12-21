@@ -19,10 +19,6 @@ async function getProtectedUserReason(dbClient, targetUserId, currentUser) {
   return null;
 }
 
-function createClientPin() {
-  return String(crypto.randomInt(0, 10000).toString().padStart(4, '0'));
-}
-
 // Todas las rutas de usuarios requieren autenticación previa
 router.use(authenticateToken);
 
@@ -49,7 +45,7 @@ router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT u.id, u.nombre, u.username, u.email, u.role, u.empleado_id, u.created_at,
-              e.nombre AS empleado_nombre, (u.pin_hash IS NOT NULL) AS tiene_pin
+              e.nombre AS empleado_nombre
        FROM usuarios u LEFT JOIN empleados e ON e.id = u.empleado_id ORDER BY u.id ASC`
     );
     res.json(result.rows);
@@ -62,7 +58,7 @@ router.get('/', async (req, res) => {
 // Crear un nuevo usuario con contraseña encriptada en bcrypt
 router.post('/', async (req, res) => {
   try {
-    const { nombre, username, email, password, role, empleado_id, pin } = req.body;
+    const { nombre, username, email, password, role, empleado_id } = req.body;
 
     const allowedRoles = ['admin', 'supervisor', 'tecnico', 'cliente'];
     const selectedRole = allowedRoles.includes(role) ? role : 'tecnico';
@@ -75,16 +71,14 @@ router.post('/', async (req, res) => {
       const existingClient = await pool.query("SELECT id FROM usuarios WHERE empleado_id = $1 AND role = 'cliente'", [employeeId]);
       if (existingClient.rows.length) return res.status(400).json({ error: 'Ese empleado ya tiene una cuenta de cliente' });
 
-      const generatedPin = /^\d{4}$/.test(String(pin || '')) ? String(pin) : createClientPin();
-      const pinHash = await bcrypt.hash(generatedPin, 10);
       const passwordHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
       const clientUsername = `cliente_${employeeId}`;
       const result = await pool.query(`
-        INSERT INTO usuarios (nombre, username, email, password_hash, role, empleado_id, pin_hash)
-        VALUES ($1, $2, $3, $4, 'cliente', $5, $6)
+        INSERT INTO usuarios (nombre, username, email, password_hash, role, empleado_id)
+        VALUES ($1, $2, $3, $4, 'cliente', $5)
         RETURNING id, nombre, username, email, role, empleado_id, created_at
-      `, [employee.rows[0].nombre, clientUsername, employee.rows[0].email, passwordHash, employeeId, pinHash]);
-      return res.status(201).json({ ...result.rows[0], generated_pin: generatedPin });
+      `, [employee.rows[0].nombre, clientUsername, employee.rows[0].email, passwordHash, employeeId]);
+      return res.status(201).json(result.rows[0]);
     }
 
     if (!nombre || !username || !password) {
@@ -113,23 +107,6 @@ router.post('/', async (req, res) => {
   } catch (err) {
     console.error('Error al crear usuario:', err);
     res.status(500).json({ error: err.message || 'Error al guardar usuario' });
-  }
-});
-
-// Regenera un PIN y lo muestra una sola vez a quien lo administra.
-router.post('/:id/generar-pin', async (req, res) => {
-  return res.status(410).json({ error: 'La generación de PIN fue retirada; usa Microsoft Entra.' });
-  try {
-    const id = parseInt(req.params.id, 10);
-    const user = await pool.query("SELECT id FROM usuarios WHERE id = $1 AND role = 'cliente'", [id]);
-    if (!user.rows.length) return res.status(404).json({ error: 'Cuenta de cliente no encontrada' });
-    const generatedPin = createClientPin();
-    const pinHash = await bcrypt.hash(generatedPin, 10);
-    await pool.query('UPDATE usuarios SET pin_hash = $1 WHERE id = $2', [pinHash, id]);
-    res.json({ message: 'PIN generado correctamente', generated_pin: generatedPin });
-  } catch (err) {
-    console.error('Error al generar PIN:', err);
-    res.status(500).json({ error: 'No fue posible generar el PIN' });
   }
 });
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, UserPlus, Trash2, Shield, X, Save, AlertCircle, Mail, Edit3, KeyRound, Lock } from 'lucide-react';
+import { Users, UserPlus, Trash2, Shield, X, Save, AlertCircle, Mail, Edit3, Lock } from 'lucide-react';
 import Pagination from './Pagination';
 import Modal, {
   MODAL_BTN_PRIMARY,
@@ -108,25 +108,10 @@ export default function UserManagement({ token, currentUser }) {
 
       setIsModalOpen(false);
       setEditingUser(null);
-      if (data.generated_pin) {
-        window.alert(`Cuenta de cliente creada. Entrega este PIN de 4 dígitos al empleado: ${data.generated_pin}`);
-      }
       fetchUsers();
     } catch (err) {
       setError(err.message);
     }
-  };
-
-  const handleGeneratePin = async (user) => {
-    try {
-      const res = await fetch(`/api/usuarios/${user.id}/generar-pin`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'No fue posible generar el PIN');
-      window.alert(`Nuevo PIN para ${user.empleado_nombre || user.nombre}: ${data.generated_pin}\nCompártelo de forma segura; no se volverá a mostrar.`);
-      fetchUsers();
-    } catch (err) { window.alert(err.message); }
   };
 
   const handleDeleteUser = async (id, username) => {
@@ -155,7 +140,7 @@ export default function UserManagement({ token, currentUser }) {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Gestión de Usuarios y Clientes</h1>
             <p className="text-xs text-gray-500 mt-0.5">
-              Cuentas de TI y clientes con PIN vinculados a los equipos asignados.
+              Cuentas de TI y clientes con acceso corporativo vinculados a los equipos asignados.
             </p>
           </div>
         </div>
@@ -241,11 +226,6 @@ export default function UserManagement({ token, currentUser }) {
                             >
                               <Edit3 className="w-4 h-4" />
                             </button>
-                            {false && u.role === 'cliente' && (
-                              <button onClick={() => handleGeneratePin(u)} className="p-1.5 text-amber-800 hover:bg-amber-50 rounded-lg transition" title="Generar nuevo PIN">
-                                <KeyRound className="w-4 h-4" />
-                              </button>
-                            )}
                             <button
                               onClick={() => handleDeleteUser(u.id, u.username)}
                               className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition"

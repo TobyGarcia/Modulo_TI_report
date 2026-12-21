@@ -61,53 +61,6 @@ router.post('/login', loginRateLimit, async (req, res) => {
   }
 });
 
-// POST /api/auth/cliente-pin - acceso de empleado desde la PWA de cliente.
-// El PIN nunca se guarda ni se devuelve: sólo se compara con su hash bcrypt.
-router.post('/cliente-pin', loginRateLimit, async (req, res) => {
-  return res.status(410).json({error:'El acceso por PIN fue retirado. Ingresa al portal con tu cuenta corporativa de Microsoft.'});
-  try {
-    const pin = String(req.body?.pin || '').trim();
-    if (!/^\d{4}$/.test(pin)) {
-      return res.status(400).json({ error: 'Ingresa un PIN de 4 dígitos' });
-    }
-
-    const result = await pool.query(`
-      SELECT u.id, u.nombre, u.pin_hash, u.empleado_id, u.session_version,
-             e.nombre AS empleado_nombre, e.email, e.area, e.empresa, e.puesto
-      FROM usuarios u
-      JOIN empleados e ON e.id = u.empleado_id
-      WHERE e.role = 'cliente' AND u.pin_hash IS NOT NULL AND e.estado = 'activo'
-    `);
-
-    let clientUser = null;
-    for (const candidate of result.rows) {
-      if (await bcrypt.compare(pin, candidate.pin_hash)) {
-        // Un PIN de cuatro dígitos puede coincidir en cuentas diferentes. Nunca
-        // iniciar sesión como la primera coincidencia: sería acceso a otra persona.
-        if (clientUser) return res.status(401).json({ error: 'PIN inválido o cuenta de cliente inactiva' });
-        clientUser = candidate;
-      }
-    }
-    if (!clientUser) return res.status(401).json({ error: 'PIN inválido o cuenta de cliente inactiva' });
-
-    const payload = {
-      id: clientUser.id,
-      role: 'cliente',
-      nombre: clientUser.empleado_nombre,
-      empleado_id: clientUser.empleado_id,
-      email: clientUser.email,
-      area: clientUser.area,
-      empresa: clientUser.empresa,
-      puesto: clientUser.puesto
-    };
-    const token = issueAccessToken(payload, clientUser.session_version);
-    res.json({ message: 'Acceso de cliente exitoso', token, user: payload });
-  } catch (err) {
-    console.error('Error al validar PIN de cliente:', err);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
 // GET /api/auth/microsoft/config - Indica si SSO con Microsoft Entra ID está habilitado
 router.get('/microsoft/config', (req, res) => {
   res.json({ enabled: isAzureAuthConfigured() });

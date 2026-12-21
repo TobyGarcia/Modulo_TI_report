@@ -417,7 +417,7 @@ export default function App() {
     );
   }
 
-  // Cliente puede entrar con PIN desde la pantalla común o desde un QR.
+  // El cliente accede mediante Microsoft Entra.
   if (showClientPortal) {
     return <ClientPortal
       initialEquipmentId={scanId}

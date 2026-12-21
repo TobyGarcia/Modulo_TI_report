@@ -1,9 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Building2,
-  Copy,
   Edit3,
-  KeyRound,
   Laptop,
   Lock,
   Mail,
@@ -84,7 +82,6 @@ export default function EmployeeManagement({ token, currentUser }) {
   });
 
   const [selectedEmployeeDetail, setSelectedEmployeeDetail] = useState(null);
-  const [pinResult, setPinResult] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -234,29 +231,6 @@ export default function EmployeeManagement({ token, currentUser }) {
     }
   };
 
-  const handleGeneratePin = async (employee) => {
-    const action = employee.tiene_pin ? 'renovar' : 'asignar';
-    if (!window.confirm(`¿Deseas ${action} el PIN de Mesa de Ayuda para ${employee.nombre}?`)) return;
-    try {
-      const res = await fetch(`/api/empleados/${employee.id}/generar-pin`, {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'No fue posible generar el PIN');
-      setPinResult({ employee: employee.nombre, pin: data.pin });
-      fetchEmployees(search);
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const copyPin = async () => {
-    try {
-      await navigator.clipboard.writeText(pinResult.pin);
-      alert('PIN copiado al portapapeles');
-    } catch { alert('No fue posible copiar el PIN'); }
-  };
-
   const toolBtnClass =
     'client-action inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-200 dark:hover:bg-white/[0.06]';
   const iconActionBtnClass =
@@ -378,7 +352,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                           <span>{roleMeta.label}</span>
                         </span>
                         <p className="mt-0.5 font-mono text-[11px] text-stone-500 dark:text-neutral-400">
-                          {emp.role === 'cliente' ? (emp.tiene_pin ? 'PIN activo' : 'Sin PIN') : (emp.username ? `@${emp.username}` : 'Sin acceso')}
+                          {emp.role === 'cliente' ? 'Microsoft Entra' : (emp.username ? `@${emp.username}` : 'Sin acceso')}
                         </p>
                       </div>
                     </div>
@@ -421,16 +395,6 @@ export default function EmployeeManagement({ token, currentUser }) {
                           >
                             <Laptop className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             <span>Equipos</span>
-                          </button>
-                        )}
-                        {false && !isProtected && (
-                          <button
-                            type="button"
-                            onClick={() => handleGeneratePin(emp)}
-                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
-                          >
-                            <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                            <span>{emp.tiene_pin ? 'Renovar PIN' : 'Asignar PIN'}</span>
                           </button>
                         )}
                       </div>
@@ -537,7 +501,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                             <span>{roleMeta.label}</span>
                           </span>
                           <div className="mt-0.5 font-mono text-[11px] text-stone-500 dark:text-neutral-400">
-                            {emp.role === 'cliente' ? (emp.tiene_pin ? 'PIN activo' : 'Sin PIN') : (emp.username ? `@${emp.username}` : 'Sin acceso')}
+                            {emp.role === 'cliente' ? 'Microsoft Entra' : (emp.username ? `@${emp.username}` : 'Sin acceso')}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-top whitespace-nowrap">
@@ -563,15 +527,6 @@ export default function EmployeeManagement({ token, currentUser }) {
                               </span>
                             ) : (
                               <>
-                                {false && <button
-                                  type="button"
-                                  onClick={() => handleGeneratePin(emp)}
-                                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-transparent px-2.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
-                                  title={emp.tiene_pin ? 'Renovar PIN de Mesa de Ayuda' : 'Asignar PIN de Mesa de Ayuda'}
-                                >
-                                  <KeyRound className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                                  <span>{emp.tiene_pin ? 'Renovar PIN' : 'PIN'}</span>
-                                </button>}
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditModal(emp)}
@@ -786,42 +741,6 @@ export default function EmployeeManagement({ token, currentUser }) {
           <ModalFooter>
             <button type="button" onClick={() => setSelectedEmployeeDetail(null)} className={MODAL_BTN_SECONDARY}>
               Cerrar
-            </button>
-          </ModalFooter>
-        </Modal>
-      )}
-
-      {pinResult && (
-        <Modal
-          isOpen={Boolean(pinResult)}
-          onClose={() => setPinResult(null)}
-          titleId="employee-pin-modal-title"
-          className={`${MODAL_PANEL} max-w-sm`}
-        >
-          <ModalHeader
-            title="PIN de Mesa de Ayuda"
-            titleId="employee-pin-modal-title"
-            subtitle="Solo se muestra una vez"
-            icon={KeyRound}
-            onClose={() => setPinResult(null)}
-          />
-
-          <div className="space-y-4 p-5 text-center">
-            <p className="text-xs text-stone-600 dark:text-neutral-400">
-              Entrega este código a <strong className="font-semibold text-stone-950 dark:text-white">{pinResult.employee}</strong>.
-            </p>
-            <div className="rounded-md border border-stone-200 bg-[#FAFAF8] py-3.5 pl-[0.3em] font-mono text-3xl font-semibold tracking-[0.3em] text-stone-950 dark:border-neutral-800 dark:bg-[#111113] dark:text-[#FEC926]">
-              {pinResult.pin}
-            </div>
-          </div>
-
-          <ModalFooter>
-            <button type="button" onClick={copyPin} className={MODAL_BTN_SECONDARY}>
-              <Copy className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              <span>Copiar</span>
-            </button>
-            <button type="button" onClick={() => setPinResult(null)} className={MODAL_BTN_DARK}>
-              Listo
             </button>
           </ModalFooter>
         </Modal>
