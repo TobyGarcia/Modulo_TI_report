@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { buildScheduledMaintenanceEmail } = require('../utils/ticketEmailTemplates');
 
 let emailLogsTableReady = false;
 
@@ -40,7 +41,18 @@ function getSenderConfig() {
   };
 }
 
-async function sendViaBrevo({ to, subject, htmlContent, textContent, attachments = [] }) {
+function replaceCidWithDataUri(htmlContent, inlineAttachments = []) {
+  if (!htmlContent || !inlineAttachments.length) return htmlContent;
+  let resolved = String(htmlContent);
+  for (const item of inlineAttachments) {
+    if (!item?.contentId || !item?.contentBase64) continue;
+    const mime = item.contentType || 'image/png';
+    resolved = resolved.split(`cid:${item.contentId}`).join(`data:${mime};base64,${item.contentBase64}`);
+  }
+  return resolved;
+}
+
+async function sendViaBrevo({ to, subject, htmlContent, textContent, attachments = [], inlineAttachments = [] }) {
   const apiKey = String(process.env.BREVO_API_KEY || '').trim();
   const sender = getSenderConfig();
   if (!apiKey || !sender.email) {
@@ -51,7 +63,7 @@ async function sendViaBrevo({ to, subject, htmlContent, textContent, attachments
     sender: { name: sender.name, email: sender.email },
     to: [{ email: to.email, name: to.name || to.email }],
     subject,
-    htmlContent,
+    htmlContent: replaceCidWithDataUri(htmlContent, inlineAttachments),
     textContent
   };
 
@@ -87,7 +99,7 @@ async function sendViaBrevo({ to, subject, htmlContent, textContent, attachments
   };
 }
 
-async function sendViaMicrosoftGraph({ to, subject, htmlContent, attachments = [] }) {
+async function sendViaMicrosoftGraph({ to, subject, htmlContent, attachments = [], inlineAttachments = [] }) {
   const tenantId = String(process.env.M365_TENANT_ID || '').trim();
   const clientId = String(process.env.M365_CLIENT_ID || '').trim();
   const clientSecret = String(process.env.M365_CLIENT_SECRET || '').trim();
@@ -123,13 +135,27 @@ async function sendViaMicrosoftGraph({ to, subject, htmlContent, attachments = [
     message.bccRecipients = [{ emailAddress: { address: sender.bcc } }];
   }
 
-  if (attachments.length > 0) {
-    message.attachments = attachments.map((item) => ({
+  const fileAttachments = attachments.map((item) => ({
+    '@odata.type': '#microsoft.graph.fileAttachment',
+    name: item.name,
+    contentType: item.contentType || 'application/pdf',
+    contentBytes: item.contentBase64
+  }));
+
+  const cidAttachments = inlineAttachments
+    .filter((item) => item && item.contentId && item.contentBase64)
+    .map((item) => ({
       '@odata.type': '#microsoft.graph.fileAttachment',
-      name: item.name,
-      contentType: item.contentType || 'application/pdf',
-      contentBytes: item.contentBase64
+      name: item.name || `${item.contentId}.png`,
+      contentType: item.contentType || 'image/png',
+      contentBytes: item.contentBase64,
+      isInline: true,
+      contentId: item.contentId
     }));
+
+  const allAttachments = [...cidAttachments, ...fileAttachments];
+  if (allAttachments.length > 0) {
+    message.attachments = allAttachments;
   }
 
   const mailRes = await fetch(
@@ -179,7 +205,7 @@ async function logEmailAttempt({
   }
 }
 
-async function sendTransactionalEmail({ ticketId = null, evento = 'general', to, subject, htmlContent, textContent, attachments = [] }) {
+async function sendTransactionalEmail({ ticketId = null, evento = 'general', to, subject, htmlContent, textContent, attachments = [], inlineAttachments = [] }) {
   const provider = getEmailProvider();
   const attachmentName = attachments[0]?.name || null;
 
@@ -218,9 +244,9 @@ async function sendTransactionalEmail({ ticketId = null, evento = 'general', to,
   try {
     let result;
     if (provider === 'brevo') {
-      result = await sendViaBrevo({ to, subject, htmlContent, textContent, attachments });
+      result = await sendViaBrevo({ to, subject, htmlContent, textContent, attachments, inlineAttachments });
     } else if (provider === 'microsoft_graph') {
-      result = await sendViaMicrosoftGraph({ to, subject, htmlContent, attachments });
+      result = await sendViaMicrosoftGraph({ to, subject, htmlContent, attachments, inlineAttachments });
     } else {
       throw new Error(`Proveedor de correo no soportado: ${provider}`);
     }
@@ -336,49 +362,20 @@ async function sendScheduledMaintenanceEmail({
   const notas = schedule.observaciones_equipo || 'Mantenimiento preventivo programado.';
   const recipientName = to?.name || 'Usuario';
 
-  const subject = isReschedule
-    ? `[TI] Reprogramación de mantenimiento preventivo — ${hostname} (${fecha} ${hora})`
-    : `[TI] Mantenimiento preventivo agendado — ${hostname} (${fecha} ${hora})`;
-
-  const htmlContent = `
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#1c1917;border:1px solid #e7e5e4;border-radius:12px;overflow:hidden;background:#ffffff">
-      <div style="background:#1c1917;color:#ffffff;padding:18px 22px;border-bottom:3px solid #e6b520">
-        <h2 style="margin:0;font-size:18px;color:#e6b520">${isReschedule ? 'Mantenimiento Preventivo Reprogramado' : 'Mantenimiento Preventivo Agendado'}</h2>
-        <p style="margin:4px 0 0;font-size:13px;color:#fef3c7">Equipo: <strong>${escapeHtml(hostname)}</strong></p>
-      </div>
-      <div style="padding:20px 22px;font-size:14px;line-height:1.5">
-        <p style="margin-top:0">Hola <strong>${escapeHtml(recipientName)}</strong>,</p>
-        <p>Te informamos que se ha ${isReschedule ? 'reprogramado' : 'agendado'} un mantenimiento preventivo para tu equipo asignado. Por favor confirma tu disponibilidad o solicita un cambio de horario con un clic:</p>
-        <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px">
-          <tr><td style="padding:8px 12px;color:#78350f;width:150px;font-weight:bold">Equipo:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(hostname)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Marca / Modelo:</td><td style="padding:8px 12px">${escapeHtml(marcaModelo)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">No. de Serie:</td><td style="padding:8px 12px">${escapeHtml(serial)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Fecha:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(fecha)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Hora:</td><td style="padding:8px 12px;font-weight:bold">${escapeHtml(hora)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold">Técnico asignado:</td><td style="padding:8px 12px">${escapeHtml(tecnico)}</td></tr>
-          <tr><td style="padding:8px 12px;color:#78350f;font-weight:bold;vertical-align:top">Notas:</td><td style="padding:8px 12px">${escapeHtml(notas)}</td></tr>
-        </table>
-        <div style="margin:22px 0;text-align:center">
-          <a href="${escapeHtml(confirmUrl)}" style="display:inline-block;background:#1c1917;color:#e6b520;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;margin:6px 6px">Confirmar cita</a>
-          <a href="${escapeHtml(rescheduleUrl)}" style="display:inline-block;background:#fef3c7;color:#78350f;border:1px solid #d97706;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px;margin:6px 6px">Solicitar cambio de horario</a>
-        </div>
-        <p style="font-size:12px;color:#78716c;margin-bottom:0">Si los botones no funcionan, copia y pega el enlace correspondiente en tu navegador:<br>
-        Confirmar: ${escapeHtml(confirmUrl)}<br>
-        Cambiar horario: ${escapeHtml(rescheduleUrl)}</p>
-      </div>
-    </div>`;
-
-  const textContent = [
-    `Hola ${recipientName},`,
-    `Se ha ${isReschedule ? 'reprogramado' : 'agendado'} un mantenimiento preventivo para tu equipo:`,
-    `- Equipo: ${hostname} (${marcaModelo}, Serie: ${serial})`,
-    `- Fecha: ${fecha} a las ${hora}`,
-    `- Técnico asignado: ${tecnico}`,
-    `- Notas: ${notas}`,
-    ``,
-    `Confirmar cita: ${confirmUrl}`,
-    `Solicitar cambio de horario: ${rescheduleUrl}`
-  ].join('\n');
+  const { subject, htmlContent, textContent, inlineAttachments } = buildScheduledMaintenanceEmail({
+    recipientName,
+    hostname,
+    marcaModelo,
+    serial,
+    empresa: equipment.empresa || '',
+    fecha,
+    hora,
+    tecnico,
+    notas,
+    confirmUrl,
+    rescheduleUrl,
+    isReschedule
+  });
 
   return sendTransactionalEmail({
     ticketId: null,
@@ -386,7 +383,8 @@ async function sendScheduledMaintenanceEmail({
     to,
     subject,
     htmlContent,
-    textContent
+    textContent,
+    inlineAttachments
   });
 }
 
