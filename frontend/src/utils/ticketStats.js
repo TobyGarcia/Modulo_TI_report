@@ -189,16 +189,95 @@ export function aggregateMesaFlowStates(mesaResumen = null) {
 }
 
 /**
- * Aggregates closed tickets by failure category or v2 motive group.
+ * Aggregates closed tickets by failure category or v2 motive group,
+ * including average resolution time, satisfaction rating and top sub-option.
  */
 export function aggregateClosedByCategory(closedTickets = []) {
   const map = new Map();
   for (const ticket of closedTickets) {
     const category = (ticket.motivo_grupo || ticket.categoria_falla || ticket.motivo_opcion || '').trim() || 'General';
-    map.set(category, (map.get(category) || 0) + 1);
+    const entry = map.get(category) || {
+      label: category,
+      value: 0,
+      totalMinutes: 0,
+      ratingSum: 0,
+      ratingCount: 0,
+      options: new Map(),
+    };
+    entry.value += 1;
+    const stats = computeTicketIndividualStats(ticket);
+    entry.totalMinutes += stats.totalBusinessMinutes;
+    const rating = Number(ticket.calificacion_servicio);
+    if (rating > 0) {
+      entry.ratingSum += rating;
+      entry.ratingCount += 1;
+    }
+    const opt = String(ticket.motivo_opcion || '').trim();
+    if (opt && opt.toLowerCase() !== category.toLowerCase()) {
+      entry.options.set(opt, (entry.options.get(opt) || 0) + 1);
+    }
+    map.set(category, entry);
   }
-  return Array.from(map.entries())
-    .map(([label, value]) => ({ label, value }))
+  return Array.from(map.values())
+    .map((item) => {
+      let topOption = null;
+      let topOptionCount = 0;
+      for (const [optName, optCount] of item.options.entries()) {
+        if (optCount > topOptionCount) {
+          topOption = optName;
+          topOptionCount = optCount;
+        }
+      }
+      return {
+        label: item.label,
+        value: item.value,
+        avgMinutes: item.value > 0 ? Math.round(item.totalMinutes / item.value) : 0,
+        avgRating: item.ratingCount > 0 ? (item.ratingSum / item.ratingCount).toFixed(1) : null,
+        topOption,
+        topOptionCount,
+      };
+    })
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+}
+
+/**
+ * Aggregates closed tickets by specific sub-motive (group + option or categoria_falla).
+ */
+export function aggregateClosedBySubmotive(closedTickets = []) {
+  const map = new Map();
+  for (const ticket of closedTickets) {
+    const group = String(ticket.motivo_grupo || '').trim();
+    const opt = String(ticket.motivo_opcion || '').trim();
+    const detail =
+      opt && group && opt.toLowerCase() !== group.toLowerCase()
+        ? `${group} · ${opt}`
+        : (ticket.categoria_falla || opt || group || '').trim() || 'General';
+    const entry = map.get(detail) || {
+      label: detail,
+      group: group || detail,
+      value: 0,
+      totalMinutes: 0,
+      ratingSum: 0,
+      ratingCount: 0,
+    };
+    entry.value += 1;
+    const stats = computeTicketIndividualStats(ticket);
+    entry.totalMinutes += stats.totalBusinessMinutes;
+    const rating = Number(ticket.calificacion_servicio);
+    if (rating > 0) {
+      entry.ratingSum += rating;
+      entry.ratingCount += 1;
+    }
+    map.set(detail, entry);
+  }
+  return Array.from(map.values())
+    .map((item) => ({
+      label: item.label,
+      group: item.group,
+      value: item.value,
+      avgMinutes: item.value > 0 ? Math.round(item.totalMinutes / item.value) : 0,
+      avgRating: item.ratingCount > 0 ? (item.ratingSum / item.ratingCount).toFixed(1) : null,
+    }))
     .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
 }
 

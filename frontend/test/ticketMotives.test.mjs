@@ -22,4 +22,9 @@ test('el formulario no solicita departamento afectado y deja observaciones opcio
   assert.match(source, /Muy insatisfecho/);
   assert.match(source, /Encuesta de satisfacción opcional/);
   assert.doesNotMatch(source, /<select className=\{field\} value=\{rating\}/);
+  assert.doesNotMatch(source, /Motivo obligatorio/);
+  assert.doesNotMatch(source, /ID de mantenimiento completado/);
+  assert.match(source, /No requiere equipo físico/);
+  assert.match(source, /Calificación registrada/);
+  assert.match(source, /Ya no puede modificarse/);
 });

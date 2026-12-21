@@ -559,10 +559,12 @@ export function HorizontalBarChart({
   barColorEnd = null,
   valueSuffix = '',
   renderSubtext,
+  renderLeading = null,
   showInitials = false,
   emptyMessage = 'Sin datos suficientes',
   maxItems = 6,
   headerAction = null,
+  footer = null,
   embedded = false,
 }) {
   const visible = data.slice(0, maxItems);
@@ -612,18 +614,20 @@ export function HorizontalBarChart({
                 role="listitem"
                 className="group flex items-center gap-3 rounded-lg px-1.5 -mx-1.5 py-1 transition-colors hover:bg-stone-50 dark:hover:bg-neutral-800/35"
               >
-                {showInitials && (
-                  <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold ${
-                      idx === 0
-                        ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
-                        : 'bg-stone-100 text-stone-700 dark:bg-neutral-800 dark:text-neutral-300'
-                    }`}
-                    aria-hidden="true"
-                  >
-                    {initialsOf(item.label)}
-                  </span>
-                )}
+                {renderLeading
+                  ? renderLeading(item, idx)
+                  : showInitials && (
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold ${
+                          idx === 0
+                            ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                            : 'bg-stone-100 text-stone-700 dark:bg-neutral-800 dark:text-neutral-300'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {initialsOf(item.label)}
+                      </span>
+                    )}
 
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -656,6 +660,12 @@ export function HorizontalBarChart({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {footer && visible.length > 0 && maxVal > 0 && (
+        <div className="mt-auto border-t border-stone-100 pt-3.5 text-[11px] text-stone-500 dark:border-neutral-800/80 dark:text-neutral-400">
+          {footer}
         </div>
       )}
     </div>

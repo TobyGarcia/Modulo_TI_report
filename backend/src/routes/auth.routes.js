@@ -78,7 +78,7 @@ router.post('/login', loginRateLimit, async (req, res) => {
 // POST /api/auth/cliente-pin - acceso de empleado desde la PWA de cliente.
 // El PIN nunca se guarda ni se devuelve: sólo se compara con su hash bcrypt.
 router.post('/cliente-pin', loginRateLimit, async (req, res) => {
-  if (process.env.ENABLE_LEGACY_CLIENT_PIN === 'false') return res.status(410).json({error:'Ingresa al portal con tu cuenta corporativa de Microsoft.'});
+  return res.status(410).json({error:'El acceso por PIN fue retirado. Ingresa al portal con tu cuenta corporativa de Microsoft.'});
   try {
     const pin = String(req.body?.pin || '').trim();
     if (!/^\d{4}$/.test(pin)) {

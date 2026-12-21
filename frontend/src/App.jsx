@@ -19,6 +19,7 @@ import TicketsManagementView from './components/TicketsManagementView';
 import ClientPortal from './components/pwa/ClientPortal';
 import TechnicianPortal from './components/pwa/TechnicianPortal';
 import SupervisorPortal from './components/pwa/SupervisorPortal';
+import TicketWebNotifications from './components/TicketWebNotifications';
 import QrScannerModal from './components/pwa/QrScannerModal';
 
 // Assets
@@ -130,7 +131,7 @@ export default function App() {
   const [showClientPortal, setShowClientPortal] = useState(() => {
     try {
       if (window.location.pathname.toLowerCase().startsWith('/aplicacion')) return true;
-      const clientSession = JSON.parse(localStorage.getItem('cliente_pin_session') || 'null');
+      const clientSession = JSON.parse(localStorage.getItem('cliente_session') || 'null');
       return isNativeApp && !getAuthToken() && Boolean(clientSession?.token);
     } catch { return false; }
   });
@@ -227,7 +228,7 @@ export default function App() {
     setMicrosoftAuthError(null);
     if (newUser?.role === 'cliente') {
       try {
-        localStorage.setItem('cliente_pin_session', JSON.stringify({ token: newToken, user: newUser }));
+        localStorage.setItem('cliente_session', JSON.stringify({ token: newToken, user: newUser }));
       } catch (e) {
         console.error('Error al guardar sesión de cliente:', e);
       }
@@ -706,6 +707,7 @@ export default function App() {
           onLogout={handleLogout}
           onOpenQrScanner={() => setIsQrScannerOpen(true)}
         />
+        <TicketWebNotifications token={token} onOpenTickets={() => window.dispatchEvent(new Event('open-ticket-management'))} />
         <QrScannerModal
           isOpen={isQrScannerOpen}
           onClose={() => setIsQrScannerOpen(false)}
@@ -743,6 +745,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F6F6F4] dark:bg-neutral-950 text-[#0A0A0A] dark:text-neutral-100 flex flex-col lg:flex-row transition-colors duration-200">
+      <TicketWebNotifications token={token} onOpenTickets={() => setActiveTab('tickets')} />
       <Sidebar
         activeTab={activeTab}
         setActiveTab={navigateToTab}

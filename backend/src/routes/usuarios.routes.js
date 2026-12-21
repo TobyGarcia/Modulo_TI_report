@@ -118,6 +118,7 @@ router.post('/', async (req, res) => {
 
 // Regenera un PIN y lo muestra una sola vez a quien lo administra.
 router.post('/:id/generar-pin', async (req, res) => {
+  return res.status(410).json({ error: 'La generación de PIN fue retirada; usa Microsoft Entra.' });
   try {
     const id = parseInt(req.params.id, 10);
     const user = await pool.query("SELECT id FROM usuarios WHERE id = $1 AND role = 'cliente'", [id]);

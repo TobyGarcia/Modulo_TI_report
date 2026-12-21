@@ -207,10 +207,21 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
   try {
     const { q } = req.query;
     let query = `
-      SELECT e.*, u.username, (u.id IS NOT NULL) AS tiene_acceso,
+      SELECT e.*, account.username, (account.id IS NOT NULL) AS tiene_acceso,
       EXISTS (SELECT 1 FROM usuarios pu WHERE pu.empleado_id = e.id AND pu.pin_hash IS NOT NULL) AS tiene_pin
       FROM empleados e
-      LEFT JOIN usuarios u ON u.empleado_id = e.id
+      -- Un empleado puede conservar cuentas históricas mientras se corrige el
+      -- padrón. Elegimos una sola cuenta representativa para que el catálogo
+      -- no multiplique visualmente a la persona ni cambie su historial.
+      LEFT JOIN LATERAL (
+        SELECT u.id, u.username
+        FROM usuarios u
+        WHERE u.empleado_id = e.id
+        ORDER BY CASE WHEN u.role = e.role THEN 0 ELSE 1 END,
+                 CASE WHEN u.pin_hash IS NOT NULL THEN 0 ELSE 1 END,
+                 u.id DESC
+        LIMIT 1
+      ) account ON TRUE
       WHERE e.estado != 'inactivo'
     `;
     let params = [];
@@ -237,6 +248,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
 // Genera o renueva el PIN de Mesa de Ayuda directamente desde el personal.
 // La cuenta de cliente interna se crea sólo si el empleado aún no la tiene.
 router.post('/:id/generar-pin', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  return res.status(410).json({ error: 'La asignación de PIN fue retirada; usa Microsoft Entra.' });
   try {
     const employeeId = parseInt(req.params.id, 10);
     if (!employeeId) return res.status(400).json({ error: 'Empleado inválido' });

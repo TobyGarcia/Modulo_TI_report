@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   Clock,
   FileCheck2,
+  HardDrive,
   Laptop,
+  Mail,
   MapPin,
   Monitor,
   RefreshCw,
@@ -27,9 +29,11 @@ import {
 import {
   aggregateClosedByCategory,
   aggregateClosedByRating,
+  aggregateClosedBySubmotive,
   aggregateClosedByTechnician,
   formatDurationMinutes,
 } from '../utils/ticketStats';
+import { ticketMotives } from '../utils/ticketMotives';
 
 const BASE_OPTIONS = [
   { id: 'ALL', label: 'Todas' },
@@ -46,6 +50,37 @@ const RATING_FACES = {
   2: { face: '🙁', label: 'Insatisfecho' },
   1: { face: '☹️', label: 'Muy insatisfecho' },
 };
+
+const MOTIVE_LABEL_MAP = new Map(
+  ticketMotives.flatMap((group) => [
+    [group.id, group.label],
+    ...(group.options || []).map((opt) => [`${group.id}:${opt.id}`, `${group.label} · ${opt.label}`]),
+    ...(group.options || []).map((opt) => [opt.id, opt.label]),
+  ])
+);
+
+function formatMotiveDisplay(raw = '') {
+  const clean = String(raw || '').trim();
+  if (!clean) return 'General';
+  if (MOTIVE_LABEL_MAP.has(clean)) return MOTIVE_LABEL_MAP.get(clean);
+  if (clean.includes(' · ')) {
+    const [g, o] = clean.split(' · ').map((s) => s.trim());
+    const gLabel = MOTIVE_LABEL_MAP.get(g) || g;
+    const oLabel = MOTIVE_LABEL_MAP.get(`${g}:${o}`)?.split(' · ')[1] || MOTIVE_LABEL_MAP.get(o) || o;
+    return oLabel && oLabel.toLowerCase() !== gLabel.toLowerCase() ? `${gLabel} · ${oLabel}` : gLabel;
+  }
+  return clean;
+}
+
+function getMotiveIcon(label = '') {
+  const norm = String(label).toLowerCase();
+  if (norm.includes('correo') || norm.includes('outlook')) return Mail;
+  if (norm.includes('equipo') || norm.includes('laptop') || norm.includes('programa') || norm.includes('instalar')) return Laptop;
+  if (norm.includes('copia') || norm.includes('respaldo') || norm.includes('archivo')) return HardDrive;
+  if (norm.includes('mantenimiento') || norm.includes('revisión') || norm.includes('revision')) return Wrench;
+  if (norm.includes('soporte') || norm.includes('red') || norm.includes('internet')) return Monitor;
+  return Ticket;
+}
 
 function getRatingFaceMeta(score) {
   if (score == null || Number.isNaN(Number(score))) {
@@ -286,6 +321,7 @@ export default function DashboardView({ token, onNavigateTab }) {
   const [selectedBase, setSelectedBase] = useState('ALL');
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
   const [selectedFleetState, setSelectedFleetState] = useState(null);
+  const [motiveScope, setMotiveScope] = useState('area');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -489,7 +525,28 @@ export default function DashboardView({ token, onNavigateTab }) {
     [mesaTickets]
   );
 
-  const closedByMotive = useMemo(() => aggregateClosedByCategory(closedTickets), [closedTickets]);
+  const closedByMotive = useMemo(
+    () =>
+      aggregateClosedByCategory(closedTickets).map((item) => ({
+        ...item,
+        label: formatMotiveDisplay(item.label),
+        topOption: item.topOption ? formatMotiveDisplay(item.topOption) : null,
+      })),
+    [closedTickets]
+  );
+
+  const closedBySubmotive = useMemo(
+    () =>
+      aggregateClosedBySubmotive(closedTickets).map((item) => ({
+        ...item,
+        label: formatMotiveDisplay(item.label),
+      })),
+    [closedTickets]
+  );
+
+  const hasSubmotiveBreakdown = closedBySubmotive.length > closedByMotive.length;
+  const activeMotiveData =
+    hasSubmotiveBreakdown && motiveScope === 'detail' ? closedBySubmotive : closedByMotive;
   const closedByTech = useMemo(() => aggregateClosedByTechnician(closedTickets), [closedTickets]);
   const ratingBuckets = useMemo(
     () => aggregateClosedByRating(closedTickets).filter((b) => b.key >= 1 && b.key <= 5),
@@ -1130,18 +1187,89 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
           </div>
 
-          {/* Desglose analítico simétrico en 2 columnas (mismo ritmo visual y altura) */}
+          {/* Desglose analítico simétrico en 2 columnas (mismo ritmo visual, badges y altura) */}
           <div className="grid grid-cols-1 divide-y divide-stone-200/90 border-t border-stone-200/90 dark:divide-neutral-800 dark:border-neutral-800 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             <div className="p-6">
               <HorizontalBarChart
                 embedded
                 title="Cerrados por motivo"
-                subtitle="Incidencias resueltas"
-                data={closedByMotive}
+                subtitle="Incidencias resueltas, tiempo promedio y calificación"
+                data={activeMotiveData}
                 barColor="#EAB308"
                 barColorEnd="#FEC926"
                 maxItems={5}
                 emptyMessage="Aún no hay tickets cerrados"
+                headerAction={
+                  hasSubmotiveBreakdown ? (
+                    <div
+                      role="group"
+                      aria-label="Nivel de detalle de motivos"
+                      className="inline-flex shrink-0 items-center rounded-md border border-stone-200 bg-stone-50 p-0.5 dark:border-neutral-800 dark:bg-neutral-900"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setMotiveScope('area')}
+                        aria-pressed={motiveScope === 'area'}
+                        className={`cursor-pointer rounded-[4px] px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                          motiveScope === 'area'
+                            ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                            : 'text-stone-500 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
+                        }`}
+                      >
+                        Área
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMotiveScope('detail')}
+                        aria-pressed={motiveScope === 'detail'}
+                        className={`cursor-pointer rounded-[4px] px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                          motiveScope === 'detail'
+                            ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                            : 'text-stone-500 hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white'
+                        }`}
+                      >
+                        Detalle
+                      </button>
+                    </div>
+                  ) : null
+                }
+                renderLeading={(item, idx) => {
+                  const MotiveIcon = getMotiveIcon(item.label);
+                  return (
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                        idx === 0
+                          ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                          : 'bg-stone-100 text-stone-600 dark:bg-neutral-800 dark:text-neutral-300'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      <MotiveIcon className="h-3.5 w-3.5" strokeWidth={1.85} />
+                    </span>
+                  );
+                }}
+                renderSubtext={(item) => (
+                  <span>
+                    Prom. <strong className="font-mono text-stone-700 dark:text-neutral-300">{formatDurationMinutes(item.avgMinutes)}</strong>
+                    {item.avgRating ? ` · ${getRatingFaceMeta(item.avgRating).face} ${item.avgRating}` : ''}
+                    {motiveScope === 'area' && item.topOption ? ` · Más frecuente: ${item.topOption}` : ''}
+                  </span>
+                )}
+                footer={
+                  activeMotiveData[0] ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        Principal:{' '}
+                        <strong className="font-medium text-stone-800 dark:text-neutral-200">
+                          {activeMotiveData[0].label}
+                        </strong>
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums text-stone-700 dark:text-neutral-300">
+                        {closedTickets.length} {closedTickets.length === 1 ? 'cerrado' : 'cerrados'}
+                      </span>
+                    </div>
+                  ) : null
+                }
               />
             </div>
 
@@ -1162,6 +1290,21 @@ export default function DashboardView({ token, onNavigateTab }) {
                     {item.avgRating ? ` · ${getRatingFaceMeta(item.avgRating).face} ${item.avgRating}` : ''}
                   </span>
                 )}
+                footer={
+                  closedByTech[0] ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate">
+                        Mayor volumen:{' '}
+                        <strong className="font-medium text-stone-800 dark:text-neutral-200">
+                          {closedByTech[0].label}
+                        </strong>
+                      </span>
+                      <span className="shrink-0 font-mono tabular-nums text-stone-700 dark:text-neutral-300">
+                        {closedByTech.length} {closedByTech.length === 1 ? 'técnico' : 'técnicos'}
+                      </span>
+                    </div>
+                  ) : null
+                }
               />
             </div>
           </div>

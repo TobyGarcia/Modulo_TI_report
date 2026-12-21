@@ -241,7 +241,7 @@ export default function UserManagement({ token, currentUser }) {
                             >
                               <Edit3 className="w-4 h-4" />
                             </button>
-                            {u.role === 'cliente' && (
+                            {false && u.role === 'cliente' && (
                               <button onClick={() => handleGeneratePin(u)} className="p-1.5 text-amber-800 hover:bg-amber-50 rounded-lg transition" title="Generar nuevo PIN">
                                 <KeyRound className="w-4 h-4" />
                               </button>
@@ -356,7 +356,7 @@ export default function UserManagement({ token, currentUser }) {
                   <option value="admin">Administrador (Acceso completo)</option>
                   <option value="supervisor">Supervisor</option>
                   <option value="tecnico">Técnico</option>
-                  <option value="cliente">Cliente (acceso por PIN)</option>
+                  <option value="cliente">Cliente (acceso Microsoft Entra)</option>
                 </select>
               </div>
 
@@ -378,7 +378,7 @@ export default function UserManagement({ token, currentUser }) {
                     ))}
                   </select>
                   <p className="text-xs text-stone-500 dark:text-neutral-400">
-                    {editingUser ? 'Usa el icono de llave en la lista para generar un nuevo PIN.' : 'Se generará un PIN único de 4 dígitos asociado a sus equipos.'}
+                    El cliente iniciará sesión con su cuenta corporativa de Microsoft Entra.
                   </p>
                 </div>
               )}
