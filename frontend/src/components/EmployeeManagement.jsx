@@ -423,7 +423,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                             <span>Equipos</span>
                           </button>
                         )}
-                        {!isProtected && (
+                        {false && !isProtected && (
                           <button
                             type="button"
                             onClick={() => handleGeneratePin(emp)}
@@ -563,7 +563,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                               </span>
                             ) : (
                               <>
-                                <button
+                                {false && <button
                                   type="button"
                                   onClick={() => handleGeneratePin(emp)}
                                   className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-stone-200 bg-transparent px-2.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-neutral-800 dark:text-neutral-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
@@ -571,7 +571,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                                 >
                                   <KeyRound className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                                   <span>{emp.tiene_pin ? 'Renovar PIN' : 'PIN'}</span>
-                                </button>
+                                </button>}
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditModal(emp)}
@@ -668,7 +668,7 @@ export default function EmployeeManagement({ token, currentUser }) {
 
               {formData.role === 'cliente' ? (
                 <p className="border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
-                  El cliente puede acceder por Microsoft o con un PIN desde la acción <strong className="font-semibold text-stone-900 dark:text-white">Asignar PIN</strong> después de guardar.
+                  El cliente accede con su cuenta corporativa de Microsoft Entra después de guardar.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

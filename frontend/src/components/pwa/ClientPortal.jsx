@@ -9,7 +9,7 @@ import { Inbox, PlusCircle } from 'lucide-react';
 export default function ClientPortal() {
   const [session, setSession] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('cliente_pin_session') || 'null');
+      return JSON.parse(localStorage.getItem('cliente_session') || 'null');
     } catch {
       return null;
     }
@@ -20,7 +20,7 @@ export default function ClientPortal() {
   const [activeTicketCount, setActiveTicketCount] = useState(0);
 
   const logout = useCallback(() => {
-    localStorage.removeItem('cliente_pin_session');
+    localStorage.removeItem('cliente_session');
     setSession(null);
   }, []);
 

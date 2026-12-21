@@ -561,7 +561,7 @@ router.post('/', publicTicketCreateRateLimit, authenticateToken, authorizeRoles(
 });
 
 // Avisos internos para la PWA técnica. El cliente no expone datos a técnicos no asignados.
-router.get('/tecnico/notificaciones', authenticateToken, authorizeRoles('tecnico'), async (req, res) => {
+router.get('/tecnico/notificaciones', authenticateToken, authorizeRoles('tecnico', 'admin', 'supervisor'), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT n.id, n.ticket_id, n.tipo, n.leida, n.created_at, t.folio, t.prioridad
@@ -569,10 +569,11 @@ router.get('/tecnico/notificaciones', authenticateToken, authorizeRoles('tecnico
       JOIN tickets_mantenimiento t ON t.id = n.ticket_id
       JOIN usuarios u ON u.id = n.usuario_id
       JOIN empleados emp ON emp.id = u.empleado_id
-      WHERE n.usuario_id = $1 AND (n.tipo <> 'nuevo_ticket' OR (t.estado = 'nuevo' AND t.base_id = emp.base_id))
+      WHERE n.usuario_id = $1 AND (n.tipo <> 'nuevo_ticket' OR
+        ($2 IN ('admin','supervisor') OR t.workflow_version = 2 OR t.base_id = emp.base_id))
       ORDER BY n.leida ASC, n.created_at DESC
       LIMIT 20
-    `, [req.user.id]);
+    `, [req.user.id, req.user.role]);
     res.json(result.rows);
   } catch (err) {
     console.error('Error al consultar notificaciones:', err);
@@ -580,7 +581,7 @@ router.get('/tecnico/notificaciones', authenticateToken, authorizeRoles('tecnico
   }
 });
 
-router.put('/tecnico/notificaciones/leidas', authenticateToken, authorizeRoles('tecnico'), async (req, res) => {
+router.put('/tecnico/notificaciones/leidas', authenticateToken, authorizeRoles('tecnico', 'admin', 'supervisor'), async (req, res) => {
   try {
     await pool.query('UPDATE notificaciones_tickets SET leida = TRUE WHERE usuario_id = $1 AND leida = FALSE', [req.user.id]);
     res.json({ message: 'Notificaciones marcadas como leídas' });

@@ -26,6 +26,11 @@ import { ticketBoardLabel } from '../../utils/ticketBoard';
 export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess, onOpenQrScanner }) {
   const dialog = useDialog();
   const [activeTab, setActiveTab] = useState('tablero');
+  useEffect(() => {
+    const openTickets = () => { setGestionTab('tickets'); setActiveTab('gestion'); };
+    window.addEventListener('open-ticket-management', openTickets);
+    return () => window.removeEventListener('open-ticket-management', openTickets);
+  }, []);
   const [actionError, setActionError] = useState('');
   const [gestionTab, setGestionTab] = useState('tickets'); // 'tickets' | 'preventivos'
   const [pendientes, setPendientes] = useState([]);
