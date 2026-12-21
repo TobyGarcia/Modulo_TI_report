@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const crypto = require('node:crypto');
 const { buildScheduledMaintenanceEmail } = require('../utils/ticketEmailTemplates');
 
 let emailLogsTableReady = false;
@@ -15,11 +16,13 @@ async function ensureEmailLogsTable() {
       proveedor VARCHAR(50) NOT NULL,
       estado VARCHAR(30) NOT NULL,
       provider_message_id VARCHAR(255),
+      thread_message_id VARCHAR(255),
       adjunto_nombre VARCHAR(255),
       error_detalle TEXT,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     );
   `);
+  await pool.query('ALTER TABLE ticket_email_logs ADD COLUMN IF NOT EXISTS thread_message_id VARCHAR(255)');
   emailLogsTableReady = true;
 }
 
@@ -99,7 +102,41 @@ async function sendViaBrevo({ to, subject, htmlContent, textContent, attachments
   };
 }
 
-async function sendViaMicrosoftGraph({ to, subject, htmlContent, attachments = [], inlineAttachments = [] }) {
+function mimeHeader(value) {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function buildTicketMime({ to, subject, htmlContent, attachments = [], inlineAttachments = [], messageId, replyToId }) {
+  const sender = getSenderConfig();
+  const domain = sender.email.split('@')[1] || 'localhost';
+  const id = messageId || `<${crypto.randomUUID()}@${domain}>`;
+  const boundary = `ticket_${crypto.randomBytes(16).toString('hex')}`;
+  const replyHeaders = replyToId ? [`In-Reply-To: ${mimeHeader(replyToId)}`, `References: ${mimeHeader(replyToId)}`] : [];
+  const parts = [
+    `From: ${mimeHeader(sender.email)}`,
+    `To: ${mimeHeader(to.email)}`,
+    `Subject: =?UTF-8?B?${Buffer.from(mimeHeader(subject)).toString('base64')}?=`,
+    `Message-ID: ${id}`,
+    ...replyHeaders,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    Buffer.from(replaceCidWithDataUri(htmlContent, inlineAttachments)).toString('base64')
+  ];
+  for (const item of attachments) {
+    const name = mimeHeader(item.name).replace(/["\\]/g, '_');
+    parts.push(`--${boundary}`, `Content-Type: ${mimeHeader(item.contentType || 'application/pdf')}; name="${name}"`,
+      'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${name}"`, '', item.contentBase64);
+  }
+  parts.push(`--${boundary}--`, '');
+  return { id, raw: Buffer.from(parts.join('\r\n')).toString('base64') };
+}
+
+async function sendViaMicrosoftGraph({ to, subject, htmlContent, attachments = [], inlineAttachments = [], messageId, replyToId }) {
   const tenantId = String(process.env.M365_TENANT_ID || '').trim();
   const clientId = String(process.env.M365_CLIENT_ID || '').trim();
   const clientSecret = String(process.env.M365_CLIENT_SECRET || '').trim();
@@ -125,6 +162,17 @@ async function sendViaMicrosoftGraph({ to, subject, htmlContent, attachments = [
     throw new Error(tokenData.error_description || tokenData.error || `Error OAuth M365 HTTP ${tokenRes.status}`);
   }
 
+  if (messageId) {
+    const mime = buildTicketMime({ to, subject, htmlContent, attachments, inlineAttachments, messageId, replyToId });
+    const mailRes = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender.email)}/sendMail`, {
+      method: 'POST', headers: { Authorization: `Bearer ${tokenData.access_token}`, 'content-type': 'text/plain' }, body: mime.raw
+    });
+    if (!mailRes.ok) {
+      const body = await mailRes.text().catch(() => '');
+      throw new Error(`Microsoft Graph HTTP ${mailRes.status}: ${body.slice(0, 500)}`);
+    }
+    return { skipped: false, messageId: mime.id };
+  }
   const message = {
     subject,
     body: { contentType: 'HTML', content: htmlContent },
@@ -189,6 +237,7 @@ async function logEmailAttempt({
   proveedor,
   estado,
   providerMessageId = null,
+  threadMessageId = null,
   adjuntoNombre = null,
   errorDetalle = null
 }) {
@@ -196,9 +245,9 @@ async function logEmailAttempt({
     await ensureEmailLogsTable();
     await pool.query(
       `INSERT INTO ticket_email_logs
-       (ticket_id, evento, destinatario, asunto, proveedor, estado, provider_message_id, adjunto_nombre, error_detalle)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [ticketId, evento, destinatario, asunto, proveedor, estado, providerMessageId, adjuntoNombre, errorDetalle]
+       (ticket_id, evento, destinatario, asunto, proveedor, estado, provider_message_id, thread_message_id, adjunto_nombre, error_detalle)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [ticketId, evento, destinatario, asunto, proveedor, estado, providerMessageId, threadMessageId, adjuntoNombre, errorDetalle]
     );
   } catch (err) {
     console.warn('No se pudo guardar el log de correo en BD:', err.message);
@@ -243,10 +292,24 @@ async function sendTransactionalEmail({ ticketId = null, evento = 'general', to,
 
   try {
     let result;
+    let threadMessageId = null;
     if (provider === 'brevo') {
       result = await sendViaBrevo({ to, subject, htmlContent, textContent, attachments, inlineAttachments });
     } else if (provider === 'microsoft_graph') {
-      result = await sendViaMicrosoftGraph({ to, subject, htmlContent, attachments, inlineAttachments });
+      if (ticketId && ['ticket_recibido', 'ticket_en_proceso', 'ticket_finalizado'].includes(evento)) {
+        await ensureEmailLogsTable();
+        const prior = await pool.query(`SELECT thread_message_id, asunto FROM ticket_email_logs
+          WHERE ticket_id=$1 AND evento='ticket_recibido' AND estado='enviado' AND destinatario=$2
+          AND thread_message_id IS NOT NULL ORDER BY id DESC LIMIT 1`, [ticketId, to.email]);
+        threadMessageId = prior.rows[0]?.thread_message_id || null;
+        if (threadMessageId) subject = `Re: ${prior.rows[0].asunto.replace(/^(Re:\s*)*/i, '')}`;
+      }
+      const domain = getSenderConfig().email.split('@')[1] || 'localhost';
+      const messageId = ticketId && ['ticket_recibido', 'ticket_en_proceso', 'ticket_finalizado'].includes(evento)
+        ? `<${crypto.randomUUID()}@${domain}>` : null;
+      result = await sendViaMicrosoftGraph({ to, subject,
+        htmlContent, attachments, inlineAttachments, messageId, replyToId: threadMessageId });
+      if (evento === 'ticket_recibido' && !result.skipped) threadMessageId = result.messageId;
     } else {
       throw new Error(`Proveedor de correo no soportado: ${provider}`);
     }
@@ -260,6 +323,7 @@ async function sendTransactionalEmail({ ticketId = null, evento = 'general', to,
         proveedor: provider,
         estado: result.skipped ? 'omitido' : 'enviado',
         providerMessageId: result.messageId || null,
+        threadMessageId,
         adjuntoNombre: attachmentName,
         errorDetalle: result.skipped ? result.reason : null
       });

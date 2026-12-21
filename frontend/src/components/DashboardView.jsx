@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  Archive,
   ArrowRight,
+  ArrowUpRight,
   Calendar,
   CheckCircle2,
+  Clock,
   FileCheck2,
-  FolderTree,
   MapPin,
   Monitor,
   RefreshCw,
   Star,
   Ticket,
-  Users,
+  User,
   Wrench,
 } from 'lucide-react';
 import {
@@ -20,9 +20,11 @@ import {
   HorizontalBarChart,
   RadialGauge,
   TimeSeriesDotChart,
+  VerticalBarChart,
 } from './ui/AdminCharts';
 import {
   aggregateClosedByCategory,
+  aggregateClosedByRating,
   aggregateClosedByTechnician,
   aggregateMesaFlowStates,
   formatDurationMinutes,
@@ -33,6 +35,8 @@ const BASE_OPTIONS = [
   { id: 'PERU', label: 'Base Perú' },
   { id: 'YL', label: 'Base YL' },
 ];
+
+const MONTHS_UPPER_ES = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 
 const PRIORITY_DOT = {
   urgente: { label: 'Urgente', dot: 'bg-red-600', text: 'text-red-700 dark:text-red-400' },
@@ -61,6 +65,16 @@ function getEquipmentStateColor(nombre = '') {
   return '#78716C';
 }
 
+function parseCalendarTile(dateStr) {
+  if (!dateStr) return { day: '--', month: 'S/F' };
+  const date = new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return { day: '--', month: 'S/F' };
+  return {
+    day: String(date.getDate()).padStart(2, '0'),
+    month: MONTHS_UPPER_ES[date.getMonth()] || 'MES',
+  };
+}
+
 function AnimatedNumber({ value, decimals = 0 }) {
   const target = Number(value) || 0;
   const [display, setDisplay] = useState(target);
@@ -79,7 +93,7 @@ function AnimatedNumber({ value, decimals = 0 }) {
       return undefined;
     }
 
-    const duration = 380;
+    const duration = 360;
     const startTime = performance.now();
     let frameId = null;
 
@@ -102,18 +116,51 @@ function AnimatedNumber({ value, decimals = 0 }) {
   return Math.round(display).toLocaleString('es-MX');
 }
 
-function SectionHeading({ id, icon: Icon, title, meta = '', actions = null }) {
+function MiniProgressRing({ value = 0, size = 46, strokeWidth = 4, color = '#FEC926' }) {
+  const safeVal = value == null || Number.isNaN(Number(value)) ? 0 : Math.min(100, Math.max(0, Number(value)));
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (safeVal / 100) * circumference;
+
   return (
-    <div id={id} className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/90 pb-3 dark:border-neutral-800">
-      <div className="flex items-center gap-2.5">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#111112] text-[#FEC926] dark:bg-[#FEC926]/15">
-          <Icon className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 className="text-base font-semibold tracking-tight text-stone-950 dark:text-white">
-            {title}
-          </h2>
-        </div>
+    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+      <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90" aria-hidden="true">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          className="stroke-stone-200 dark:stroke-neutral-800"
+          strokeWidth={strokeWidth}
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={color}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          style={{ transition: 'stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1)' }}
+        />
+      </svg>
+      <span className="pointer-events-none absolute font-mono text-[10px] font-bold tabular-nums text-stone-900 dark:text-white">
+        {value == null ? '—' : `${Math.round(safeVal)}%`}
+      </span>
+    </div>
+  );
+}
+
+function ChapterHeading({ id, icon: Icon, title, meta = '', actions = null }) {
+  return (
+    <div id={id} className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200/90 pb-3 pt-1 dark:border-neutral-800">
+      <div className="flex items-center gap-2">
+        <Icon className="h-4 w-4 text-stone-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+        <h2 className="text-[15px] font-semibold tracking-tight text-stone-950 dark:text-white">
+          {title}
+        </h2>
         {meta && (
           <span className="hidden text-xs text-stone-400 dark:text-neutral-500 sm:inline">
             · {meta}
@@ -242,6 +289,14 @@ export default function DashboardView({ token, onNavigateTab }) {
   const mesaFlowStatesData = useMemo(() => aggregateMesaFlowStates(mesaResumen), [mesaResumen]);
   const closedByMotive = useMemo(() => aggregateClosedByCategory(closedTickets), [closedTickets]);
   const closedByTech = useMemo(() => aggregateClosedByTechnician(closedTickets), [closedTickets]);
+  const ratingBuckets = useMemo(
+    () => aggregateClosedByRating(closedTickets).filter((b) => b.key >= 1 && b.key <= 5),
+    [closedTickets]
+  );
+  const ratedTotal = useMemo(
+    () => ratingBuckets.reduce((sum, b) => sum + (Number(b.value) || 0), 0),
+    [ratingBuckets]
+  );
 
   const totalEquipos = Number(resumen.totalEquipos) || 0;
   const totalEmpleados = Number(resumen.totalEmpleados) || 0;
@@ -257,22 +312,25 @@ export default function DashboardView({ token, onNavigateTab }) {
   const tasaCierre = totalTickets > 0 ? Math.round((finalizadosTotal / totalTickets) * 100) : 0;
   const satisfaccion = mesaResumen.promedio_satisfaccion != null ? Number(mesaResumen.promedio_satisfaccion) : null;
 
+  const recibidosPct = totalTickets > 0 ? Math.round((recibidosTotal / totalTickets) * 100) : 0;
+  const enProcesoPct = totalTickets > 0 ? Math.round((enProcesoTotal / totalTickets) * 100) : 0;
+  const finalizadosPct = totalTickets > 0 ? Math.round((finalizadosTotal / totalTickets) * 100) : 0;
+
+  const preventivosTotal = Number(kpisMantenimiento.preventivos) || 0;
+  const correctivosTotal = Number(kpisMantenimiento.correctivos) || 0;
+  const mantSum = preventivosTotal + correctivosTotal;
+  const preventivosShare = mantSum > 0 ? Math.round((preventivosTotal / mantSum) * 100) : 0;
+  const correctivosShare = mantSum > 0 ? Math.max(0, 100 - preventivosShare) : 0;
+
   if (loading && !data) {
     return (
-      <div className="mx-auto max-w-[1440px] space-y-6 p-4 sm:p-6 lg:p-8 animate-pulse">
+      <div className="mx-auto max-w-[1440px] space-y-8 p-4 sm:p-6 lg:p-8 animate-pulse">
         <div className="flex items-center justify-between">
-          <div className="h-8 w-44 rounded-lg bg-stone-200 dark:bg-neutral-800" />
-          <div className="h-10 w-64 rounded-lg bg-stone-200 dark:bg-neutral-800" />
+          <div className="h-8 w-44 rounded bg-stone-200 dark:bg-neutral-800" />
+          <div className="h-10 w-64 rounded bg-stone-200 dark:bg-neutral-800" />
         </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="h-72 rounded-xl bg-stone-200 dark:bg-neutral-800 lg:col-span-4" />
-          <div className="h-72 rounded-xl bg-stone-200 dark:bg-neutral-800 lg:col-span-8" />
-        </div>
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-60 rounded-xl bg-stone-200 dark:bg-neutral-800" />
-          ))}
-        </div>
+        <div className="h-40 rounded-md bg-stone-200 dark:bg-neutral-800" />
+        <div className="h-80 rounded-md bg-stone-200 dark:bg-neutral-800" />
       </div>
     );
   }
@@ -280,13 +338,13 @@ export default function DashboardView({ token, onNavigateTab }) {
   if (error && !data) {
     return (
       <div className="mx-auto max-w-lg p-6 sm:p-10">
-        <div className="dash-card space-y-4 rounded-xl border border-red-200 bg-white p-6 text-center dark:border-red-900/50 dark:bg-[#141416]">
+        <div className="space-y-4 rounded-md border border-red-200 bg-white p-6 text-center dark:border-red-900/50 dark:bg-[#141416]">
           <AlertTriangle className="mx-auto h-8 w-8 text-red-600 dark:text-red-400" strokeWidth={1.75} />
           <p className="text-sm font-medium text-stone-900 dark:text-white">{error}</p>
           <button
             type="button"
             onClick={handleRefresh}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-stone-950 px-4 py-2 text-xs font-semibold text-[#FEC926] transition-colors hover:bg-neutral-800 dark:bg-[#FEC926] dark:text-neutral-950"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-stone-950 px-4 py-2 text-xs font-semibold text-[#FEC926] transition-colors hover:bg-neutral-800 dark:bg-[#FEC926] dark:text-neutral-950"
           >
             Reintentar
           </button>
@@ -296,54 +354,48 @@ export default function DashboardView({ token, onNavigateTab }) {
   }
 
   const flowSteps = [
-    { label: '1. Recibidos', count: recibidosTotal, sub: `${mesaResumen.sin_asignar || 0} sin asignar · ${mesaResumen.asignados || 0} asignados`, color: '#FEC926' },
-    { label: '2. En proceso', count: enProcesoTotal, sub: `${mesaResumen.prioritarios_activos || 0} alta / urgente activos`, color: '#3B82F6' },
-    { label: '3. Finalizados', count: finalizadosTotal, sub: `${mesaResumen.finalizados_mes || 0} este mes · ${tasaCierre}% cierre`, color: '#10B981' },
+    {
+      label: 'Recibidos',
+      count: recibidosTotal,
+      pct: recibidosPct,
+      sub: `${mesaResumen.sin_asignar || 0} sin asignar · ${mesaResumen.asignados || 0} asignados`,
+      color: '#FEC926',
+      dot: 'bg-[#FEC926]',
+    },
+    {
+      label: 'En proceso',
+      count: enProcesoTotal,
+      pct: enProcesoPct,
+      sub: `${mesaResumen.prioritarios_activos || 0} prioridad alta / urgente`,
+      color: '#2563EB',
+      dot: 'bg-blue-600',
+    },
+    {
+      label: 'Finalizados',
+      count: finalizadosTotal,
+      pct: finalizadosPct,
+      sub: `${mesaResumen.finalizados_mes || 0} cerrados este mes`,
+      color: '#059669',
+      dot: 'bg-emerald-600',
+    },
   ];
 
   return (
     <div className={`mx-auto max-w-[1440px] space-y-10 p-4 sm:p-6 lg:p-8 transition-opacity duration-200 ${isRefreshing ? 'opacity-75' : 'opacity-100'}`}>
-      {/* Encabezado global con filtro Perú / YL y accesos rápidos de sección */}
+      {/* ================================================================= */}
+      {/* ENCABEZADO EJECUTIVO + FILTRO DE BASE PERÚ / YL                   */}
+      {/* ================================================================= */}
       <header className="dash-enter flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
+          <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-white sm:text-[26px]">
             Inicio
           </h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-500 dark:text-neutral-400">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="relative flex h-2 w-2" aria-hidden="true">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <MapPin className="h-3.5 w-3.5 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
-              <span>{selectedBase === 'ALL' ? 'Todas las bases (Perú y YL)' : activeBaseLabel}</span>
+          <div className="mt-1 flex items-center gap-2 text-xs text-stone-500 dark:text-neutral-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            <MapPin className="h-3.5 w-3.5 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+            <span className="font-medium text-stone-700 dark:text-neutral-300">
+              {selectedBase === 'ALL' ? 'Todas las bases (Perú y YL)' : activeBaseLabel}
             </span>
-
-            <span className="hidden text-stone-300 dark:text-neutral-700 sm:inline">|</span>
-
-            <nav aria-label="Ir a sección" className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => scrollToBlock('bloque-mesa')}
-                className="cursor-pointer font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-[#FEC926]"
-              >
-                Mesa de Ayuda
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToBlock('bloque-inventario')}
-                className="cursor-pointer font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-[#FEC926]"
-              >
-                Inventario
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToBlock('bloque-mantenimiento')}
-                className="cursor-pointer font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-400 dark:hover:text-[#FEC926]"
-              >
-                Mantenimiento
-              </button>
-            </nav>
           </div>
         </div>
 
@@ -351,7 +403,7 @@ export default function DashboardView({ token, onNavigateTab }) {
           <div
             role="group"
             aria-label="Filtrar indicadores por base"
-            className="dash-card inline-flex items-center rounded-lg border border-stone-200/90 bg-white p-1 dark:border-neutral-800 dark:bg-[#141416]"
+            className="inline-flex items-center rounded-md border border-stone-200 bg-white p-0.5 dark:border-neutral-800 dark:bg-[#141416]"
           >
             {BASE_OPTIONS.map((opt) => {
               const isSelected = selectedBase === opt.id;
@@ -361,10 +413,10 @@ export default function DashboardView({ token, onNavigateTab }) {
                   type="button"
                   onClick={() => setSelectedBase(opt.id)}
                   aria-pressed={isSelected}
-                  className={`min-h-[34px] cursor-pointer rounded-md px-3.5 text-xs font-semibold transition-all duration-200 ${
+                  className={`min-h-[34px] cursor-pointer rounded-[4px] px-3.5 text-xs font-semibold transition-colors ${
                     isSelected
-                      ? 'bg-[#111112] text-[#FEC926] shadow-xs dark:bg-[#FEC926] dark:text-neutral-950'
-                      : 'text-stone-600 hover:bg-stone-100/80 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-neutral-800/60 dark:hover:text-white'
+                      ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950'
+                      : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-neutral-800/70 dark:hover:text-white'
                   }`}
                 >
                   {opt.label}
@@ -379,7 +431,7 @@ export default function DashboardView({ token, onNavigateTab }) {
             disabled={isRefreshing}
             aria-label="Actualizar datos"
             title="Actualizar datos"
-            className="dash-card inline-flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-lg border border-stone-200/90 bg-white text-stone-600 transition-all hover:border-stone-300 hover:text-stone-950 disabled:opacity-50 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-white"
+            className="inline-flex h-[38px] w-[38px] cursor-pointer items-center justify-center rounded-md border border-stone-200 bg-white text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-950 disabled:opacity-50 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-white"
           >
             <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#FEC926]' : ''}`} strokeWidth={1.75} aria-hidden="true" />
           </button>
@@ -387,10 +439,193 @@ export default function DashboardView({ token, onNavigateTab }) {
       </header>
 
       {/* ================================================================= */}
-      {/* BLOQUE 1: MESA DE AYUDA (SOLO TICKETS)                            */}
+      {/* BARRA EJECUTIVA UNIFICADA DE 3 PILARES (DIVISORES DE 1PX)         */}
       {/* ================================================================= */}
-      <section aria-labelledby="bloque-mesa" className="dash-enter dash-delay-1 space-y-5">
-        <SectionHeading
+      <section
+        aria-label="Resumen por área"
+        className="dash-enter dash-delay-1 grid grid-cols-1 divide-y divide-stone-200/90 overflow-hidden rounded-md border border-stone-200/90 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#141416] md:grid-cols-3 md:divide-x md:divide-y-0"
+      >
+        {/* Pilar 01: Mesa de Ayuda */}
+        <button
+          type="button"
+          onClick={() => scrollToBlock('bloque-mesa')}
+          className="dash-card-interactive group relative flex cursor-pointer flex-col justify-between p-5 text-left"
+        >
+          <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:text-neutral-400">
+              <Ticket className="h-3.5 w-3.5 text-amber-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Mesa de Ayuda</span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              {tasaCierre}% cierre
+              <ArrowUpRight className="h-3.5 w-3.5 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-stone-900 dark:text-neutral-500 dark:group-hover:text-[#FEC926]" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="mt-4 flex items-end justify-between gap-4">
+            <div>
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-3xl font-bold leading-none tracking-tight tabular-nums text-stone-950 dark:text-white">
+                  <AnimatedNumber value={activosTickets} />
+                </span>
+                <span className="text-xs font-medium text-stone-500 dark:text-neutral-400">
+                  {activosTickets === 1 ? 'activo' : 'activos'}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-stone-500 dark:text-neutral-400">
+                <strong className="font-mono text-stone-800 dark:text-neutral-200">{finalizadosTotal}</strong> finalizados de{' '}
+                <strong className="font-mono text-stone-800 dark:text-neutral-200">{totalTickets}</strong> totales
+              </p>
+            </div>
+
+            {activosTickets === 0 ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+                Al día
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-[#FEC926]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FEC926]" aria-hidden="true" />
+                En cola
+              </span>
+            )}
+          </div>
+
+          <div className="mt-4 space-y-2.5">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+              <div className="h-full bg-[#FEC926] transition-all duration-500" style={{ width: `${recibidosPct}%` }} />
+              <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${enProcesoPct}%` }} />
+              <div className="h-full bg-emerald-600 transition-all duration-500" style={{ width: `${finalizadosPct}%` }} />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-neutral-400">
+              <span className="inline-flex items-center gap-1">
+                <Star className="h-3 w-3 fill-[#FEC926] text-[#FEC926]" aria-hidden="true" />
+                <strong className="font-mono text-stone-800 dark:text-neutral-200">
+                  {satisfaccion != null ? satisfaccion.toFixed(1) : '—'}
+                </strong>
+                <span>/ 5 satisfacción</span>
+              </span>
+              <span className="font-mono text-stone-600 dark:text-neutral-300">
+                {mesaResumen.con_reporte_pdf || 0} PDF R4PTI1
+              </span>
+            </div>
+          </div>
+        </button>
+
+        {/* Pilar 02: Inventario y Personal */}
+        <button
+          type="button"
+          onClick={() => scrollToBlock('bloque-inventario')}
+          className="dash-card-interactive group flex cursor-pointer flex-col justify-between p-5 text-left"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:text-neutral-400">
+              <Monitor className="h-3.5 w-3.5 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+              <span>Inventario y Personal</span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+              {asignadosPct}% asignados
+              <ArrowUpRight className="h-3.5 w-3.5 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-stone-900 dark:text-neutral-500 dark:group-hover:text-[#FEC926]" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="mt-4 flex items-end justify-between gap-4">
+            <div>
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-3xl font-bold leading-none tracking-tight tabular-nums text-stone-950 dark:text-white">
+                  <AnimatedNumber value={totalEquipos} />
+                </span>
+                <span className="text-xs font-medium text-stone-500 dark:text-neutral-400">equipos</span>
+              </div>
+              <p className="mt-1.5 text-xs text-stone-500 dark:text-neutral-400">
+                <strong className="font-mono text-stone-800 dark:text-neutral-200">{totalEmpleados}</strong> colaboradores activos
+              </p>
+            </div>
+            <span className="font-mono text-xs font-semibold text-stone-600 dark:text-neutral-300">
+              {equiposPorEmpleado} eq/p
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-2.5">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+              <div className="h-full bg-emerald-600 transition-all duration-500" style={{ width: `${asignadosPct}%` }} />
+              <div className="h-full bg-[#FEC926] transition-all duration-500" style={{ width: `${resguardoPct}%` }} />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-neutral-400">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+                {equipmentCounts.asignados} en uso
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#FEC926]" aria-hidden="true" />
+                {equipmentCounts.resguardo} en resguardo
+              </span>
+            </div>
+          </div>
+        </button>
+
+        {/* Pilar 03: Mantenimiento y Agenda */}
+        <button
+          type="button"
+          onClick={() => scrollToBlock('bloque-mantenimiento')}
+          className="dash-card-interactive group flex cursor-pointer flex-col justify-between p-5 text-left"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:text-neutral-400">
+              <Wrench className="h-3.5 w-3.5 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+              <span>Mantenimiento</span>
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-amber-700 dark:text-[#FEC926]">
+              {kpisMantenimiento.programados || 0} agendados
+              <ArrowUpRight className="h-3.5 w-3.5 text-stone-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-stone-900 dark:text-neutral-500 dark:group-hover:text-[#FEC926]" aria-hidden="true" />
+            </span>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between gap-4">
+            <div>
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-3xl font-bold leading-none tracking-tight tabular-nums text-stone-950 dark:text-white">
+                  <AnimatedNumber value={resumen.mantenimientosMes || 0} />
+                </span>
+                <span className="text-xs font-medium text-stone-500 dark:text-neutral-400">este mes</span>
+              </div>
+              <p className="mt-1.5 text-xs text-stone-500 dark:text-neutral-400">
+                <strong className="font-mono text-stone-800 dark:text-neutral-200">{resumen.totalMantenimientos || 0}</strong> servicios acumulados
+              </p>
+            </div>
+
+            <MiniProgressRing
+              value={kpisMantenimiento.cumplimientoPreventivo}
+              size={48}
+              strokeWidth={4}
+              color="#FEC926"
+            />
+          </div>
+
+          <div className="mt-4 space-y-2.5">
+            <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+              <div className="h-full bg-[#FEC926] transition-all duration-500" style={{ width: `${preventivosShare}%` }} />
+              <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${correctivosShare}%` }} />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-stone-500 dark:text-neutral-400">
+              <span>{preventivosTotal} preventivos · {correctivosTotal} correctivos</span>
+              <span className="font-mono font-medium text-emerald-700 dark:text-emerald-400">
+                {kpisMantenimiento.realizados || 0} hechos
+              </span>
+            </div>
+          </div>
+        </button>
+      </section>
+
+      {/* ================================================================= */}
+      {/* CAPÍTULO 01: MESA DE AYUDA (100% TICKETS)                         */}
+      {/* ================================================================= */}
+      <section aria-labelledby="bloque-mesa" className="dash-enter dash-delay-2 space-y-4">
+        <ChapterHeading
           id="bloque-mesa"
           icon={Ticket}
           title="Mesa de Ayuda"
@@ -399,7 +634,7 @@ export default function DashboardView({ token, onNavigateTab }) {
             <button
               type="button"
               onClick={() => onNavigateTab?.('tickets')}
-              className="inline-flex cursor-pointer items-center gap-1 font-medium text-stone-700 hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
+              className="inline-flex cursor-pointer items-center gap-1 font-medium text-stone-700 transition-colors hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
             >
               <span>Abrir Mesa de Ayuda</span>
               <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -407,224 +642,260 @@ export default function DashboardView({ token, onNavigateTab }) {
           }
         />
 
-        {/* Panel de flujo 3 pasos ITZ + Gráfica de tiempos de atención */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Panel oscuro corporativo ITZ con total, embudo 3 pasos y satisfacción */}
-          <div className="dash-card relative flex flex-col justify-between overflow-hidden rounded-xl border border-neutral-800 bg-[#111112] p-5 text-white lg:col-span-4">
-            <span className="absolute inset-x-0 top-0 h-[3px] bg-[#FEC926]" aria-hidden="true" />
-            <div>
-              <div className="flex items-end justify-between gap-3 border-b border-white/10 pb-4">
-                <div>
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-400">
-                    Tickets activos
-                  </span>
-                  <div className="mt-1 flex items-baseline gap-2.5">
-                    <span className="font-mono text-3xl font-bold leading-none tabular-nums text-white">
-                      <AnimatedNumber value={activosTickets} />
-                    </span>
-                    <span className="text-xs text-neutral-400">
-                      de <strong className="font-mono text-neutral-200">{totalTickets}</strong> totales
-                    </span>
-                  </div>
-                </div>
-                <span className="font-mono text-xs font-semibold text-emerald-400">
-                  {tasaCierre}% cierre
-                </span>
-              </div>
+        {/* Panel unificado de Mesa de Ayuda: Tiempos + Flujo / Satisfacción + Analítica 3 columnas */}
+        <div className="overflow-hidden rounded-md border border-stone-200/90 bg-white dark:border-neutral-800 dark:bg-[#141416]">
+          {/* Mitad superior: Curva suave de tiempos (8 cols) | Flujo y satisfacción 5★->1★ (4 cols) */}
+          <div className="grid grid-cols-1 divide-y divide-stone-200/90 dark:divide-neutral-800 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+            <div className="p-6 lg:col-span-8">
+              <TimeSeriesDotChart
+                embedded
+                title="Tiempos de atención"
+                subtitle="Evolución promedio laboral por etapa del ticket"
+                tickets={mesaTickets}
+              />
+            </div>
 
-              {/* Embudo 3 pasos */}
-              <div className="mt-4 space-y-3.5">
-                {flowSteps.map((step, idx) => {
-                  const pct = totalTickets > 0 ? Math.round((step.count / totalTickets) * 100) : 0;
-                  return (
-                    <div key={step.label} className="space-y-1.5">
+            <div className="flex flex-col justify-between gap-6 p-6 lg:col-span-4">
+              {/* Flujo 3 pasos */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">
+                      Flujo de tickets
+                    </h3>
+                    <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+                      Proceso operativo en 3 etapas
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    {tasaCierre}% cierre
+                  </span>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {flowSteps.map((step, idx) => (
+                    <div key={step.label} className="space-y-1">
                       <div className="flex items-baseline justify-between gap-2 text-xs">
-                        <span className="font-medium text-neutral-200">{step.label}</span>
-                        <span className="font-mono font-bold tabular-nums text-white">
+                        <span className="inline-flex items-center gap-2 font-medium text-stone-700 dark:text-neutral-200">
+                          <span className={`h-2 w-2 rounded-full ${step.dot}`} aria-hidden="true" />
+                          {step.label}
+                        </span>
+                        <span className="font-mono font-bold tabular-nums text-stone-950 dark:text-white">
                           {step.count}{' '}
-                          <span className="font-normal text-neutral-400">({pct}%)</span>
+                          <span className="font-normal text-stone-400 dark:text-neutral-500">({step.pct}%)</span>
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
                         <div
-                          className="dash-bar-fill h-full rounded-full transition-all duration-500"
+                          className="dash-bar-fill h-full rounded-full"
                           style={{
-                            width: `${step.count > 0 ? Math.max(pct, 6) : 0}%`,
+                            width: `${step.count > 0 ? Math.max(step.pct, 6) : 0}%`,
                             backgroundColor: step.color,
-                            animationDelay: `${idx * 70}ms`,
+                            animationDelay: `${idx * 60}ms`,
                           }}
                         />
                       </div>
-                      <div className="text-[11px] text-neutral-400">{step.sub}</div>
+                      <div className="text-[11px] text-stone-400 dark:text-neutral-500">{step.sub}</div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Satisfacción visual + Reportes R4PTI1 */}
-            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
-              <div className="rounded-lg bg-white/[0.04] p-3 ring-1 ring-white/[0.06]">
-                <span className="text-[11px] font-medium text-neutral-400">Satisfacción</span>
-                <div className="mt-1 flex items-baseline gap-1">
-                  <span className="font-mono text-xl font-bold tabular-nums text-white">
-                    {satisfaccion != null ? <AnimatedNumber value={satisfaccion} decimals={1} /> : '—'}
-                  </span>
-                  <span className="text-xs text-neutral-500">/ 5</span>
-                </div>
-                <div className="mt-1.5 flex items-center gap-0.5" aria-hidden="true">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <Star
-                      key={n}
-                      className={`h-3 w-3 ${
-                        satisfaccion != null && n <= Math.round(satisfaccion)
-                          ? 'fill-[#FEC926] text-[#FEC926]'
-                          : 'text-neutral-700'
-                      }`}
-                    />
                   ))}
                 </div>
               </div>
 
-              <div className="rounded-lg bg-white/[0.04] p-3 ring-1 ring-white/[0.06]">
-                <span className="text-[11px] font-medium text-neutral-400">Reportes R4PTI1</span>
-                <div className="mt-1 flex items-center gap-1.5">
-                  <FileCheck2 className="h-4 w-4 text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="font-mono text-xl font-bold tabular-nums text-white">
-                    <AnimatedNumber value={mesaResumen.con_reporte_pdf || 0} />
-                  </span>
-                </div>
-                <div className="mt-1.5 text-[11px] text-neutral-400">
-                  {mesaResumen.total_calificados || 0} calificados
-                </div>
-              </div>
-            </div>
-          </div>
+              {/* Satisfacción 5★ -> 1★ + Reportes R4PTI1 */}
+              <div className="border-t border-stone-200/80 pt-5 dark:border-neutral-800">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-mono text-2xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
+                        {satisfaccion != null ? <AnimatedNumber value={satisfaccion} decimals={1} /> : '—'}
+                      </span>
+                      <span className="text-xs text-stone-400 dark:text-neutral-500">/ 5</span>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-0.5" aria-hidden="true">
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            className={`h-3 w-3 ${
+                              satisfaccion != null && n <= Math.round(satisfaccion)
+                                ? 'fill-[#FEC926] text-[#FEC926]'
+                                : 'text-stone-200 dark:text-neutral-700'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[11px] text-stone-400 dark:text-neutral-500">
+                        {mesaResumen.total_calificados || 0} evaluaciones
+                      </span>
+                    </div>
+                  </div>
 
-          <div className="lg:col-span-8">
-            <TimeSeriesDotChart
-              title="Tiempos de atención"
-              subtitle="Promedio laboral por etapa de tickets"
-              tickets={mesaTickets}
-            />
-          </div>
-        </div>
+                  <div className="text-right">
+                    <span className="inline-flex items-center gap-1 font-mono text-sm font-bold text-stone-900 dark:text-white">
+                      <FileCheck2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} aria-hidden="true" />
+                      {mesaResumen.con_reporte_pdf || 0}
+                    </span>
+                    <span className="block text-[10px] font-medium uppercase tracking-wider text-stone-400 dark:text-neutral-500">
+                      PDF R4PTI1
+                    </span>
+                  </div>
+                </div>
 
-        {/* Cola activa de tickets (solo cuando hay pendientes) */}
-        {activeTicketsQueue.length > 0 && (
-          <div className="dash-card rounded-xl border border-stone-200/90 bg-white dark:border-neutral-800 dark:bg-[#141416]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 px-5 py-3.5 dark:border-neutral-800">
-              <div className="flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-[#FEC926]" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-stone-950 dark:text-white">
-                  Tickets activos en cola ({activeTicketsQueue.length})
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigateTab?.('tickets')}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-stone-700 hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
-              >
-                <span>Atender</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-stone-200/80 text-[11px] font-medium text-stone-500 dark:border-neutral-800 dark:text-neutral-400">
-                    <th className="px-5 py-2.5">Folio</th>
-                    <th className="px-4 py-2.5">Motivo</th>
-                    <th className="px-4 py-2.5">Solicitante</th>
-                    <th className="px-4 py-2.5">Prioridad</th>
-                    <th className="px-4 py-2.5">Técnico</th>
-                    <th className="px-5 py-2.5 text-right">Estado</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100 dark:divide-neutral-800/80">
-                  {activeTicketsQueue.map((ticket) => {
-                    const prio = PRIORITY_DOT[String(ticket.prioridad || '').toLowerCase()] || PRIORITY_DOT.media;
-                    const stateMeta = TICKET_STATE_LABEL[ticket.estado] || { label: ticket.estado, dot: 'bg-stone-400' };
-                    const motive = [ticket.motivo_grupo, ticket.motivo_opcion].filter(Boolean).join(' · ') || ticket.categoria_falla || ticket.titulo || 'Soporte técnico';
+                {/* Desglose compacto 5★ -> 1★ */}
+                <div className="mt-3.5 space-y-1.5">
+                  {ratingBuckets.map((bucket) => {
+                    const pct = ratedTotal > 0 ? Math.round((bucket.value / ratedTotal) * 100) : 0;
                     return (
-                      <tr key={ticket.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-neutral-800/35">
-                        <td className="whitespace-nowrap px-5 py-3 font-mono font-semibold text-stone-950 dark:text-white">
-                          {ticket.folio || `#${ticket.id}`}
-                        </td>
-                        <td className="max-w-[260px] truncate px-4 py-3 font-medium text-stone-800 dark:text-neutral-200">
-                          {motive}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-stone-600 dark:text-neutral-400">
-                          {ticket.solicitante_nombre || '—'}
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <span className={`inline-flex items-center gap-1.5 font-medium ${prio.text}`}>
-                            <span className={`h-1.5 w-1.5 rounded-full ${prio.dot}`} aria-hidden="true" />
-                            {prio.label}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-stone-600 dark:text-neutral-400">
-                          {ticket.tecnico_nombre || 'Sin asignar'}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3 text-right">
-                          <span className="inline-flex items-center gap-1.5 font-medium text-stone-800 dark:text-neutral-200">
-                            <span className={`h-1.5 w-1.5 rounded-full ${stateMeta.dot}`} aria-hidden="true" />
-                            {stateMeta.label}
-                          </span>
-                        </td>
-                      </tr>
+                      <div key={bucket.key} className="flex items-center gap-2 text-[11px]">
+                        <span className="w-7 shrink-0 font-mono font-medium text-stone-500 dark:text-neutral-400">
+                          {bucket.key}★
+                        </span>
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+                          <div
+                            className="dash-bar-fill h-full rounded-full"
+                            style={{
+                              width: `${bucket.value > 0 ? Math.max(pct, 6) : 0}%`,
+                              backgroundColor: bucket.color,
+                            }}
+                          />
+                        </div>
+                        <span className="w-6 shrink-0 text-right font-mono tabular-nums text-stone-500 dark:text-neutral-400">
+                          {bucket.value}
+                        </span>
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
+                </div>
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Analítica de Tickets: Estado + Motivos + Técnicos */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-          <DonutChart
-            title="Estado de tickets"
-            subtitle="Distribución por etapa"
-            data={mesaFlowStatesData}
-            centerLabel="Tickets"
-            centerValue={totalTickets}
-            emptyMessage="Sin tickets registrados"
-          />
+          {/* Desglose analítico de tickets en 3 columnas separadas por líneas limpias */}
+          <div className="grid grid-cols-1 divide-y divide-stone-200/90 border-t border-stone-200/90 dark:divide-neutral-800 dark:border-neutral-800 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+            <div className="p-6">
+              <DonutChart
+                embedded
+                title="Estado de tickets"
+                subtitle="Distribución por etapa"
+                data={mesaFlowStatesData}
+                centerLabel="Tickets"
+                centerValue={totalTickets}
+                emptyMessage="Sin tickets registrados"
+              />
+            </div>
 
-          <HorizontalBarChart
-            title="Cerrados por motivo"
-            subtitle="Incidencias resueltas"
-            data={closedByMotive}
-            barColor="#EAB308"
-            barColorEnd="#FEC926"
-            maxItems={6}
-            emptyMessage="Aún no hay tickets cerrados"
-          />
+            <div className="p-6">
+              <HorizontalBarChart
+                embedded
+                title="Cerrados por motivo"
+                subtitle="Incidencias resueltas"
+                data={closedByMotive}
+                barColor="#EAB308"
+                barColorEnd="#FEC926"
+                maxItems={6}
+                emptyMessage="Aún no hay tickets cerrados"
+              />
+            </div>
 
-          <HorizontalBarChart
-            title="Desempeño por técnico"
-            subtitle="Cierres, tiempo promedio y calificación"
-            data={closedByTech}
-            barColor="#059669"
-            barColorEnd="#34D399"
-            maxItems={6}
-            emptyMessage="Aún no hay tickets cerrados"
-            renderSubtext={(item) => (
-              <span>
-                Promedio: <strong className="font-mono text-stone-800 dark:text-neutral-200">{formatDurationMinutes(item.avgMinutes)}</strong>
-                {item.avgRating ? ` · ★ ${item.avgRating}` : ''}
-              </span>
-            )}
-          />
+            <div className="p-6">
+              <HorizontalBarChart
+                embedded
+                title="Desempeño por técnico"
+                subtitle="Cierres, tiempo promedio y calificación"
+                data={closedByTech}
+                barColor="#059669"
+                barColorEnd="#10B981"
+                showInitials
+                maxItems={5}
+                emptyMessage="Aún no hay tickets cerrados"
+                renderSubtext={(item) => (
+                  <span>
+                    Prom. <strong className="font-mono text-stone-700 dark:text-neutral-300">{formatDurationMinutes(item.avgMinutes)}</strong>
+                    {item.avgRating ? ` · ★ ${item.avgRating}` : ''}
+                  </span>
+                )}
+              />
+            </div>
+          </div>
+
+          {/* Cola activa de tickets (integrada al fondo del módulo solo cuando hay pendientes) */}
+          {activeTicketsQueue.length > 0 && (
+            <div className="border-t border-stone-200/90 dark:border-neutral-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-stone-50/70 px-6 py-3 dark:bg-neutral-900/40">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#FEC926]" aria-hidden="true" />
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-stone-700 dark:text-neutral-300">
+                    Cola activa ({activeTicketsQueue.length})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('tickets')}
+                  className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-stone-700 hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
+                >
+                  <span>Atender</span>
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="overflow-x-auto border-t border-stone-200/80 dark:border-neutral-800">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-stone-100 text-[11px] font-medium text-stone-500 dark:border-neutral-800/80 dark:text-neutral-400">
+                      <th className="px-6 py-2.5">Folio</th>
+                      <th className="px-4 py-2.5">Motivo</th>
+                      <th className="px-4 py-2.5">Solicitante</th>
+                      <th className="px-4 py-2.5">Prioridad</th>
+                      <th className="px-4 py-2.5">Técnico</th>
+                      <th className="px-6 py-2.5 text-right">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                    {activeTicketsQueue.map((ticket) => {
+                      const prio = PRIORITY_DOT[String(ticket.prioridad || '').toLowerCase()] || PRIORITY_DOT.media;
+                      const stateMeta = TICKET_STATE_LABEL[ticket.estado] || { label: ticket.estado, dot: 'bg-stone-400' };
+                      const motive = [ticket.motivo_grupo, ticket.motivo_opcion].filter(Boolean).join(' · ') || ticket.categoria_falla || ticket.titulo || 'Soporte técnico';
+                      return (
+                        <tr key={ticket.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-neutral-800/35">
+                          <td className="whitespace-nowrap px-6 py-3 font-mono font-semibold text-stone-950 dark:text-white">
+                            {ticket.folio || `#${ticket.id}`}
+                          </td>
+                          <td className="max-w-[260px] truncate px-4 py-3 font-medium text-stone-800 dark:text-neutral-200">
+                            {motive}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-stone-600 dark:text-neutral-400">
+                            {ticket.solicitante_nombre || '—'}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <span className={`inline-flex items-center gap-1.5 font-medium ${prio.text}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${prio.dot}`} aria-hidden="true" />
+                              {prio.label}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-stone-600 dark:text-neutral-400">
+                            {ticket.tecnico_nombre || 'Sin asignar'}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-3 text-right">
+                            <span className="inline-flex items-center gap-1.5 font-medium text-stone-800 dark:text-neutral-200">
+                              <span className={`h-1.5 w-1.5 rounded-full ${stateMeta.dot}`} aria-hidden="true" />
+                              {stateMeta.label}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
       {/* ================================================================= */}
-      {/* BLOQUE 2: INVENTARIO Y PERSONAL                                   */}
+      {/* CAPÍTULO 02: INVENTARIO Y PERSONAL                                */}
       {/* ================================================================= */}
-      <section aria-labelledby="bloque-inventario" className="dash-enter dash-delay-2 space-y-5">
-        <SectionHeading
+      <section aria-labelledby="bloque-inventario" className="dash-enter dash-delay-3 space-y-4">
+        <ChapterHeading
           id="bloque-inventario"
           icon={Monitor}
           title="Inventario y Personal"
@@ -659,119 +930,27 @@ export default function DashboardView({ token, onNavigateTab }) {
           }
         />
 
-        {/* 3 KPIs exclusivos de Inventario y Personal */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.('inventory')}
-            className="dash-card dash-card-interactive group flex cursor-pointer flex-col justify-between rounded-xl border border-stone-200/90 bg-white p-5 text-left dark:border-neutral-800 dark:bg-[#141416]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 dark:text-neutral-400">
-                <Monitor className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
-                Equipos activos
-              </span>
-              <span className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                {asignadosPct}% asignados
-              </span>
-            </div>
-
-            <div className="mt-3">
-              <div className="font-mono text-3xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
-                <AnimatedNumber value={totalEquipos} />
-              </div>
-              <div className="mt-3 flex h-2 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
-                <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${asignadosPct}%` }} />
-                <div className="h-full bg-[#FEC926] transition-all duration-500" style={{ width: `${resguardoPct}%` }} />
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] text-stone-500 dark:border-neutral-800/80 dark:text-neutral-400">
-              <span>{equipmentCounts.asignados} asignados</span>
-              <span>{equipmentCounts.resguardo} en resguardo</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.('inventory')}
-            className="dash-card dash-card-interactive group flex cursor-pointer flex-col justify-between rounded-xl border border-stone-200/90 bg-white p-5 text-left dark:border-neutral-800 dark:bg-[#141416]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 dark:text-neutral-400">
-                <Archive className="h-4 w-4 text-amber-600 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
-                Disponibles en resguardo
-              </span>
-              <ArrowRight className="h-4 w-4 text-stone-300 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-stone-800 dark:text-neutral-600 dark:group-hover:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-
-            <div className="mt-3">
-              <div className="font-mono text-3xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
-                <AnimatedNumber value={equipmentCounts.resguardo} />
-              </div>
-              <div className="mt-1.5 text-xs text-stone-500 dark:text-neutral-400">
-                {resguardoPct}% del parque activo
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] text-stone-500 dark:border-neutral-800/80 dark:text-neutral-400">
-              <span>En mantenimiento: {equipmentCounts.mantenimiento}</span>
-              <span>Bajas históricas: {equipmentCounts.bajas}</span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab?.('empleados')}
-            className="dash-card dash-card-interactive group flex cursor-pointer flex-col justify-between rounded-xl border border-stone-200/90 bg-white p-5 text-left dark:border-neutral-800 dark:bg-[#141416]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-stone-500 dark:text-neutral-400">
-                <Users className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
-                Personal activo
-              </span>
-              <ArrowRight className="h-4 w-4 text-stone-300 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-stone-800 dark:text-neutral-600 dark:group-hover:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-
-            <div className="mt-3">
-              <div className="font-mono text-3xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
-                <AnimatedNumber value={totalEmpleados} />
-              </div>
-              <div className="mt-1.5 text-xs text-stone-500 dark:text-neutral-400">
-                {selectedBase === 'ALL' ? 'Perú y YL' : activeBaseLabel}
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5 text-[11px] text-stone-500 dark:border-neutral-800/80 dark:text-neutral-400">
-              <span>Promedio de activos</span>
-              <span className="font-mono font-semibold text-stone-900 dark:text-white">
-                {equiposPorEmpleado} eq / pers.
-              </span>
-            </div>
-          </button>
-        </div>
-
-        {/* Gráficas de Inventario: Categorías + Estado */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <HorizontalBarChart
+        {/* Panel unificado de Inventario: Columnas verticales (7 cols) | Estado del parque (5 cols) */}
+        <div className="grid grid-cols-1 divide-y divide-stone-200/90 overflow-hidden rounded-md border border-stone-200/90 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#141416] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          <div className="p-6 lg:col-span-7">
+            <VerticalBarChart
+              embedded
               title="Categorías de equipos"
-              subtitle="Activos por tipo de equipo"
+              subtitle="Activos registrados por clasificación"
               data={categoriasActivas}
-              barColor="#D97706"
-              barColorEnd="#FEC926"
-              maxItems={8}
+              maxItems={7}
               emptyMessage="Sin equipos registrados en esta base"
             />
           </div>
 
-          <div className="dash-card flex flex-col gap-5 rounded-xl border border-stone-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416] lg:col-span-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-stone-950 dark:text-white">Estado del inventario</h3>
-                <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">Condición operativa total</p>
-              </div>
-              <FolderTree className="h-4 w-4 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex flex-col justify-between gap-5 p-6 lg:col-span-5">
+            <div>
+              <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">
+                Estado del parque
+              </h3>
+              <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+                Distribución operativa del inventario
+              </p>
             </div>
 
             <div className="my-auto">
@@ -784,15 +963,36 @@ export default function DashboardView({ token, onNavigateTab }) {
                 ariaLabel="Distribución de equipos por estado"
               />
             </div>
+
+            <div className="grid grid-cols-3 divide-x divide-stone-200/80 border-t border-stone-200/80 pt-4 dark:divide-neutral-800 dark:border-neutral-800">
+              <div className="pr-3">
+                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Resguardo</span>
+                <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-amber-700 dark:text-[#FEC926]">
+                  <AnimatedNumber value={equipmentCounts.resguardo} />
+                </p>
+              </div>
+              <div className="px-3">
+                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Personal</span>
+                <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-stone-950 dark:text-white">
+                  <AnimatedNumber value={totalEmpleados} />
+                </p>
+              </div>
+              <div className="pl-3">
+                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Ratio</span>
+                <p className="mt-0.5 font-mono text-base font-bold tabular-nums text-stone-950 dark:text-white">
+                  {equiposPorEmpleado}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ================================================================= */}
-      {/* BLOQUE 3: MANTENIMIENTO Y AGENDA                                  */}
+      {/* CAPÍTULO 03: MANTENIMIENTO Y AGENDA                               */}
       {/* ================================================================= */}
-      <section aria-labelledby="bloque-mantenimiento" className="dash-enter dash-delay-3 space-y-5">
-        <SectionHeading
+      <section aria-labelledby="bloque-mantenimiento" className="dash-enter dash-delay-4 space-y-4">
+        <ChapterHeading
           id="bloque-mantenimiento"
           icon={Wrench}
           title="Mantenimiento y Agenda"
@@ -819,22 +1019,23 @@ export default function DashboardView({ token, onNavigateTab }) {
           }
         />
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Cumplimiento preventivo + métricas de mantenimiento */}
-          <div className="dash-card flex flex-col justify-between gap-5 rounded-xl border border-stone-200/90 bg-white p-5 dark:border-neutral-800 dark:bg-[#141416] lg:col-span-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-stone-950 dark:text-white">Cumplimiento preventivo</h3>
-                <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
-                  {resumen.mantenimientosMes || 0} ejecutados este mes · {resumen.totalMantenimientos || 0} total
-                </p>
-              </div>
+        {/* Panel unificado de Mantenimiento: Programa Preventivo (4 cols) | Próximos mantenimientos (8 cols) */}
+        <div className="grid grid-cols-1 divide-y divide-stone-200/90 overflow-hidden rounded-md border border-stone-200/90 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#141416] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+          {/* Arco ejecutivo 240° de cumplimiento preventivo */}
+          <div className="flex flex-col justify-between gap-5 p-6 lg:col-span-4">
+            <div>
+              <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">
+                Programa preventivo SGI
+              </h3>
+              <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+                {resumen.mantenimientosMes || 0} ejecutados este mes · {resumen.totalMantenimientos || 0} total
+              </p>
             </div>
 
             <div className="flex justify-center py-1">
               <RadialGauge
                 value={kpisMantenimiento.cumplimientoPreventivo}
-                size={134}
+                size={168}
                 strokeWidth={11}
                 color="#FEC926"
                 label="Cumplimiento preventivo"
@@ -842,40 +1043,43 @@ export default function DashboardView({ token, onNavigateTab }) {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 border-t border-stone-100 pt-4 dark:border-neutral-800/80">
-              <div className="rounded-lg bg-stone-50 px-3 py-2 dark:bg-neutral-900/70">
-                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Preventivos</span>
-                <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-stone-950 dark:text-white">
-                  <AnimatedNumber value={kpisMantenimiento.preventivos || 0} />
-                </p>
+            <div className="space-y-4 border-t border-stone-200/80 pt-4 dark:border-neutral-800">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                  <span>Preventivo ({preventivosShare}%)</span>
+                  <span>Correctivo ({correctivosShare}%)</span>
+                </div>
+                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+                  <div className="h-full bg-[#FEC926] transition-all duration-500" style={{ width: `${preventivosShare}%` }} />
+                  <div className="h-full bg-blue-600 transition-all duration-500" style={{ width: `${correctivosShare}%` }} />
+                </div>
               </div>
-              <div className="rounded-lg bg-stone-50 px-3 py-2 dark:bg-neutral-900/70">
-                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Correctivos</span>
-                <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-stone-950 dark:text-white">
-                  <AnimatedNumber value={kpisMantenimiento.correctivos || 0} />
-                </p>
-              </div>
-              <div className="rounded-lg bg-stone-50 px-3 py-2 dark:bg-neutral-900/70">
-                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Completados</span>
-                <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                  <AnimatedNumber value={kpisMantenimiento.realizados || 0} />
-                </p>
-              </div>
-              <div className="rounded-lg bg-stone-50 px-3 py-2 dark:bg-neutral-900/70">
-                <span className="text-[11px] text-stone-500 dark:text-neutral-400">Programados</span>
-                <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-amber-700 dark:text-[#FEC926]">
-                  <AnimatedNumber value={kpisMantenimiento.programados || 0} />
-                </p>
+
+              <div className="grid grid-cols-2 divide-x divide-stone-200/80 border-t border-stone-200/80 pt-3.5 dark:divide-neutral-800 dark:border-neutral-800">
+                <div className="pr-3">
+                  <span className="text-[11px] text-stone-500 dark:text-neutral-400">Completados</span>
+                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                    <AnimatedNumber value={kpisMantenimiento.realizados || 0} />
+                  </p>
+                </div>
+                <div className="pl-4">
+                  <span className="text-[11px] text-stone-500 dark:text-neutral-400">Programados</span>
+                  <p className="mt-0.5 font-mono text-lg font-bold tabular-nums text-amber-700 dark:text-[#FEC926]">
+                    <AnimatedNumber value={kpisMantenimiento.programados || 0} />
+                  </p>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Tabla de próximos mantenimientos */}
-          <div className="dash-card flex flex-col rounded-xl border border-stone-200/90 bg-white dark:border-neutral-800 dark:bg-[#141416] lg:col-span-8">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 px-5 py-4 dark:border-neutral-800">
+          {/* Próximos mantenimientos con fichas de calendario sobrias */}
+          <div className="flex flex-col lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200/80 px-6 py-4 dark:border-neutral-800">
               <div className="flex items-center gap-2">
-                <Calendar className="h-4 w-4 text-stone-500 dark:text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-stone-950 dark:text-white">Próximos mantenimientos</h3>
+                <Calendar className="h-4 w-4 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">
+                  Próximos mantenimientos
+                </h3>
               </div>
               <button
                 type="button"
@@ -888,71 +1092,82 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
 
             {proximosMantenimientos.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-stone-200/80 text-[11px] font-medium text-stone-500 dark:border-neutral-800 dark:text-neutral-400">
-                      <th className="px-4 py-2.5">Fecha</th>
-                      <th className="px-3 py-2.5">Equipo</th>
-                      <th className="px-3 py-2.5">Responsable</th>
-                      <th className="px-3 py-2.5">Tipo</th>
-                      <th className="px-3 py-2.5">Técnico</th>
-                      <th className="px-4 py-2.5 text-right">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100 dark:divide-neutral-800/80">
-                    {proximosMantenimientos.map((item) => {
-                      const fecha = item.fecha_programada
-                        ? new Date(item.fecha_programada).toLocaleDateString('es-MX', {
-                            day: '2-digit',
-                            month: 'short',
-                            year: 'numeric',
-                          })
-                        : 'Sin fecha';
-                      return (
-                        <tr key={item.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-neutral-800/35">
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <span className="font-medium text-stone-950 dark:text-white">{fecha}</span>
-                            {(item.hora_programada || item.turno) && (
-                              <span className="block text-[11px] text-stone-400 dark:text-neutral-500">
-                                {item.hora_programada || item.turno}
-                              </span>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3">
-                            <span className="font-mono font-semibold text-stone-950 dark:text-white">
+              <ul className="divide-y divide-stone-100 dark:divide-neutral-800/80">
+                {proximosMantenimientos.map((item, idx) => {
+                  const tile = parseCalendarTile(item.fecha_programada);
+                  const isNext = idx === 0;
+                  const stateNorm = String(item.estado || '').toLowerCase();
+                  const isInProgress = stateNorm.includes('proceso');
+                  return (
+                    <li
+                      key={item.id}
+                      className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-stone-50/80 dark:hover:bg-neutral-800/35 sm:flex-row sm:items-center"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        {/* Ficha de calendario arquitectónica */}
+                        <div
+                          className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded border text-center ${
+                            isNext
+                              ? 'border-neutral-800 bg-[#111112] text-white dark:border-neutral-700'
+                              : 'border-stone-200 bg-stone-50 text-stone-900 dark:border-neutral-800 dark:bg-neutral-900 dark:text-white'
+                          }`}
+                        >
+                          <span className="font-mono text-sm font-bold leading-none tabular-nums">
+                            {tile.day}
+                          </span>
+                          <span className={`mt-1 text-[9px] font-semibold tracking-[0.12em] ${isNext ? 'text-[#FEC926]' : 'text-stone-400 dark:text-neutral-500'}`}>
+                            {tile.month}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <span className="font-mono text-xs font-bold text-stone-950 dark:text-white">
                               {item.hostname || 'Sin hostname'}
                             </span>
-                            <span className="block font-mono text-[11px] text-stone-400 dark:text-neutral-500">
-                              {item.serial || '—'}
+                            {item.serial && (
+                              <span className="font-mono text-[11px] text-stone-400 dark:text-neutral-500">
+                                {item.serial}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-stone-600 dark:text-neutral-400">
+                            <span className="inline-flex items-center gap-1 truncate">
+                              <User className="h-3 w-3 shrink-0 text-stone-400 dark:text-neutral-500" aria-hidden="true" />
+                              <span className="truncate">{item.equipo_personal_asignado || 'Resguardo'}</span>
                             </span>
-                          </td>
-                          <td className="max-w-[155px] px-3 py-3">
-                            <span className="block truncate font-medium text-stone-800 dark:text-neutral-200" title={item.equipo_personal_asignado || 'Resguardo'}>
-                              {item.equipo_personal_asignado || 'Resguardo'}
-                            </span>
-                            <span className="block truncate text-[11px] text-stone-400 dark:text-neutral-500">
-                              {item.equipo_area || '—'}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-3 capitalize text-stone-700 dark:text-neutral-300">
+                            {item.equipo_area && (
+                              <span className="text-stone-400 dark:text-neutral-500">
+                                · {item.equipo_area}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pl-[58px] text-xs sm:justify-end sm:pl-0">
+                        <div className="sm:text-right">
+                          <span className="block font-medium capitalize text-stone-800 dark:text-neutral-200">
                             {item.tipo_mantenimiento || 'Preventivo'}
-                          </td>
-                          <td className="max-w-[140px] truncate px-3 py-3 text-stone-600 dark:text-neutral-400" title={item.tecnico_nombre || 'Por asignar'}>
-                            {item.tecnico_nombre || 'Por asignar'}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <span className="inline-flex items-center gap-1.5 font-medium capitalize text-stone-800 dark:text-neutral-200">
-                              <span className="h-1.5 w-1.5 rounded-full bg-[#FEC926]" aria-hidden="true" />
-                              {item.estado}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] text-stone-400 dark:text-neutral-500">
+                            <Clock className="h-3 w-3" aria-hidden="true" />
+                            {item.hora_programada || item.turno || 'Por definir'} · {item.tecnico_nombre || 'Por asignar'}
+                          </span>
+                        </div>
+
+                        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium capitalize text-stone-800 dark:text-neutral-200">
+                          <span
+                            className={`h-2 w-2 rounded-full ${isInProgress ? 'bg-blue-600' : 'bg-[#FEC926]'}`}
+                            aria-hidden="true"
+                          />
+                          {item.estado}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
               <div className="my-auto flex flex-col items-center justify-center gap-2 py-12 text-center text-xs text-stone-500 dark:text-neutral-400">
                 <CheckCircle2 className="h-6 w-6 text-emerald-600" strokeWidth={1.75} aria-hidden="true" />

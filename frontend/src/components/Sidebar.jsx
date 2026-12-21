@@ -13,10 +13,26 @@ import {
   ChevronRight,
   Ticket,
   Sun,
-  Moon
+  Moon,
+  Calendar,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme.jsx';
 import ItzLogo from './ui/ItzLogo';
+
+function getUserInitials(name = '') {
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'TI';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] || ''}${parts[1][0] || ''}`.toUpperCase();
+}
+
+function formatRoleLabel(role = '') {
+  const norm = String(role || '').trim().toLowerCase();
+  if (norm === 'admin' || norm === 'administrador') return 'Administrador';
+  if (norm === 'tecnico' || norm === 'técnico') return 'Técnico TI';
+  if (norm === 'supervisor') return 'Supervisor';
+  return role || 'Administrador';
+}
 
 export default function Sidebar({
   activeTab,
@@ -24,7 +40,7 @@ export default function Sidebar({
   user,
   onLogout,
   isCollapsed: controlledCollapsed,
-  onToggleCollapse
+  onToggleCollapse,
 }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
@@ -39,7 +55,7 @@ export default function Sidebar({
     { id: 'insumos', label: 'Insumos & Consumos', icon: Package, badge: 'BETA' },
     { id: 'catalogos', label: 'Catálogos', icon: FolderTree },
     { id: 'empleados', label: 'Personal', icon: UserPlus },
-    { id: 'agenda', label: 'Agenda', icon: ClipboardList },
+    { id: 'agenda', label: 'Agenda', icon: Calendar },
     { id: 'bitacora', label: 'Bitácora mensual', icon: ClipboardList },
   ];
 
@@ -49,41 +65,35 @@ export default function Sidebar({
   };
 
   const displayName = user?.nombre || user?.username || 'Usuario';
-  const initials = displayName
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('') || 'TI';
+  const roleLabel = formatRoleLabel(user?.role);
+  const initials = getUserInitials(displayName);
+  const showExpanded = !isCollapsed || isMobileOpen;
 
   return (
     <>
-      {/* Topbar para móviles — identidad oficial ITZ Oil & Gas */}
-      <header className="lg:hidden bg-black text-white px-4 py-3 flex items-center justify-between border-b-2 border-[#FEC926] sticky top-0 z-40 no-print">
-        <div className="flex items-center gap-3 min-w-0">
-          <ItzLogo variant="blanco" className="h-8 w-auto" />
-          <span className="h-5 w-px bg-white/15 shrink-0" aria-hidden="true" />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#FEC926] truncate">
-            Plataforma TI
-          </span>
+      {/* Topbar para móviles */}
+      <header className="lg:hidden sticky top-0 z-40 flex items-center justify-between border-b border-white/[0.08] bg-[#111112] px-4 py-3 text-white no-print">
+        <div className="flex items-center gap-3">
+          <ItzLogo variant="blanco" className="h-8 w-auto" alt="ITZ Oil & Gas" />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-[#FEC926] transition-colors outline-none"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-neutral-300 transition-colors hover:bg-white/[0.08] hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
             title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
           >
-            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+            {isDark ? <Sun className="h-4 w-4" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
           </button>
           <button
+            type="button"
             onClick={() => setIsMobileOpen(!isMobileOpen)}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/15 text-[#FEC926] transition-colors outline-none"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-neutral-200 transition-colors hover:bg-white/[0.08] hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
             aria-label={isMobileOpen ? 'Cerrar menú' : 'Abrir menú'}
           >
-            {isMobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {isMobileOpen ? <X className="h-5 w-5" strokeWidth={1.75} /> : <Menu className="h-5 w-5" strokeWidth={1.75} />}
           </button>
         </div>
       </header>
@@ -92,78 +102,90 @@ export default function Sidebar({
       {isMobileOpen && (
         <div
           onClick={() => setIsMobileOpen(false)}
-          className="lg:hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-40 no-print"
+          className="lg:hidden fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] no-print"
         />
       )}
 
-      {/* Sidebar contenedor — Obsidian Black #000000 + acento oficial #FEC926 */}
+      {/* Sidebar contenedor */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 bg-black text-white border-r border-white/10 flex flex-col justify-between transition-all duration-300 no-print ${
+        className={`fixed top-0 bottom-0 left-0 z-50 flex flex-col justify-between border-r border-white/[0.08] bg-[#111112] text-white transition-all duration-300 no-print ${
           isMobileOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'
         } ${isCollapsed ? 'lg:w-20' : 'lg:w-64'}`}
       >
-        {/* Franja superior insignia ITZ #FEC926 */}
-        <div className="flex flex-col min-h-0 flex-1">
-          <div className="h-[3px] w-full bg-[#FEC926] shrink-0" aria-hidden="true" />
+        {/* Encabezado y navegación */}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className={`flex items-center border-b border-white/[0.08] px-4 py-4 ${showExpanded ? 'justify-between gap-2' : 'flex-col gap-3 px-2'}`}>
+            <div className={`flex min-w-0 items-center ${showExpanded ? 'gap-2.5' : 'justify-center'}`}>
+              {showExpanded ? (
+                <div className="min-w-0">
+                  <ItzLogo variant="blanco" className="h-10 w-auto" alt="ITZ Oil & Gas" />
+                  <p className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-neutral-500">
+                    Control TI · Inventario
+                  </p>
+                </div>
+              ) : (
+                <ItzLogo variant="isologo-amarillo" className="h-9 w-9" alt="ITZ" />
+              )}
+            </div>
 
-          {/* Encabezado con Logotipo Vectorizado ITZ (respetando Zona Segura) */}
-          <div className={`px-4 py-4 flex items-center border-b border-white/10 ${isCollapsed && !isMobileOpen ? 'justify-center flex-col gap-2.5' : 'justify-between gap-2'}`}>
-            {(!isCollapsed || isMobileOpen) ? (
-              <div className="min-w-0 py-0.5">
-                <ItzLogo variant="blanco" className="h-9 w-auto max-w-[168px]" />
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-400 mt-1.5">
-                  Control TI &amp; Inventario QR
-                </p>
-              </div>
-            ) : (
-              <div className="py-0.5" title="ITZ Oil & Gas · Plataforma TI">
-                <ItzLogo variant="isologo-amarillo" className="h-8 w-auto" />
-              </div>
-            )}
+            {/* Botón de cerrar drawer en móvil */}
+            <button
+              type="button"
+              onClick={() => setIsMobileOpen(false)}
+              className="lg:hidden inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.07] hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
+              aria-label="Cerrar menú"
+            >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
 
             {/* Botón de colapsar sólo en Desktop */}
             <button
+              type="button"
               onClick={toggleCollapsed}
-              className="hidden lg:flex p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-neutral-400 hover:text-[#FEC926] transition-colors shrink-0 outline-none"
+              className="hidden lg:inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-500 transition-colors hover:bg-white/[0.07] hover:text-neutral-200 outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
               title={isCollapsed ? 'Expandir menú' : 'Plegar menú'}
               aria-label={isCollapsed ? 'Expandir menú' : 'Plegar menú'}
             >
-              {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+              {isCollapsed ? <ChevronRight className="h-4 w-4" strokeWidth={1.75} /> : <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />}
             </button>
           </div>
 
           {/* Menú de Navegación Vertical */}
-          <nav aria-label="Navegación principal" className="p-3 space-y-1 overflow-y-auto flex-1">
+          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3 no-scrollbar" aria-label="Navegación principal">
             {menuItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
+                  type="button"
                   onClick={() => handleSelectTab(item.id)}
-                  title={isCollapsed ? item.label : undefined}
+                  title={isCollapsed && !isMobileOpen ? item.label : undefined}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all outline-none ${
+                  className={`group flex w-full cursor-pointer items-center rounded-md text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926] ${
+                    showExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-0 py-2.5'
+                  } ${
                     isActive
-                      ? 'bg-[#FEC926] text-black font-bold shadow-sm'
-                      : 'text-neutral-300 hover:bg-white/[0.08] hover:text-white'
-                  } ${isCollapsed && !isMobileOpen ? 'justify-center px-0' : ''}`}
+                      ? 'bg-[#FEC926] font-semibold text-[#111112]'
+                      : 'font-medium text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-100'
+                  }`}
                 >
                   <Icon
-                    className={`w-[18px] h-[18px] shrink-0 transition-colors ${
-                      isActive ? 'text-black stroke-[2.25]' : 'text-[#FEC926]/85'
+                    className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                      isActive ? 'text-[#111112]' : 'text-neutral-500 group-hover:text-[#FEC926]'
                     }`}
+                    strokeWidth={isActive ? 2 : 1.75}
                     aria-hidden="true"
                   />
-                  {(!isCollapsed || isMobileOpen) && (
-                    <span className="flex items-center justify-between gap-2 flex-1 min-w-0">
+                  {showExpanded && (
+                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                       <span className="truncate">{item.label}</span>
                       {item.badge && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-md text-[9px] font-extrabold tracking-wider uppercase shrink-0 ${
+                          className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider ${
                             isActive
-                              ? 'bg-black text-[#FEC926]'
-                              : 'bg-[#FEC926]/15 text-[#FEC926] border border-[#FEC926]/30'
+                              ? 'bg-[#111112]/15 text-[#111112]'
+                              : 'bg-white/[0.07] text-neutral-400'
                           }`}
                         >
                           {item.badge}
@@ -177,50 +199,93 @@ export default function Sidebar({
           </nav>
         </div>
 
-        {/* Sección de Usuario y Cerrar Sesión */}
-        <div className="p-3 border-t border-white/10 bg-[#0A0A0A] space-y-2 shrink-0">
-          {(!isCollapsed || isMobileOpen) ? (
-            <div className="flex items-center gap-3 px-3 py-2.5 bg-white/[0.05] rounded-xl border border-white/10">
-              <div className="w-8 h-8 rounded-lg bg-[#FEC926] text-black font-extrabold text-xs flex items-center justify-center shrink-0">
-                {initials}
+        {/* Pie sobrio de usuario, tema y salida */}
+        <div className="border-t border-white/[0.08] px-3 py-3">
+          {showExpanded ? (
+            <div className="space-y-2.5">
+              {/* Identidad del usuario limpia, sin caja ni bordes pesados */}
+              <div className="flex items-center gap-2.5 px-1">
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[#FEC926] font-mono text-[11px] font-bold tracking-tight text-[#111112]"
+                  aria-hidden="true"
+                >
+                  {initials}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium leading-tight text-neutral-100" title={displayName}>
+                    {displayName}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] leading-tight text-neutral-500">
+                    {roleLabel}
+                  </p>
+                </div>
               </div>
-              <div className="text-xs min-w-0 flex-1">
-                <p className="font-bold text-white leading-tight truncate">{displayName}</p>
-                <p className="text-[10px] text-[#FEC926] font-semibold uppercase tracking-wider mt-0.5">
-                  {user?.role || 'Admin'}
-                </p>
+
+              {/* Acciones limpias separadas por línea de 1px */}
+              <div className="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                  aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
+                >
+                  {isDark ? (
+                    <>
+                      <Sun className="h-3.5 w-3.5 text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Modo claro</span>
+                    </>
+                  ) : (
+                    <>
+                      <Moon className="h-3.5 w-3.5 text-neutral-400" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Modo oscuro</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  title="Cerrar sesión"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium text-neutral-400 transition-colors hover:bg-red-500/10 hover:text-red-400 outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
+                >
+                  <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Salir</span>
+                </button>
               </div>
             </div>
           ) : (
-            <div className="flex justify-center py-1" title={`${displayName} (${user?.role || 'Admin'})`}>
-              <div className="w-9 h-9 rounded-lg bg-[#FEC926] text-black font-extrabold text-xs flex items-center justify-center">
+            <div className="flex flex-col items-center gap-2">
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-md bg-[#FEC926] font-mono text-[11px] font-bold tracking-tight text-[#111112]"
+                title={`${displayName} · ${roleLabel}`}
+              >
                 {initials}
-              </div>
+              </span>
+
+              <div className="h-px w-6 bg-white/[0.08]" aria-hidden="true" />
+
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/[0.07] hover:text-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
+              >
+                {isDark ? <Sun className="h-4 w-4 text-[#FEC926]" strokeWidth={1.75} /> : <Moon className="h-4 w-4" strokeWidth={1.75} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={onLogout}
+                title="Cerrar sesión"
+                aria-label="Cerrar sesión"
+                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-red-500/10 hover:text-red-400 outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.75} />
+              </button>
             </div>
           )}
-
-          <div className={`flex gap-2 ${isCollapsed && !isMobileOpen ? 'flex-col items-center' : 'items-center'}`}>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-              aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
-              className="p-2.5 bg-white/[0.06] hover:bg-white/[0.12] text-[#FEC926] border border-white/10 rounded-xl transition-colors outline-none shrink-0 flex items-center justify-center"
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-
-            <button
-              onClick={onLogout}
-              title="Cerrar sesión"
-              className={`flex-1 flex items-center gap-2 px-3 py-2.5 bg-white/[0.06] hover:bg-red-600 text-neutral-200 hover:text-white text-xs font-semibold rounded-xl transition-colors outline-none ${
-                isCollapsed && !isMobileOpen ? 'w-full justify-center' : ''
-              }`}
-            >
-              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-              {(!isCollapsed || isMobileOpen) && <span>Cerrar sesión</span>}
-            </button>
-          </div>
         </div>
       </aside>
     </>
