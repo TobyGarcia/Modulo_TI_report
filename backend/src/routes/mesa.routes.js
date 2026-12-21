@@ -56,7 +56,18 @@ router.get('/personas', createRateLimiter({ windowMs: 60000, max: 60, keyGenerat
 router.get('/responsables', staff, wrap(async (_req,res) => res.json((await pool.query(`SELECT u.id,e.nombre,e.role FROM usuarios u
   JOIN empleados e ON e.id=u.empleado_id WHERE e.estado='activo' AND e.role IN ('admin','supervisor','tecnico') ORDER BY e.nombre`)).rows)));
 router.get('/resumen', staff, wrap(async (req,res)=>res.json(await flow.summary(req.user))));
-router.get('/tickets', wrap(async (req,res) => res.json(await flow.listTickets(req.user,pool,{before:req.query.before??null,query:req.query.q||'',state:req.query.estado||'todos',assignedOnly:req.query.mios==='true'}))));
+router.get('/tickets', wrap(async (req,res) => res.json(await flow.listTickets(req.user,pool,{
+  before: req.query.before ?? null,
+  query: req.query.q || '',
+  state: req.query.estado || 'todos',
+  assignedOnly: req.query.mios === 'true',
+  base: req.query.base ?? null,
+  technicianId: req.query.tecnico ?? null,
+  priority: req.query.prioridad ?? null,
+  dateFrom: req.query.desde ?? null,
+  dateTo: req.query.hasta ?? null,
+  limit: req.query.limite ?? 100,
+}))));
 router.post('/tickets', createRateLimiter({ windowMs: 60000, max: 30, keyGenerator:req=>String(req.user.id), message: 'Demasiados envíos. Espera un momento.' }), wrap(async (req,res) => {
   const result = await flow.createTicket(req.user, req.body, req.headers['idempotency-key']);
   if (!result.repetido) notifyTicketEmail(result.ticket, 'ticket_recibido');

@@ -3,6 +3,7 @@ import { toApiUrl } from '../utils/apiBaseUrl';
 import QrScannerModal from './pwa/QrScannerModal';
 import MaintenanceReportModal from './MaintenanceReportModal';
 import ClosedTicketStatsModal from './ClosedTicketStatsModal';
+import TicketExplorerView from './TicketExplorerView';
 import ticketMotives, { findTicketMotive, motiveValue } from '../utils/ticketMotives';
 import {
   AlertCircle,
@@ -32,6 +33,7 @@ import {
   Plus,
   Search,
   Send,
+  SlidersHorizontal,
   User,
   UserCheck,
   UsersRound,
@@ -260,6 +262,7 @@ export default function HelpdeskBoard({
   const [rating, setRating] = useState('');
   const [maintenanceEquipment, setMaintenanceEquipment] = useState(null);
   const [showStats, setShowStats] = useState(false);
+  const [viewMode, setViewMode] = useState('board'); // 'board' | 'explorer' (solo staff)
   const idempotency = useRef(null);
   const active = useRef(null);
   const selectedMotive = findTicketMotive(form.motivo_grupo, form.motivo_opcion);
@@ -407,6 +410,7 @@ export default function HelpdeskBoard({
   }
 
   function startNewRequest() {
+    setViewMode('board');
     setCreating(true);
     setTicket(null);
     active.current = null;
@@ -623,7 +627,88 @@ export default function HelpdeskBoard({
         </div>
       )}
 
-      {/* Marco arquitectónico unificado: bandeja izquierda + documento central + panel lateral según ancho real */}
+      {/* Selector de sección para personal TI (Mesa de trabajo vs Consulta y filtros) */}
+      {isStaff && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 dark:border-neutral-800">
+          <div role="tablist" aria-label="Vistas de Mesa de Ayuda" className="flex items-center gap-6">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'board'}
+              onClick={() => setViewMode('board')}
+              className={`relative inline-flex cursor-pointer items-center gap-2 pb-3 text-sm transition-colors focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#FEC926]/70 ${
+                viewMode === 'board'
+                  ? 'font-semibold text-stone-950 dark:text-white'
+                  : 'font-medium text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
+              }`}
+            >
+              <Inbox className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Mesa de trabajo</span>
+              {summary?.activos > 0 && (
+                <span className="font-mono text-xs tabular-nums text-stone-400 dark:text-neutral-500">
+                  {summary.activos}
+                </span>
+              )}
+              {viewMode === 'board' && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewMode === 'explorer'}
+              onClick={() => setViewMode('explorer')}
+              className={`relative inline-flex cursor-pointer items-center gap-2 pb-3 text-sm transition-colors focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#FEC926]/70 ${
+                viewMode === 'explorer'
+                  ? 'font-semibold text-stone-950 dark:text-white'
+                  : 'font-medium text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Consulta y filtros</span>
+              {viewMode === 'explorer' && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          {viewMode === 'explorer' && (
+            <button
+              type="button"
+              onClick={startNewRequest}
+              className="mb-2 inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#FEC926] px-3 py-1.5 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515]"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+              <span>Nueva solicitud</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {isStaff && viewMode === 'explorer' ? (
+        <TicketExplorerView
+          token={token}
+          operators={operators}
+          onOpenTicket={(id) => {
+            setViewMode('board');
+            open(id);
+          }}
+          onDownloadPdf={(row) =>
+            run(async () => {
+              const res = await api(`/tickets/${row.id}/pdf`, { pdf: true });
+              const blob = await res.blob();
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `${(row.folio || `ticket-${row.id}`).replace(/[^A-Za-z0-9_-]/g, '')}.pdf`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            })
+          }
+        />
+      ) : (
+      /* Marco arquitectónico unificado: bandeja izquierda + documento central + panel lateral según ancho real */
       <div className="helpdesk-frame rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]">
         {/* Panel izquierdo: Bandeja de tickets */}
         <aside
@@ -2028,6 +2113,7 @@ export default function HelpdeskBoard({
           )
         )}
       </div>
+      )}
 
       <QrScannerModal
         isOpen={scanner}

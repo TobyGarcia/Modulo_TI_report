@@ -127,18 +127,114 @@ async function createTicket(user, input, key, dbPool = pool) {
     return { ticket, repetido: false, posibles_duplicados: duplicate.rows[0].total };
   });
 }
-async function listTickets(user, db = pool, {before = null, query = '', state = 'todos', assignedOnly = false} = {}) {
-  if (before != null && !positive(before)) throw fail(400,'Cursor inválido.');
-  if (typeof query !== 'string' || query.length > 100 || !['todos','activos','cerrados'].includes(state)) throw fail(400,'Filtro inválido.');
-  const { rows } = await db.query(`SELECT t.id,t.folio,t.workflow_version,t.titulo,t.motivo_grupo,t.motivo_opcion,t.motivo_otro,t.observaciones_solicitante,t.categoria_falla,t.estado,t.prioridad,t.solicitante_nombre,
-    t.area_afectada,t.tecnico_nombre,t.tecnico_id,t.creador_id,t.empleado_id,t.created_at,t.fecha_resolucion,t.documento_estado,
-    t.calificacion_servicio,EXISTS(SELECT 1 FROM reportes_tickets r WHERE r.ticket_id=t.id) AS tiene_pdf
-    FROM tickets_mantenimiento t WHERE ${visibilitySql}
-      AND ($5::int IS NULL OR t.id<$5::int)
-      AND ($6::text='' OR position(lower($6) IN lower(concat_ws(' ',t.folio,t.titulo,t.categoria_falla,t.solicitante_nombre)))>0)
-      AND ($7='todos' OR ($7='cerrados' AND t.estado IN ('cerrado','rechazado','cancelado')) OR ($7='activos' AND t.estado NOT IN ('cerrado','rechazado','cancelado')))
-      AND (NOT $8::boolean OR t.tecnico_id=$2)
-      ORDER BY t.id DESC LIMIT 100`, [...visibilityParams(user), before, query.trim(), state, assignedOnly]);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TICKET_BASE_SQL = `CASE
+  WHEN UPPER(TRANSLATE(TRIM(COALESCE(COALESCE(NULLIF(TRIM(t.proyecto_nombre), ''), b_t.nombre, b_emp.nombre, eq.ciudad), '')), 'ÁÉÍÓÚÜáéíóúü', 'AEIOUUaeiouu')) IN ('PERU', 'BASE PERU') THEN 'PERU'
+  WHEN UPPER(TRANSLATE(TRIM(COALESCE(COALESCE(NULLIF(TRIM(t.proyecto_nombre), ''), b_t.nombre, b_emp.nombre, eq.ciudad), '')), 'ÁÉÍÓÚÜáéíóúü', 'AEIOUUaeiouu')) IN ('YL', 'BASE YL') THEN 'YL'
+  ELSE NULL
+END`;
+
+function normalizeBaseFilter(raw) {
+  if (raw == null || raw === '') return null;
+  const clean = String(raw).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (!clean || clean === 'ALL' || clean === 'TODAS' || clean === 'TODOS') return null;
+  if (clean === 'PERU' || clean === 'BASE PERU') return 'PERU';
+  if (clean === 'YL' || clean === 'BASE YL') return 'YL';
+  throw fail(400, 'Base inválida.');
+}
+
+async function listTickets(user, db = pool, {
+  before = null,
+  query = '',
+  state = 'todos',
+  assignedOnly = false,
+  base = null,
+  technicianId = null,
+  priority = null,
+  dateFrom = null,
+  dateTo = null,
+  limit = 100,
+} = {}) {
+  if (before != null && !positive(before)) throw fail(400, 'Cursor inválido.');
+  const allowedStates = ['todos', 'activos', 'cerrados', 'recibidos', 'en_proceso', 'finalizados'];
+  if (typeof query !== 'string' || query.length > 100 || !allowedStates.includes(state)) throw fail(400, 'Filtro inválido.');
+
+  const baseFilter = normalizeBaseFilter(base);
+
+  let techMode = 'all';
+  let techIdNum = null;
+  if (technicianId != null && technicianId !== '' && technicianId !== 'todos') {
+    if (String(technicianId).toLowerCase() === 'sin_asignar') {
+      techMode = 'unassigned';
+    } else if (positive(technicianId)) {
+      techMode = 'id';
+      techIdNum = Number(technicianId);
+    } else {
+      throw fail(400, 'Técnico inválido.');
+    }
+  }
+
+  let priorityFilter = null;
+  if (priority != null && priority !== '' && String(priority).toLowerCase() !== 'todas') {
+    const pNorm = String(priority).trim().toLowerCase();
+    if (!['urgente', 'alta', 'media', 'baja'].includes(pNorm)) throw fail(400, 'Prioridad inválida.');
+    priorityFilter = pNorm;
+  }
+
+  const fromStr = dateFrom ? String(dateFrom).trim() : null;
+  const toStr = dateTo ? String(dateTo).trim() : null;
+  if (fromStr && !ISO_DATE_RE.test(fromStr)) throw fail(400, 'Fecha inicial inválida.');
+  if (toStr && !ISO_DATE_RE.test(toStr)) throw fail(400, 'Fecha final inválida.');
+
+  const safeLimit = Math.min(500, Math.max(1, Number(limit) || 100));
+
+  const { rows } = await db.query(
+    `SELECT t.id,t.folio,t.workflow_version,t.titulo,t.motivo_grupo,t.motivo_opcion,t.motivo_otro,t.observaciones_solicitante,
+      t.categoria_falla,t.descripcion_problema,t.estado,t.prioridad,t.solicitante_nombre,t.area_afectada,
+      t.tecnico_nombre,t.tecnico_id,t.creador_id,t.empleado_id,t.proyecto_nombre,t.empresa,t.empresa_documento,
+      t.created_at,t.fecha_abierto,t.fecha_asignado,t.fecha_inicio_atencion,t.fecha_resolucion,t.updated_at,
+      t.documento_estado,t.calificacion_servicio,
+      ${TICKET_BASE_SQL} AS base_clave,
+      EXISTS(SELECT 1 FROM reportes_tickets r WHERE r.ticket_id=t.id) AS tiene_pdf
+    FROM tickets_mantenimiento t
+    LEFT JOIN catalogos_bases b_t ON b_t.id = t.base_id
+    LEFT JOIN empleados emp ON emp.id = t.empleado_id
+    LEFT JOIN catalogos_bases b_emp ON b_emp.id = emp.base_id
+    LEFT JOIN equipos eq ON eq.id = t.equipo_id
+    WHERE ${visibilitySql}
+      AND ($5::int IS NULL OR t.id < $5::int)
+      AND ($6::text = '' OR position(lower($6) IN lower(concat_ws(' ', t.folio, t.titulo, t.motivo_grupo, t.motivo_opcion, t.categoria_falla, t.solicitante_nombre, t.tecnico_nombre, t.area_afectada, t.descripcion_problema))) > 0)
+      AND (
+        $7 = 'todos'
+        OR ($7 = 'cerrados' AND t.estado IN ('cerrado', 'rechazado', 'cancelado'))
+        OR ($7 = 'activos' AND t.estado NOT IN ('cerrado', 'rechazado', 'cancelado'))
+        OR ($7 = 'recibidos' AND t.estado IN ('nuevo', 'abierto', 'pendiente_aprobacion', 'asignado'))
+        OR ($7 = 'en_proceso' AND t.estado = 'en_proceso')
+        OR ($7 = 'finalizados' AND t.estado IN ('cerrado', 'resuelto'))
+      )
+      AND (NOT $8::boolean OR t.tecnico_id = $2)
+      AND ($9::text IS NULL OR ${TICKET_BASE_SQL} = $9::text)
+      AND ($10::text = 'all' OR ($10::text = 'unassigned' AND t.tecnico_id IS NULL) OR ($10::text = 'id' AND t.tecnico_id = $11::int))
+      AND ($12::text IS NULL OR ($12::text = 'urgente' AND lower(COALESCE(t.prioridad, '')) IN ('urgente', 'critica')) OR lower(COALESCE(t.prioridad, '')) = $12::text)
+      AND ($13::date IS NULL OR (t.created_at AT TIME ZONE 'America/Mexico_City')::date >= $13::date)
+      AND ($14::date IS NULL OR (t.created_at AT TIME ZONE 'America/Mexico_City')::date <= $14::date)
+    ORDER BY t.id DESC
+    LIMIT $15::int`,
+    [
+      ...visibilityParams(user),
+      before,
+      query.trim(),
+      state,
+      assignedOnly,
+      baseFilter,
+      techMode,
+      techIdNum,
+      priorityFilter,
+      fromStr,
+      toStr,
+      safeLimit,
+    ]
+  );
   return rows;
 }
 async function summary(user, db = pool) {

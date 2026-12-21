@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowRight,
@@ -14,6 +15,7 @@ import {
   Ticket,
   User,
   Wrench,
+  X,
 } from 'lucide-react';
 import {
   DonutChart,
@@ -26,7 +28,6 @@ import {
   aggregateClosedByCategory,
   aggregateClosedByRating,
   aggregateClosedByTechnician,
-  aggregateMesaFlowStates,
   formatDurationMinutes,
 } from '../utils/ticketStats';
 
@@ -80,6 +81,99 @@ function getEquipmentStateColor(nombre = '') {
   if (norm.includes('baja')) return '#DC2626';
   return '#78716C';
 }
+
+function normalizeEquipmentStateKey(nombre = '') {
+  const norm = String(nombre).toLowerCase();
+  if (norm.includes('asignado')) return 'asignado';
+  if (norm.includes('resguardo')) return 'resguardo';
+  if (norm.includes('mantenimiento')) return 'mantenimiento';
+  if (norm.includes('baja')) return 'baja';
+  if (norm.includes('validar')) return 'por_validar';
+  return norm.replace(/\s+/g, '_') || 'otro';
+}
+
+const FLEET_STATE_META = {
+  resguardo: {
+    key: 'resguardo',
+    field: 'resguardo',
+    label: 'Resguardo',
+    metricLabel: 'En resguardo',
+    plural: 'en resguardo',
+    title: 'Composición del resguardo por categoría',
+    computoSub: 'Disponibilidad real para asignación inmediata',
+    accentText: 'text-amber-700 dark:text-[#FEC926]',
+    dotClass: 'bg-[#FEC926]',
+    barClass: 'bg-[#FEC926]',
+    barHex: '#FEC926',
+    secondaryField: 'asignados',
+    secondaryShort: 'asig.',
+    secondaryClass: 'text-emerald-700 dark:text-emerald-400',
+  },
+  asignado: {
+    key: 'asignado',
+    field: 'asignados',
+    label: 'Asignado',
+    metricLabel: 'Asignados',
+    plural: 'asignados',
+    title: 'Composición de asignados por categoría',
+    computoSub: 'Equipos de cómputo actualmente en uso por personal',
+    accentText: 'text-emerald-700 dark:text-emerald-400',
+    dotClass: 'bg-emerald-600',
+    barClass: 'bg-emerald-600',
+    barHex: '#059669',
+    secondaryField: 'resguardo',
+    secondaryShort: 'resg.',
+    secondaryClass: 'text-amber-700 dark:text-[#FEC926]',
+  },
+  mantenimiento: {
+    key: 'mantenimiento',
+    field: 'mantenimiento',
+    label: 'Mantenimiento',
+    metricLabel: 'En mantenimiento',
+    plural: 'en mantenimiento',
+    title: 'Composición en mantenimiento por categoría',
+    computoSub: 'Equipos de cómputo en servicio técnico o revisión',
+    accentText: 'text-blue-700 dark:text-blue-400',
+    dotClass: 'bg-blue-600',
+    barClass: 'bg-blue-600',
+    barHex: '#2563EB',
+    secondaryField: 'asignados',
+    secondaryShort: 'asig.',
+    secondaryClass: 'text-emerald-700 dark:text-emerald-400',
+  },
+  baja: {
+    key: 'baja',
+    field: 'bajas',
+    label: 'Baja',
+    metricLabel: 'En baja',
+    plural: 'en baja',
+    title: 'Composición de bajas por categoría',
+    computoSub: 'Equipos de cómputo retirados de operación',
+    accentText: 'text-red-700 dark:text-red-400',
+    dotClass: 'bg-red-600',
+    barClass: 'bg-red-600',
+    barHex: '#DC2626',
+    secondaryField: 'value',
+    secondaryShort: 'act.',
+    secondaryClass: 'text-stone-500 dark:text-neutral-400',
+  },
+  por_validar: {
+    key: 'por_validar',
+    field: 'por_validar',
+    label: 'Por validar',
+    metricLabel: 'Por validar',
+    plural: 'por validar',
+    title: 'Composición por validar por categoría',
+    computoSub: 'Equipos de cómputo pendientes de verificación',
+    accentText: 'text-stone-700 dark:text-neutral-300',
+    dotClass: 'bg-stone-500',
+    barClass: 'bg-stone-500',
+    barHex: '#78716C',
+    secondaryField: 'value',
+    secondaryShort: 'act.',
+    secondaryClass: 'text-stone-500 dark:text-neutral-400',
+  },
+};
 
 function parseCalendarTile(dateStr) {
   if (!dateStr) return { day: '--', month: 'S/F' };
@@ -191,6 +285,7 @@ function ChapterHeading({ id, icon: Icon, title, meta = '', actions = null }) {
 export default function DashboardView({ token, onNavigateTab }) {
   const [selectedBase, setSelectedBase] = useState('ALL');
   const [selectedCategoryId, setSelectedCategoryId] = useState(null);
+  const [selectedFleetState, setSelectedFleetState] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -226,6 +321,15 @@ export default function DashboardView({ token, onNavigateTab }) {
   useEffect(() => {
     fetchDashboardStats(selectedBase, data !== null);
   }, [selectedBase, fetchDashboardStats]);
+
+  useEffect(() => {
+    if (!selectedFleetState) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setSelectedFleetState(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedFleetState]);
 
   const handleRefresh = () => {
     fetchDashboardStats(selectedBase, true);
@@ -265,7 +369,8 @@ export default function DashboardView({ token, onNavigateTab }) {
   const equipoEstadoChartData = useMemo(
     () =>
       porEstado.map((est) => ({
-        key: est.estado_id,
+        key: normalizeEquipmentStateKey(est.estado_nombre),
+        estadoId: est.estado_id,
         label: est.estado_nombre,
         value: Number(est.cantidad) || 0,
         color: getEquipmentStateColor(est.estado_nombre),
@@ -283,37 +388,41 @@ export default function DashboardView({ token, onNavigateTab }) {
     [porCategoria]
   );
 
-  const categoriasActivas = useMemo(
+  const categoriasConEstado = useMemo(
     () =>
-      porCategoria
-        .filter((cat) => (Number(cat.cantidad) || 0) > 0)
-        .map((cat) => ({
-          key: cat.tipo_id,
-          label: cat.tipo_nombre,
-          value: Number(cat.cantidad) || 0,
-          asignados: cat.asignados != null ? Number(cat.asignados) || 0 : null,
-          resguardo: cat.resguardo != null ? Number(cat.resguardo) || 0 : null,
-          mantenimiento: cat.mantenimiento != null ? Number(cat.mantenimiento) || 0 : null,
-          bajas: cat.bajas != null ? Number(cat.bajas) || 0 : null,
-          por_validar: cat.por_validar != null ? Number(cat.por_validar) || 0 : null,
-        })),
+      porCategoria.map((cat) => ({
+        key: cat.tipo_id,
+        label: cat.tipo_nombre,
+        value: Number(cat.cantidad) || 0,
+        asignados: cat.asignados != null ? Number(cat.asignados) || 0 : null,
+        resguardo: cat.resguardo != null ? Number(cat.resguardo) || 0 : null,
+        mantenimiento: cat.mantenimiento != null ? Number(cat.mantenimiento) || 0 : null,
+        bajas: cat.bajas != null ? Number(cat.bajas) || 0 : null,
+        por_validar: cat.por_validar != null ? Number(cat.por_validar) || 0 : null,
+      })),
     [porCategoria]
+  );
+
+  const categoriasActivas = useMemo(
+    () => categoriasConEstado.filter((cat) => cat.value > 0),
+    [categoriasConEstado]
   );
 
   const computoCategory = useMemo(
     () =>
       categoriasActivas.find((cat) => /c[oó]mputo|laptop|pc|escritorio/i.test(cat.label)) ||
+      categoriasConEstado.find((cat) => /c[oó]mputo|laptop|pc|escritorio/i.test(cat.label)) ||
       categoriasActivas[0] ||
       null,
-    [categoriasActivas]
+    [categoriasActivas, categoriasConEstado]
   );
 
   const selectedCategory = useMemo(
     () =>
       selectedCategoryId != null
-        ? categoriasActivas.find((cat) => String(cat.key) === String(selectedCategoryId)) || null
+        ? categoriasConEstado.find((cat) => String(cat.key) === String(selectedCategoryId)) || null
         : null,
-    [categoriasActivas, selectedCategoryId]
+    [categoriasConEstado, selectedCategoryId]
   );
 
   const scopedEstadoChartData = useMemo(() => {
@@ -336,17 +445,24 @@ export default function DashboardView({ token, onNavigateTab }) {
     [scopedEstadoChartData]
   );
 
-  const resguardoPorCategoria = useMemo(() => {
-    if (!hasGranularCategoryStates) return [];
-    return categoriasActivas
-      .filter((cat) => (cat.resguardo || 0) > 0)
-      .sort((a, b) => (b.resguardo || 0) - (a.resguardo || 0) || a.label.localeCompare(b.label));
-  }, [categoriasActivas, hasGranularCategoryStates]);
-
-  const totalResguardoDesglosado = useMemo(
-    () => resguardoPorCategoria.reduce((sum, cat) => sum + (cat.resguardo || 0), 0),
-    [resguardoPorCategoria]
+  const activeFleetMeta = useMemo(
+    () => (selectedFleetState ? FLEET_STATE_META[selectedFleetState] || null : null),
+    [selectedFleetState]
   );
+
+  const estadoPorCategoria = useMemo(() => {
+    if (!hasGranularCategoryStates || !activeFleetMeta) return [];
+    const field = activeFleetMeta.field;
+    return categoriasConEstado
+      .filter((cat) => (cat[field] || 0) > 0)
+      .sort((a, b) => (b[field] || 0) - (a[field] || 0) || a.label.localeCompare(b.label));
+  }, [categoriasConEstado, hasGranularCategoryStates, activeFleetMeta]);
+
+  const totalEstadoDesglosado = useMemo(() => {
+    if (!activeFleetMeta) return 0;
+    const field = activeFleetMeta.field;
+    return estadoPorCategoria.reduce((sum, cat) => sum + (cat[field] || 0), 0);
+  }, [estadoPorCategoria, activeFleetMeta]);
 
   const computoResguardo = computoCategory?.resguardo || 0;
   const computoAsignados = computoCategory?.asignados || 0;
@@ -354,10 +470,11 @@ export default function DashboardView({ token, onNavigateTab }) {
   const computoBajas = computoCategory?.bajas || 0;
   const computoTotal = computoCategory?.value || 0;
   const computoAsignadosPct = computoTotal > 0 ? Math.round((computoAsignados / computoTotal) * 100) : 0;
-  const computoResguardoPct = computoTotal > 0 ? Math.max(0, 100 - computoAsignadosPct) : 0;
-  const computoShareOfResguardo =
-    totalResguardoDesglosado > 0 ? Math.round((computoResguardo / totalResguardoDesglosado) * 100) : 0;
-  const otrosEnResguardo = Math.max(0, totalResguardoDesglosado - computoResguardo);
+  const computoResguardoPct = computoTotal > 0 ? Math.round((computoResguardo / computoTotal) * 100) : 0;
+  const computoEnEstado = activeFleetMeta && computoCategory ? (computoCategory[activeFleetMeta.field] || 0) : 0;
+  const computoShareOfEstado =
+    totalEstadoDesglosado > 0 ? Math.round((computoEnEstado / totalEstadoDesglosado) * 100) : 0;
+  const otrosEnEstado = Math.max(0, totalEstadoDesglosado - computoEnEstado);
 
   const activeTicketsQueue = useMemo(
     () =>
@@ -372,7 +489,6 @@ export default function DashboardView({ token, onNavigateTab }) {
     [mesaTickets]
   );
 
-  const mesaFlowStatesData = useMemo(() => aggregateMesaFlowStates(mesaResumen), [mesaResumen]);
   const closedByMotive = useMemo(() => aggregateClosedByCategory(closedTickets), [closedTickets]);
   const closedByTech = useMemo(() => aggregateClosedByTechnician(closedTickets), [closedTickets]);
   const ratingBuckets = useMemo(
@@ -771,8 +887,8 @@ export default function DashboardView({ token, onNavigateTab }) {
                   </h3>
                   <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
                     {selectedCategory
-                      ? 'Condición operativa de la categoría seleccionada'
-                      : 'Distribución operativa de todo el inventario'}
+                      ? 'Haz clic en un estado para abrir su detalle'
+                      : 'Haz clic en un estado para ver su desglose'}
                   </p>
                 </div>
 
@@ -816,6 +932,8 @@ export default function DashboardView({ token, onNavigateTab }) {
                   data={scopedEstadoChartData}
                   centerLabel={selectedCategory ? 'En cat.' : 'Total'}
                   centerValue={scopedEstadoTotal}
+                  selectedKey={selectedFleetState}
+                  onSelect={hasGranularCategoryStates ? setSelectedFleetState : null}
                   emptyMessage="Sin estados registrados"
                   ariaLabel={
                     selectedCategory
@@ -860,170 +978,6 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
           </div>
 
-          {/* Banda granular: Foco en Equipo de Cómputo + Composición exacta del resguardo por categoría */}
-          {hasGranularCategoryStates && (
-            <div className="grid grid-cols-1 divide-y divide-stone-200/90 border-t border-stone-200/90 dark:divide-neutral-800 dark:border-neutral-800 lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-              {/* Foco dedicado a Equipos de Cómputo */}
-              {computoCategory && (
-                <div className="flex flex-col justify-between gap-5 p-6 lg:col-span-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Laptop className="h-4 w-4 text-amber-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
-                        <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">
-                          {computoCategory.label}
-                        </h3>
-                      </div>
-                      <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
-                        Disponibilidad real para asignación inmediata
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedCategoryId(
-                          String(selectedCategoryId) === String(computoCategory.key) ? null : computoCategory.key
-                        )
-                      }
-                      className="cursor-pointer text-xs font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-[#FEC926]"
-                    >
-                      {String(selectedCategoryId) === String(computoCategory.key) ? 'Ver todo' : 'Enfocar'}
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-3 divide-x divide-stone-200/80 border-y border-stone-100 py-4 dark:divide-neutral-800 dark:border-neutral-800/80">
-                    <div className="pr-3">
-                      <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">En resguardo</span>
-                      <p className="mt-1 font-mono text-2xl font-bold leading-none tabular-nums text-amber-700 dark:text-[#FEC926]">
-                        <AnimatedNumber value={computoResguardo} />
-                      </p>
-                      <span className="mt-1.5 block text-[11px] text-stone-400 dark:text-neutral-500">
-                        {computoShareOfResguardo}% del resguardo
-                      </span>
-                    </div>
-                    <div className="px-3">
-                      <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">Asignados</span>
-                      <p className="mt-1 font-mono text-2xl font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400">
-                        <AnimatedNumber value={computoAsignados} />
-                      </p>
-                      <span className="mt-1.5 block text-[11px] text-stone-400 dark:text-neutral-500">
-                        {computoAsignadosPct}% en uso
-                      </span>
-                    </div>
-                    <div className="pl-3">
-                      <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">Total activos</span>
-                      <p className="mt-1 font-mono text-2xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
-                        <AnimatedNumber value={computoTotal} />
-                      </p>
-                      <span className="mt-1.5 block text-[11px] text-stone-400 dark:text-neutral-500">
-                        {computoBajas} bajas{computoMantenimiento > 0 ? ` · ${computoMantenimiento} mant.` : ''}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
-                      <div className="h-full bg-emerald-600 transition-all duration-500" style={{ width: `${computoAsignadosPct}%` }} />
-                      <div className="h-full bg-[#FEC926] transition-all duration-500" style={{ width: `${computoResguardoPct}%` }} />
-                    </div>
-                    <p className="text-[11px] leading-relaxed text-stone-500 dark:text-neutral-400">
-                      De los <strong className="font-mono text-stone-800 dark:text-neutral-200">{totalResguardoDesglosado}</strong> activos en resguardo,{' '}
-                      <strong className="font-mono text-amber-700 dark:text-[#FEC926]">{computoResguardo}</strong> son {computoCategory.label.toLowerCase()} y{' '}
-                      <strong className="font-mono text-stone-800 dark:text-neutral-200">{otrosEnResguardo}</strong> pertenecen a otras categorías.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Composición del resguardo por categoría */}
-              <div className={`flex flex-col justify-between gap-4 p-6 ${computoCategory ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-white">
-                      Composición del resguardo por categoría
-                    </h3>
-                    <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
-                      Qué tipo de activos integran los {totalResguardoDesglosado} equipos en resguardo
-                    </p>
-                  </div>
-                  {selectedCategory && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedCategoryId(null)}
-                      className="cursor-pointer text-xs font-medium text-stone-500 underline hover:text-stone-950 dark:text-neutral-400 dark:hover:text-white"
-                    >
-                      Quitar filtro
-                    </button>
-                  )}
-                </div>
-
-                {resguardoPorCategoria.length > 0 ? (
-                  <div className="space-y-2.5" role="list" aria-label="Resguardo por categoría">
-                    {resguardoPorCategoria.slice(0, 7).map((cat, idx) => {
-                      const resg = cat.resguardo || 0;
-                      const maxResg = resguardoPorCategoria[0]?.resguardo || 1;
-                      const widthPct = Math.max(6, Math.round((resg / maxResg) * 100));
-                      const sharePct = totalResguardoDesglosado > 0 ? Math.round((resg / totalResguardoDesglosado) * 100) : 0;
-                      const isComputo = computoCategory && String(cat.key) === String(computoCategory.key);
-                      const isSelected = selectedCategoryId != null && String(cat.key) === String(selectedCategoryId);
-
-                      return (
-                        <button
-                          key={cat.key}
-                          type="button"
-                          role="listitem"
-                          onClick={() => setSelectedCategoryId(isSelected ? null : cat.key)}
-                          className={`group flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-2 -mx-2 py-1.5 text-left transition-colors ${
-                            isSelected
-                              ? 'bg-stone-100/90 dark:bg-neutral-800/70'
-                              : 'hover:bg-stone-50 dark:hover:bg-neutral-800/35'
-                          }`}
-                        >
-                          <div className="flex items-baseline justify-between gap-2 text-xs">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <span
-                                className={`h-2 w-2 shrink-0 rounded-full ${
-                                  isComputo ? 'bg-[#FEC926]' : 'bg-stone-400 dark:bg-neutral-500'
-                                }`}
-                                aria-hidden="true"
-                              />
-                              <span className={`truncate ${isComputo ? 'font-semibold text-stone-950 dark:text-white' : 'font-medium text-stone-700 dark:text-neutral-300'}`}>
-                                {cat.label}
-                              </span>
-                            </span>
-                            <span className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
-                              <span className="font-bold text-stone-950 dark:text-white">
-                                {resg}{' '}
-                                <span className="font-normal text-stone-400 dark:text-neutral-500">({sharePct}%)</span>
-                              </span>
-                              <span className="hidden text-[11px] font-normal text-emerald-700 dark:text-emerald-400 sm:inline">
-                                · {cat.asignados || 0} asig.
-                              </span>
-                            </span>
-                          </div>
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
-                            <div
-                              className={`dash-bar-fill h-full rounded-full ${
-                                isComputo ? 'bg-[#FEC926]' : 'bg-stone-600 dark:bg-neutral-400'
-                              }`}
-                              style={{
-                                width: `${widthPct}%`,
-                                animationDelay: `${idx * 45}ms`,
-                              }}
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="my-auto rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-8 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
-                    No hay equipos en resguardo en esta base.
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </section>
 
@@ -1176,20 +1130,8 @@ export default function DashboardView({ token, onNavigateTab }) {
             </div>
           </div>
 
-          {/* Desglose analítico de tickets en 3 columnas separadas por líneas limpias */}
-          <div className="grid grid-cols-1 divide-y divide-stone-200/90 border-t border-stone-200/90 dark:divide-neutral-800 dark:border-neutral-800 lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-            <div className="p-6">
-              <DonutChart
-                embedded
-                title="Estado de tickets"
-                subtitle="Distribución por etapa"
-                data={mesaFlowStatesData}
-                centerLabel="Tickets"
-                centerValue={totalTickets}
-                emptyMessage="Sin tickets registrados"
-              />
-            </div>
-
+          {/* Desglose analítico simétrico en 2 columnas (mismo ritmo visual y altura) */}
+          <div className="grid grid-cols-1 divide-y divide-stone-200/90 border-t border-stone-200/90 dark:divide-neutral-800 dark:border-neutral-800 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
             <div className="p-6">
               <HorizontalBarChart
                 embedded
@@ -1198,7 +1140,7 @@ export default function DashboardView({ token, onNavigateTab }) {
                 data={closedByMotive}
                 barColor="#EAB308"
                 barColorEnd="#FEC926"
-                maxItems={6}
+                maxItems={5}
                 emptyMessage="Aún no hay tickets cerrados"
               />
             </div>
@@ -1486,6 +1428,308 @@ export default function DashboardView({ token, onNavigateTab }) {
           </div>
         </div>
       </section>
+
+      {/* ================================================================= */}
+      {/* MODAL DE DESGLOSE POR ESTADO DEL PARQUE (AL CLIC EN LA GRÁFICA)   */}
+      {/* ================================================================= */}
+      {hasGranularCategoryStates && activeFleetMeta && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fleet-state-modal-title"
+          onClick={() => setSelectedFleetState(null)}
+          className="fixed inset-0 z-[999] flex items-center justify-center bg-black/60 p-3 backdrop-blur-[2px] sm:p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-md border border-stone-200 bg-white shadow-2xl dark:border-neutral-800 dark:bg-[#141416]"
+          >
+            {/* Línea superior de color del estado */}
+            <span
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[3px]"
+              style={{ backgroundColor: activeFleetMeta.barHex }}
+              aria-hidden="true"
+            />
+
+            {/* Encabezado oscuro corporativo ITZ */}
+            <div className="flex items-start justify-between gap-4 bg-[#111112] px-5 py-4 text-white">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${activeFleetMeta.dotClass}`}
+                    aria-hidden="true"
+                  />
+                  <h2
+                    id="fleet-state-modal-title"
+                    className="truncate text-sm font-semibold tracking-tight text-white"
+                  >
+                    Estado del parque · {activeFleetMeta.label}
+                  </h2>
+                </div>
+                <p className="mt-0.5 text-xs text-neutral-400">
+                  {selectedBase === 'ALL' ? 'Todas las bases (Perú y YL)' : activeBaseLabel} ·{' '}
+                  <strong className="font-mono text-neutral-200">{totalEstadoDesglosado}</strong> equipos{' '}
+                  {activeFleetMeta.plural}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedFleetState(null)}
+                aria-label="Cerrar desglose"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Pestañas rápidas para cambiar de estado sin cerrar el modal */}
+            <div
+              role="tablist"
+              aria-label="Cambiar estado de equipos"
+              className="flex items-center gap-1 overflow-x-auto border-b border-stone-200 bg-stone-50/80 px-4 dark:border-neutral-800 dark:bg-neutral-900/60"
+            >
+              {equipoEstadoChartData.map((st) => {
+                const isTabActive = st.key === activeFleetMeta.key;
+                return (
+                  <button
+                    key={st.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isTabActive}
+                    onClick={() => setSelectedFleetState(st.key)}
+                    className={`relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-2.5 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]/70 ${
+                      isTabActive
+                        ? 'font-semibold text-stone-950 dark:text-white'
+                        : 'font-medium text-stone-500 hover:text-stone-900 dark:text-neutral-400 dark:hover:text-neutral-200'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: st.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{st.label}</span>
+                    <span className="font-mono text-[11px] tabular-nums text-stone-400 dark:text-neutral-500">
+                      {st.value}
+                    </span>
+                    {isTabActive && (
+                      <span
+                        className="absolute inset-x-0 bottom-0 h-[2px]"
+                        style={{ backgroundColor: st.color }}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Contenido desplazable */}
+            <div className="flex-1 divide-y divide-stone-200/80 overflow-y-auto dark:divide-neutral-800">
+              {/* Foco compacto en Equipo de Cómputo */}
+              {computoCategory && (
+                <div className="space-y-4 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Laptop className="h-4 w-4 text-amber-700 dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                        <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-stone-900 dark:text-white">
+                          {computoCategory.label}
+                        </h3>
+                      </div>
+                      <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+                        {activeFleetMeta.computoSub}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategoryId(
+                          String(selectedCategoryId) === String(computoCategory.key) ? null : computoCategory.key
+                        );
+                        setSelectedFleetState(null);
+                      }}
+                      className="shrink-0 cursor-pointer text-xs font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-[#FEC926]"
+                    >
+                      {String(selectedCategoryId) === String(computoCategory.key) ? 'Ver todo' : 'Enfocar gráfica'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 divide-x divide-stone-200/80 rounded-md border border-stone-200/80 bg-stone-50/50 py-3 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-900/40">
+                    <div className="px-3.5">
+                      <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                        {activeFleetMeta.metricLabel}
+                      </span>
+                      <p className={`mt-1 font-mono text-xl font-bold leading-none tabular-nums ${activeFleetMeta.accentText}`}>
+                        {computoEnEstado}
+                      </p>
+                      <span className="mt-1 block text-[11px] text-stone-400 dark:text-neutral-500">
+                        {computoShareOfEstado}% de {activeFleetMeta.plural}
+                      </span>
+                    </div>
+                    <div className="px-3.5">
+                      <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                        {activeFleetMeta.key === 'asignado' ? 'En resguardo' : 'Asignados'}
+                      </span>
+                      <p
+                        className={`mt-1 font-mono text-xl font-bold leading-none tabular-nums ${
+                          activeFleetMeta.key === 'asignado'
+                            ? 'text-amber-700 dark:text-[#FEC926]'
+                            : 'text-emerald-700 dark:text-emerald-400'
+                        }`}
+                      >
+                        {activeFleetMeta.key === 'asignado' ? computoResguardo : computoAsignados}
+                      </p>
+                      <span className="mt-1 block text-[11px] text-stone-400 dark:text-neutral-500">
+                        {activeFleetMeta.key === 'asignado'
+                          ? `${computoResguardoPct}% disponible`
+                          : `${computoAsignadosPct}% en uso`}
+                      </span>
+                    </div>
+                    <div className="px-3.5">
+                      <span className="text-[11px] font-medium text-stone-500 dark:text-neutral-400">
+                        Total cómputo
+                      </span>
+                      <p className="mt-1 font-mono text-xl font-bold leading-none tabular-nums text-stone-950 dark:text-white">
+                        {computoTotal}
+                      </p>
+                      <span className="mt-1 block text-[11px] text-stone-400 dark:text-neutral-500">
+                        {computoBajas} bajas{computoMantenimiento > 0 ? ` · ${computoMantenimiento} mant.` : ''}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-stone-200/80 dark:bg-neutral-800">
+                      <div
+                        className={`h-full transition-all duration-500 ${activeFleetMeta.barClass}`}
+                        style={{ width: `${computoShareOfEstado}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-stone-500 dark:text-neutral-400">
+                      {totalEstadoDesglosado > 0 ? (
+                        <>
+                          De los <strong className="font-mono text-stone-800 dark:text-neutral-200">{totalEstadoDesglosado}</strong> activos{' '}
+                          {activeFleetMeta.plural},{' '}
+                          <strong className={`font-mono ${activeFleetMeta.accentText}`}>{computoEnEstado}</strong> son{' '}
+                          {computoCategory.label.toLowerCase()} y{' '}
+                          <strong className="font-mono text-stone-800 dark:text-neutral-200">{otrosEnEstado}</strong> pertenecen a otras categorías.
+                        </>
+                      ) : (
+                        <>No hay activos {activeFleetMeta.plural} registrados en esta vista.</>
+                      )}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Composición por categoría */}
+              <div className="space-y-3.5 p-5">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-stone-900 dark:text-white">
+                    {activeFleetMeta.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-stone-500 dark:text-neutral-400">
+                    Haz clic en una categoría para enfocarla en el tablero
+                  </p>
+                </div>
+
+                {estadoPorCategoria.length > 0 ? (
+                  <div className="space-y-2" role="list" aria-label={activeFleetMeta.title}>
+                    {estadoPorCategoria.map((cat, idx) => {
+                      const countInState = cat[activeFleetMeta.field] || 0;
+                      const maxInState = estadoPorCategoria[0]?.[activeFleetMeta.field] || 1;
+                      const widthPct = Math.max(6, Math.round((countInState / maxInState) * 100));
+                      const sharePct = totalEstadoDesglosado > 0 ? Math.round((countInState / totalEstadoDesglosado) * 100) : 0;
+                      const isComputo = computoCategory && String(cat.key) === String(computoCategory.key);
+                      const isSelected = selectedCategoryId != null && String(cat.key) === String(selectedCategoryId);
+                      const secondaryVal = cat[activeFleetMeta.secondaryField] || 0;
+
+                      return (
+                        <button
+                          key={cat.key}
+                          type="button"
+                          role="listitem"
+                          onClick={() => {
+                            setSelectedCategoryId(isSelected ? null : cat.key);
+                            setSelectedFleetState(null);
+                          }}
+                          className={`group flex w-full cursor-pointer flex-col gap-1.5 rounded-md px-2.5 -mx-2.5 py-1.5 text-left transition-colors ${
+                            isSelected
+                              ? 'bg-stone-100 dark:bg-neutral-800/80'
+                              : 'hover:bg-stone-50 dark:hover:bg-neutral-800/40'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2 text-xs">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <span
+                                className={`h-2 w-2 shrink-0 rounded-full ${
+                                  isComputo ? activeFleetMeta.dotClass : 'bg-stone-400 dark:bg-neutral-500'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className={`truncate ${isComputo ? 'font-semibold text-stone-950 dark:text-white' : 'font-medium text-stone-700 dark:text-neutral-300'}`}>
+                                {cat.label}
+                              </span>
+                            </span>
+                            <span className="flex shrink-0 items-baseline gap-2 font-mono tabular-nums">
+                              <span className="font-bold text-stone-950 dark:text-white">
+                                {countInState}{' '}
+                                <span className="font-normal text-stone-400 dark:text-neutral-500">({sharePct}%)</span>
+                              </span>
+                              <span className={`hidden text-[11px] font-normal sm:inline ${activeFleetMeta.secondaryClass}`}>
+                                · {secondaryVal} {activeFleetMeta.secondaryShort}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-stone-100 dark:bg-neutral-800">
+                            <div
+                              className={`dash-bar-fill h-full rounded-full ${
+                                isComputo ? activeFleetMeta.barClass : 'bg-stone-600 dark:bg-neutral-400'
+                              }`}
+                              style={{
+                                width: `${widthPct}%`,
+                                animationDelay: `${idx * 35}ms`,
+                              }}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-md border border-dashed border-stone-200 bg-stone-50/70 py-8 text-center text-xs text-stone-500 dark:border-neutral-800 dark:bg-neutral-900/50 dark:text-neutral-400">
+                    No hay equipos {activeFleetMeta.plural} en esta base.
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Pie del modal */}
+            <div className="flex items-center justify-between gap-3 border-t border-stone-200 bg-stone-50/70 px-5 py-3 dark:border-neutral-800 dark:bg-neutral-900/50">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFleetState(null);
+                  onNavigateTab?.('inventory');
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-stone-700 transition-colors hover:text-stone-950 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
+              >
+                <span>Ver en Inventario Equipos</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedFleetState(null)}
+                className="cursor-pointer rounded-md bg-[#111112] px-4 py-1.5 text-xs font-semibold text-[#FEC926] transition-colors hover:bg-neutral-800 dark:bg-[#FEC926] dark:text-neutral-950 dark:hover:bg-[#eab515]"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

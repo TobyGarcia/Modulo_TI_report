@@ -108,8 +108,11 @@ export function DonutChart({
   emptyMessage = 'Sin datos disponibles',
   ariaLabel,
   embedded = false,
+  selectedKey = null,
+  onSelect = null,
 }) {
-  const [activeKey, setActiveKey] = useState(null);
+  const [hoveredKey, setHoveredKey] = useState(null);
+  const isInteractive = typeof onSelect === 'function';
   const items = data.filter((d) => (Number(d.value) || 0) > 0);
   const total = items.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
 
@@ -134,9 +137,18 @@ export function DonutChart({
     };
   });
 
-  const activeSegment = segments.find((s) => s.key === activeKey) || null;
-  const displayValue = activeSegment ? activeSegment.value : (centerValue ?? total);
-  const displayLabel = activeSegment ? activeSegment.label : centerLabel;
+  const effectiveKey = hoveredKey ?? selectedKey;
+  const activeItem =
+    effectiveKey !== null
+      ? data.find((d, idx) => String(d.key ?? d.label ?? idx) === String(effectiveKey)) || null
+      : null;
+  const displayValue = activeItem ? (Number(activeItem.value) || 0) : (centerValue ?? total);
+  const displayLabel = activeItem ? activeItem.label : centerLabel;
+
+  const handleToggle = (key) => {
+    if (!isInteractive) return;
+    onSelect(selectedKey !== null && String(selectedKey) === String(key) ? null : key);
+  };
 
   const wrapperClass = embedded
     ? 'flex h-full flex-col gap-5'
@@ -174,8 +186,8 @@ export function DonutChart({
                 strokeWidth="14"
               />
               {segments.map((seg) => {
-                const isActive = activeKey === seg.key;
-                const isDimmed = activeKey !== null && !isActive;
+                const isActive = effectiveKey !== null && String(effectiveKey) === String(seg.key);
+                const isDimmed = effectiveKey !== null && !isActive;
                 return (
                   <circle
                     key={seg.key}
@@ -193,8 +205,9 @@ export function DonutChart({
                       transition: 'stroke-dasharray 540ms cubic-bezier(0.16, 1, 0.3, 1), stroke-dashoffset 540ms cubic-bezier(0.16, 1, 0.3, 1), stroke-width 180ms ease, opacity 180ms ease',
                     }}
                     className="cursor-pointer"
-                    onMouseEnter={() => setActiveKey(seg.key)}
-                    onMouseLeave={() => setActiveKey(null)}
+                    onMouseEnter={() => setHoveredKey(seg.key)}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    onClick={() => handleToggle(seg.key)}
                   >
                     <title>{`${seg.label}: ${seg.value} (${seg.percentage}%)`}</title>
                   </circle>
@@ -217,33 +230,66 @@ export function DonutChart({
               const value = Number(item.value) || 0;
               const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
               const color = item.color || DEFAULT_PALETTE[idx % DEFAULT_PALETTE.length];
-              const isActive = activeKey === key;
+              const isSelected = selectedKey !== null && String(selectedKey) === String(key);
+              const isHighlighted = effectiveKey !== null && String(effectiveKey) === String(key);
 
               return (
                 <li key={key}>
                   <button
                     type="button"
-                    onMouseEnter={() => setActiveKey(key)}
-                    onMouseLeave={() => setActiveKey(null)}
-                    onFocus={() => setActiveKey(key)}
-                    onBlur={() => setActiveKey(null)}
-                    className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors outline-none ${
-                      isActive
-                        ? 'bg-stone-100 dark:bg-neutral-800/80'
-                        : 'hover:bg-stone-50 dark:hover:bg-neutral-800/40'
+                    aria-pressed={isInteractive ? isSelected : undefined}
+                    onMouseEnter={() => setHoveredKey(key)}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    onFocus={() => setHoveredKey(key)}
+                    onBlur={() => setHoveredKey(null)}
+                    onClick={() => handleToggle(key)}
+                    className={`group flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926]/70 ${
+                      isSelected
+                        ? 'bg-stone-100 ring-1 ring-stone-300/80 dark:bg-neutral-800/90 dark:ring-neutral-700'
+                        : isHighlighted
+                          ? 'bg-stone-100/80 dark:bg-neutral-800/60'
+                          : 'hover:bg-stone-50 dark:hover:bg-neutral-800/40'
                     }`}
                   >
                     <span className="flex min-w-0 items-center gap-2.5">
                       <span
-                        className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isActive ? 'scale-125' : ''}`}
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full transition-transform ${isHighlighted ? 'scale-125' : ''}`}
                         style={{ backgroundColor: color }}
                         aria-hidden="true"
                       />
-                      <span className="truncate font-medium text-stone-700 dark:text-neutral-200">{item.label}</span>
+                      <span
+                        className={`truncate ${
+                          isSelected
+                            ? 'font-semibold text-stone-950 dark:text-white'
+                            : 'font-medium text-stone-700 dark:text-neutral-200'
+                        }`}
+                      >
+                        {item.label}
+                      </span>
                     </span>
-                    <span className="shrink-0 font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
-                      {value}{' '}
-                      <span className="font-normal text-stone-400 dark:text-neutral-500">{percentage}%</span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono font-semibold tabular-nums text-stone-950 dark:text-white">
+                        {value}{' '}
+                        <span className="font-normal text-stone-400 dark:text-neutral-500">{percentage}%</span>
+                      </span>
+                      {isInteractive && (
+                        <svg
+                          viewBox="0 0 16 16"
+                          className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+                            isSelected
+                              ? 'translate-x-0.5 text-stone-900 dark:text-[#FEC926]'
+                              : 'text-stone-300 group-hover:translate-x-0.5 group-hover:text-stone-500 dark:text-neutral-600 dark:group-hover:text-neutral-300'
+                          }`}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M6 4l4 4-4 4" />
+                        </svg>
+                      )}
                     </span>
                   </button>
                 </li>
