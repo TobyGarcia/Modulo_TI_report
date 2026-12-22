@@ -1,5 +1,4 @@
 const express = require('express');
-const bcrypt = require('bcryptjs');
 const pool = require('../config/db');
 const { authenticateToken, issueAccessToken } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
@@ -15,12 +14,7 @@ const {
 
 const router = express.Router();
 
-// POST /api/auth/login - Inicio de Sesión
-const loginRateLimit = createRateLimiter({
-  windowMs: 15 * 60 * 1000,
-  max: 10,
-  message: 'Demasiados intentos de inicio de sesión. Intenta nuevamente en unos minutos.'
-});
+// El inicio de sesión se realiza únicamente mediante Microsoft Entra.
 const microsoftRateLimit = createRateLimiter({ windowMs: 60000, max: 120, message: 'Demasiados intentos de acceso Microsoft. Espera un minuto.' });
 
 const microsoftExchangeRateLimit = createRateLimiter({
@@ -28,53 +22,6 @@ const microsoftExchangeRateLimit = createRateLimiter({
   max: 30,
   message: 'Demasiados intentos de inicio de sesión con Microsoft. Intenta nuevamente en unos minutos.'
 });
-
-router.post('/login', loginRateLimit, async (req, res) => {
-  try {
-    if (!isLocalLoginEnabled()) {
-      return res.status(403).json({
-        error: 'El inicio de sesión con usuario y contraseña está deshabilitado. Inicia sesión con tu correo corporativo de Microsoft Entra ID.'
-      });
-    }
-    const { username, password } = req.body;
-
-    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
-      return res.status(400).json({ error: 'Usuario y contraseña son requeridos' });
-    }
-
-    const result = await pool.query(`
-      SELECT u.*, e.role AS employee_role, e.nombre AS employee_nombre, e.estado AS employee_estado
-      FROM usuarios u JOIN empleados e ON e.id = u.empleado_id
-      WHERE u.username = $1 AND e.estado = 'activo'
-    `, [username]);
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Credenciales inválidas' });
-    }
-
-    const user = result.rows[0];
-    const validPassword = await bcrypt.compare(password, user.password_hash);
-
-    if (!validPassword) {
-      return res.status(401).json({ error: 'Credenciales inválidas' });
-    }
-    if (user.employee_role === 'cliente' && process.env.ENABLE_LEGACY_CLIENT_PASSWORD !== 'true') return res.status(403).json({error:'Los solicitantes ingresan con su cuenta corporativa de Microsoft.'});
-
-    // La versión queda ligada a las credenciales usadas para iniciar sesión.
-    const payload = { id: user.id, username: user.username, role: user.employee_role, nombre: user.employee_nombre, empleado_id: user.empleado_id };
-    const token = issueAccessToken(payload, user.session_version);
-
-    res.json({
-      message: 'Inicio de sesión exitoso',
-      token,
-      user: payload
-    });
-  } catch (err) {
-    console.error('Error al iniciar sesión:', err);
-    res.status(500).json({ error: 'Error interno del servidor' });
-  }
-});
-
 // GET /api/auth/microsoft/config - Indica si SSO con Microsoft Entra ID está habilitado
 router.get('/microsoft/config', (req, res) => {
   res.json({
