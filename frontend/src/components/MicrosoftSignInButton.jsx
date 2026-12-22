@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { sanitizeLocalPath, startMicrosoftLogin } from '../utils/microsoftOAuth';
+import { setAuthSession } from '../utils/authStorage';
 
 export default function MicrosoftSignInButton({
   returnTo = '/',
@@ -52,8 +53,11 @@ export default function MicrosoftSignInButton({
           onAuthSuccess(payload.token, payload.user);
         } else if (payload.user?.role === 'cliente') {
           try {
-            localStorage.setItem('cliente_pin_session', JSON.stringify({ token: payload.token, user: payload.user }));
+            localStorage.setItem('cliente_session', JSON.stringify({ token: payload.token, user: payload.user }));
           } catch {}
+          window.location.reload();
+        } else if (payload.token && payload.user) {
+          setAuthSession(payload.token, payload.user);
           window.location.reload();
         }
       },
