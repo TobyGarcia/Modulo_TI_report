@@ -50,7 +50,7 @@ test('flujo completo de tickets con PostgreSQL y proveedor OIDC/Graph local', {s
     await t.test('CORS permite el frontend propio y rechaza otros orígenes; PIN antiguo deshabilitado',async()=>{
       const same=await fetch(base+'/version.json',{headers:{Origin:base}});assert.equal(same.status,200);
       const foreign=await fetch(base+'/version.json',{headers:{Origin:'https://foreign.invalid'}});assert.equal(foreign.status,403);
-      assert.equal((await request('/api/auth/cliente-pin',null,'POST',{pin:'1234'})).status,410);
+      assert.equal((await request('/api/auth/cliente-pin',null,'POST',{pin:'1234'})).status,404);
     });
     await t.test('rechaza firmas, tenant, nonce, audiencia y vigencia inválidos; state de un solo uso',async()=>{
       for(const mode of ['signature','tenant','nonce','audience','expired']) {

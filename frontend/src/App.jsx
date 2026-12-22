@@ -505,7 +505,7 @@ export default function App() {
     );
   }
 
-  // Cliente puede entrar con PIN desde la pantalla común o desde un QR.
+  // El cliente accede mediante Microsoft Entra.
   if (showClientPortal) {
     const canReturnToStaffLogin = isNativeApp || !window.location.pathname.toLowerCase().startsWith('/aplicacion');
     return <ClientPortal
