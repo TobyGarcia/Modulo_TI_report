@@ -9,7 +9,7 @@ export default function LoginPage({ externalError = null }) {
           {externalError}
         </p>
       )}
-      <MicrosoftSignInButton returnTo="/" forceDark />
+      <MicrosoftSignInButton returnTo="/" forceDark hideDivider />
     </TechAuthStage>
   );
 }
