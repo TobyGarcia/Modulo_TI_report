@@ -4,7 +4,6 @@ import {
   Calendar, CheckSquare, XCircle, ChevronRight, Search,
   LogOut, BarChart3, Filter, X, Inbox, QrCode, BellRing, ArrowRight
 } from 'lucide-react';
-import TechAuthStage from '../auth/TechAuthStage';
 import logoITZ from '../../assets/logotiposQR/ITZ.png';
 import CalendarView from '../CalendarView';
 import ScheduleMaintenanceModal from '../ScheduleMaintenanceModal';
@@ -23,7 +22,7 @@ import { useDialog } from '../ui/DialogProvider';
 import { playAlertChime, speakMessage, unlockAudio } from '../../utils/voiceNotifier';
 import { ticketBoardLabel } from '../../utils/ticketBoard';
 
-export default function SupervisorPortal({ token, currentUser, onLogout, onLoginSuccess, onOpenQrScanner }) {
+export default function SupervisorPortal({ token, currentUser, onLogout, onOpenQrScanner }) {
   const dialog = useDialog();
   const [activeTab, setActiveTab] = useState('tablero');
   useEffect(() => {
@@ -49,11 +48,6 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
   const [selectedDateForSchedule, setSelectedDateForSchedule] = useState(null);
   const [existingScheduleToEdit, setExistingScheduleToEdit] = useState(null);
 
-  // Login de supervisor si no hay token
-  const [username, setUsername] = useState('supervisor');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState(null);
-  const [loginLoading, setLoginLoading] = useState(false);
 
   // Modal para Aprobar y Asignar
   const [ticketToAssign, setTicketToAssign] = useState(null);
@@ -184,30 +178,6 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
     };
   }, [token, fetchDashboardData]);
 
-  // Manejo de Login
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setLoginError(null);
-    setLoginLoading(true);
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Credenciales incorrectas');
-
-      if (onLoginSuccess) {
-        onLoginSuccess(data.token, data.user);
-      }
-    } catch (err) {
-      setLoginError(err.message);
-    } finally {
-      setLoginLoading(false);
-    }
-  };
-
   const openNewPreventiveSchedule = (date = null) => {
     setSelectedEquipment(null);
     setSelectedDateForSchedule(date);
@@ -331,62 +301,6 @@ export default function SupervisorPortal({ token, currentUser, onLogout, onLogin
       setRejecting(false);
     }
   };
-
-  // 1. Login de Supervisor si no está autenticado
-  if (!token) {
-    return (
-      <TechAuthStage title="Supervisión TI" headingId="supervisor-login-heading">
-        <form onSubmit={handleLogin} aria-labelledby="supervisor-login-heading" className="space-y-4">
-          {loginError && (
-            <div role="alert" className="rounded-md border border-red-500/30 bg-red-950/40 px-3 py-2.5 text-xs font-medium text-red-300">
-              {loginError}
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="supervisor-username" className="mb-1.5 block text-xs font-medium text-neutral-300">
-              Usuario
-            </label>
-            <input
-              id="supervisor-username"
-              type="text"
-              required
-              autoComplete="username"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Tu usuario"
-              className="min-h-[44px] w-full rounded-md border border-white/[0.12] bg-[#18181c] px-3 py-2 text-base text-white outline-none transition-colors placeholder:text-neutral-500 focus:border-[#FEC926] sm:text-sm"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="supervisor-password" className="mb-1.5 block text-xs font-medium text-neutral-300">
-              Contraseña
-            </label>
-            <input
-              id="supervisor-password"
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="min-h-[44px] w-full rounded-md border border-white/[0.12] bg-[#18181c] px-3 py-2 text-base text-white outline-none transition-colors placeholder:text-neutral-500 focus:border-[#FEC926] sm:text-sm"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loginLoading}
-            className="inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[#FEC926] px-4 py-2.5 text-sm font-semibold text-neutral-950 transition-colors hover:bg-[#f5bf18] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <span>{loginLoading ? 'Ingresando…' : 'Ingresar'}</span>
-            {!loginLoading && <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />}
-          </button>
-        </form>
-      </TechAuthStage>
-    );
-  }
 
   // 2. Panel Principal del Supervisor
   return (

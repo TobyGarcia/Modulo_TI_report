@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import MicrosoftSignInButton from '../MicrosoftSignInButton';
+import LoginPage from '../LoginPage';
 import HelpdeskBoard from '../HelpdeskBoard';
 import PortalShell from './PortalShell';
-import TechAuthStage from '../auth/TechAuthStage';
 import { toApiUrl } from '../../utils/apiBaseUrl';
 import { Inbox, PlusCircle } from 'lucide-react';
 
@@ -55,21 +54,7 @@ export default function ClientPortal() {
   }, []);
 
   if (!session?.token) {
-    return (
-      <TechAuthStage title="Mesa de Ayuda">
-        {error && (
-          <p
-            role="alert"
-            aria-live="assertive"
-            className="mb-4 rounded-md border border-red-500/30 bg-red-950/40 px-3 py-2.5 text-xs font-medium text-red-300"
-          >
-            {error}
-          </p>
-        )}
-
-        <MicrosoftSignInButton returnTo="/aplicacion" hideDivider forceDark />
-      </TechAuthStage>
-    );
+    return <LoginPage externalError={error} />;
   }
 
   const navItems = [
