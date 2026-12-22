@@ -43,9 +43,9 @@ const managementOnly = [
   ['PUT', '/tickets/1/aprobar-asignar'], ['PUT', '/tickets/1/rechazar']
 ];
 const adminOnly = [
-  ['GET', '/usuarios'], ['POST', '/usuarios'], ['PUT', '/usuarios/1'], ['DELETE', '/usuarios/1'], ['POST', '/usuarios/1/generar-pin'],
+  ['GET', '/usuarios'], ['POST', '/usuarios'], ['PUT', '/usuarios/1'], ['DELETE', '/usuarios/1'],
   ['GET', '/empleados/1'], ['POST', '/empleados'], ['PUT', '/empleados/1'], ['DELETE', '/empleados/1'],
-  ['POST', '/empleados/1/generar-pin'], ['POST', '/empleados/import-csv'],
+  ['POST', '/empleados/import-csv'],
   ...['tipos-equipo', 'empresas', 'bases', 'areas'].flatMap(name => [
     ['POST', '/catalogos/' + name], ['PUT', '/catalogos/' + name + '/1'], ['DELETE', '/catalogos/' + name + '/1']
   ]),
