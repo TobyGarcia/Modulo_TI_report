@@ -14,6 +14,7 @@ import CatalogosView from './components/CatalogosView';
 import DashboardView from './components/DashboardView';
 import InsumosView from './components/InsumosView';
 import TicketsManagementView from './components/TicketsManagementView';
+import ComandaCanvasView from './components/ComandaCanvasView';
 
 // PWAs
 import ClientPortal from './components/pwa/ClientPortal';
@@ -342,7 +343,7 @@ export default function App() {
         } else {
           const lower = safeReturn.toLowerCase();
           let targetPath = lower.startsWith('/aplicacion') ? '/' : safeReturn;
-          if (data.user?.role === 'tecnico' && !lower.startsWith('/scan/')) {
+          if (data.user?.role === 'tecnico' && !lower.startsWith('/scan/') && !lower.startsWith('/comanda')) {
             targetPath = '/tecnico';
           } else if (['admin', 'supervisor'].includes(data.user?.role) && lower.startsWith('/tecnico')) {
             targetPath = '/';
@@ -618,6 +619,12 @@ export default function App() {
     return <LoginPage
       externalError={microsoftAuthError}
     />;
+  }
+
+  // Vista dedicada tipo canvas / comanda para monitor y mini PC (/comanda)
+  const isComandaView = !isNativeApp && window.location.pathname.toLowerCase().startsWith('/comanda');
+  if (isComandaView && ['admin', 'supervisor', 'tecnico'].includes(user?.role)) {
+    return <ComandaCanvasView token={token} currentUser={user} onLogout={handleLogout} />;
   }
 
   // La instalación única de la PWA inicia aquí. El rol decide la experiencia
