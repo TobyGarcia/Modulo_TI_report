@@ -125,6 +125,7 @@ function getSemaphoreTheme(ticket, nowMs) {
       dot: 'bg-[#FEC926]',
       text: 'text-[#855C00] dark:text-[#FEC926]',
       solidBadge: 'bg-[#FEC926] text-neutral-950',
+      blinkClass: '',
     };
   }
 
@@ -138,6 +139,7 @@ function getSemaphoreTheme(ticket, nowMs) {
       dot: 'bg-blue-600 dark:bg-blue-400',
       text: 'text-blue-700 dark:text-blue-300',
       solidBadge: 'bg-blue-600 text-white',
+      blinkClass: '',
     };
   }
 
@@ -153,6 +155,7 @@ function getSemaphoreTheme(ticket, nowMs) {
       dot: 'bg-emerald-600 dark:bg-emerald-400',
       text: 'text-emerald-700 dark:text-emerald-400',
       solidBadge: 'bg-emerald-600 text-white',
+      blinkClass: 'comanda-blink-green',
     };
   }
 
@@ -165,6 +168,7 @@ function getSemaphoreTheme(ticket, nowMs) {
     dot: 'bg-red-600 dark:bg-red-500 motion-safe:animate-pulse',
     text: 'text-red-700 dark:text-red-400',
     solidBadge: 'bg-red-600 text-white',
+    blinkClass: 'comanda-blink-red',
   };
 }
 
@@ -195,7 +199,7 @@ function ComandaRow({
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
       className={`group flex cursor-pointer items-center justify-between gap-3 border-l-[4px] ${
         isCompact ? 'px-3 py-2' : 'px-3.5 py-2.5'
-      } text-left transition-colors hover:bg-stone-100/80 dark:hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBorder} ${sem.rowBg} ${
+      } text-left transition-colors hover:bg-stone-100/80 dark:hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBorder} ${sem.rowBg} ${sem.blinkClass} ${
         isFresh ? 'ring-1 ring-inset ring-[#FEC926]' : ''
       }`}
     >
@@ -274,7 +278,7 @@ function ComandaCard({
       tabIndex={0}
       role="button"
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`group flex cursor-pointer flex-col justify-between gap-2.5 rounded-md border ${cfg.padding} text-left transition-colors hover:border-stone-400 dark:hover:border-neutral-600 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.cardSurface} ${
+      className={`group flex cursor-pointer flex-col justify-between gap-2.5 rounded-md border ${cfg.padding} text-left transition-colors hover:border-stone-400 dark:hover:border-neutral-600 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.cardSurface} ${sem.blinkClass} ${
         isFresh ? 'ring-1 ring-[#FEC926]' : ''
       }`}
     >
