@@ -21,7 +21,9 @@ const ATTRIBUTE_OPTIONS = {
   tipo_servidor: ['Servidor físico', 'Servidor virtual', 'NAS', 'SAN', 'Almacenamiento externo'],
   tipo_vigilancia: ['Cámara IP', 'Cámara analógica', 'NVR', 'DVR', 'Control de acceso', 'Otro'],
   so: ['Android', 'iOS', 'Windows', 'Windows Server', 'Linux', 'macOS'],
-  tipo_ups: ['Torre', 'Rack', 'Online', 'Line Interactive']
+  tipo_ups: ['Torre', 'Rack', 'Online', 'Line Interactive'],
+  gpu_tipo: ['INTEGRADA', 'DEDICADA'],
+  estado_fisico: ['EXCELENTE', 'BUENO', 'REGULAR', 'DEFICIENTE']
 };
 
 const capacityWithGb = (value) => {
@@ -47,7 +49,7 @@ const INITIAL_FORM = {
   disco_capacidad: '',
   gpu_tipo: 'INTEGRADA',
   gpu_modelo: '',
-  estado_fisico: 'Excelente',
+  estado_fisico: 'EXCELENTE',
   mac_wifi: '',
   bitlocker_habilitado: false,
   bitlocker_identificador: '',
@@ -520,12 +522,12 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
                   <label className={MODAL_LABEL}>Tipo GPU</label>
                   <select
                     name="gpu_tipo"
-                    value={String(formData.gpu_tipo || '').trim().toUpperCase().startsWith('DEDICAD') ? 'DEDICADO' : 'INTEGRADA'}
+                    value={String(formData.gpu_tipo || '').trim().toUpperCase().startsWith('DEDICAD') ? 'DEDICADA' : 'INTEGRADA'}
                     onChange={handleChange}
                     className={MODAL_FIELD}
                   >
                     <option value="INTEGRADA">INTEGRADA</option>
-                    <option value="DEDICADO">DEDICADO</option>
+                    <option value="DEDICADA">DEDICADA</option>
                   </select>
                 </div>
               </div>
@@ -1047,14 +1049,19 @@ export default function EquipmentFormModal({ isOpen, onClose, onSave, equipmentT
               </div>
               <div>
                 <label className={MODAL_LABEL}>Estado Físico</label>
-                <input
-                  type="text"
+                <select
                   name="estado_fisico"
-                  value={formData.estado_fisico || 'Excelente'}
+                  value={formData.estado_fisico || 'EXCELENTE'}
                   onChange={handleChange}
                   className={MODAL_FIELD}
-                  placeholder="Excelente, Bueno, Regular"
-                />
+                >
+                  {formData.estado_fisico && !ATTRIBUTE_OPTIONS.estado_fisico.includes(formData.estado_fisico) && (
+                    <option value={formData.estado_fisico}>{formData.estado_fisico}</option>
+                  )}
+                  {ATTRIBUTE_OPTIONS.estado_fisico.map(option => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className={MODAL_LABEL}>Uso Recomendado</label>

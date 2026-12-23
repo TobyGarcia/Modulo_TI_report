@@ -59,8 +59,18 @@ async function attachCategoryAttributes(client, equipo) {
 function normalizeGpuTipo(value) {
   const raw = String(value || '').trim().toUpperCase();
   if (!raw) return null;
-  if (raw === 'DEDICADO' || raw === 'DEDICADA') return 'DEDICADO';
+  if (raw === 'DEDICADO' || raw === 'DEDICADA') return 'DEDICADA';
   if (raw === 'INTEGRADA' || raw === 'INTEGRADO') return 'INTEGRADA';
+  return raw;
+}
+
+function normalizeEstadoFisico(value) {
+  const raw = String(value || '').trim().toUpperCase();
+  if (!raw) return null;
+  if (raw === 'EXCELENTE' || raw === 'EXELENTE' || raw === 'NUEVO') return 'EXCELENTE';
+  if (raw === 'BUENO' || raw === 'BIEN' || raw === 'FUNCIONANDO' || raw === 'ACTIVO') return 'BUENO';
+  if (raw === 'REGULAR' || raw === 'REUSO' || raw.startsWith('RESGUARDO')) return 'REGULAR';
+  if (raw === 'DEFICIENTE' || raw === 'DAÑADO' || raw === 'NO FUNCIONAL') return 'DEFICIENTE';
   return raw;
 }
 
@@ -70,6 +80,9 @@ function categoryValuesFromRequest(attributes, legacyValues) {
   const merged = { ...legacyValues, ...(attributes || {}) };
   if ('gpu_tipo' in merged) {
     merged.gpu_tipo = normalizeGpuTipo(merged.gpu_tipo);
+  }
+  if ('estado_fisico' in merged) {
+    merged.estado_fisico = normalizeEstadoFisico(merged.estado_fisico);
   }
   return merged;
 }
@@ -730,7 +743,7 @@ router.post('/import', authenticateToken, authorizeRoles('admin', 'supervisor'),
         disco_capacidad: record.disco_capacidad || null,
         gpu_tipo: normalizeGpuTipo(record.gpu_tipo),
         gpu_modelo: record.gpu_modelo || null,
-        estado_fisico: record.estado_fisico || null,
+        estado_fisico: normalizeEstadoFisico(record.estado_fisico),
         mac_wifi: record.mac_wifi || null,
         uso_recomendado: record.uso_recomendado || null,
         observaciones: record.observaciones || null,
