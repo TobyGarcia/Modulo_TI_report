@@ -52,7 +52,7 @@ app.use((req,res,next) => cors({
   },
   credentials: false,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Comanda-Key']
+  allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key']
 })(req,res,next));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));

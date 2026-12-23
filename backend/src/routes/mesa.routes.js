@@ -1,4 +1,3 @@
-const crypto = require('crypto');
 const express = require('express');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
@@ -9,28 +8,17 @@ const { sendTransactionalEmail } = require('../services/email.service');
 const { buildTicketNotificationEmail } = require('../utils/ticketEmailTemplates');
 const router = express.Router();
 
+router.use(authenticateToken, authorizeRoles('cliente','tecnico','supervisor','admin'));
+const staff = authorizeRoles('admin','supervisor','tecnico');
 const comandaRateLimit = createRateLimiter({
   windowMs: 60000,
   max: 120,
+  keyGenerator: req => String(req.user.id),
   message: 'Demasiadas consultas al monitor de comanda.'
 });
 
-function hasValidComandaKey(req) {
-  const configured = String(process.env.COMANDA_ACCESS_KEY || '').trim();
-  if (!configured) return true;
-  const provided = String(req.headers['x-comanda-key'] || req.query?.key || '').trim();
-  if (!provided) return false;
-  const a = Buffer.from(configured, 'utf8');
-  const b = Buffer.from(provided, 'utf8');
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
-// Endpoint independiente para monitor/comanda sin requerir sesión de Microsoft Entra.
-router.get('/comanda/tickets', comandaRateLimit, async (req, res) => {
-  if (!hasValidComandaKey(req)) {
-    return res.status(401).json({ error: 'Clave de acceso de comanda requerida.', requiresKey: true });
-  }
+// Endpoint aislado para monitor/comanda protegido por autenticación Microsoft Entra y rol de TI.
+router.get('/comanda/tickets', staff, comandaRateLimit, async (_req, res) => {
   try {
     const { rows } = await pool.query(`
       SELECT
@@ -54,9 +42,6 @@ router.get('/comanda/tickets', comandaRateLimit, async (req, res) => {
     return res.status(500).json({ error: 'No fue posible consultar los tickets de comanda.' });
   }
 });
-
-router.use(authenticateToken, authorizeRoles('cliente','tecnico','supervisor','admin'));
-const staff = authorizeRoles('admin','supervisor','tecnico');
 function notifyTicketEmail(ticket, event, pdf = null) {
   if (!['ticket_recibido', 'ticket_en_proceso', 'ticket_finalizado'].includes(event)) return;
   if (!ticket?.solicitante_email) return;

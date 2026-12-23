@@ -5,6 +5,9 @@ import MicrosoftSignInButton from './MicrosoftSignInButton';
 export default function LoginPage({ externalError = null }) {
   const [authError, setAuthError] = useState(null);
   const visibleError = authError || externalError;
+  const returnTo = typeof window !== 'undefined' && window.location.pathname.toLowerCase().startsWith('/comanda')
+    ? '/comanda'
+    : '/';
   return (
     <TechAuthStage title="Mesa de Ayuda" headingId="login-heading">
       {visibleError && (
@@ -12,7 +15,7 @@ export default function LoginPage({ externalError = null }) {
           {visibleError}
         </p>
       )}
-      <MicrosoftSignInButton returnTo="/" forceDark hideDivider onAuthError={setAuthError} />
+      <MicrosoftSignInButton returnTo={returnTo} forceDark hideDivider onAuthError={setAuthError} />
     </TechAuthStage>
   );
 }

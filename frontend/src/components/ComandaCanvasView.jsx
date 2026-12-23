@@ -364,21 +364,6 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [startingId, setStartingId] = useState(null);
   const [freshTickets, setFreshTickets] = useState(() => new Map());
-  const [comandaKey, setComandaKey] = useState(() => {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const fromUrl = params.get('key');
-      if (fromUrl) {
-        localStorage.setItem('comanda_access_key', fromUrl);
-        return fromUrl;
-      }
-      return localStorage.getItem('comanda_access_key') || '';
-    } catch {
-      return '';
-    }
-  });
-  const [requiresKey, setRequiresKey] = useState(false);
-  const [keyInput, setKeyInput] = useState('');
 
   const knownIdsRef = useRef(null);
   const audioUnlockedRef = useRef(false);
@@ -493,22 +478,18 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
   const fetchTickets = useCallback(async () => {
     try {
-      const headers = {};
-      if (comandaKey) headers['X-Comanda-Key'] = comandaKey;
       const response = await fetch(toApiUrl('/api/mesa/comanda/tickets'), {
-        headers,
+        headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
       if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        if (response.status === 401 && data.requiresKey) {
-          setRequiresKey(true);
-          setLoading(false);
+        if (response.status === 401) {
+          onLogout?.();
           return;
         }
+        const data = await response.json().catch(() => ({}));
         throw new Error(data.error || `Error ${response.status}`);
       }
-      setRequiresKey(false);
       const rows = await response.json();
       const list = Array.isArray(rows) ? rows : [];
 
@@ -536,7 +517,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     } finally {
       setLoading(false);
     }
-  }, [comandaKey, triggerAlertsForTickets]);
+  }, [token, onLogout, triggerAlertsForTickets]);
 
   useEffect(() => {
     fetchTickets();
@@ -649,49 +630,6 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
   const canManageTickets = Boolean(token && ['admin', 'supervisor', 'tecnico'].includes(currentUser?.role));
   const gridCfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
-
-  if (requiresKey) {
-    return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#F6F6F4] p-4 text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const trimmed = keyInput.trim();
-            if (!trimmed) return;
-            writePref('comanda_access_key', trimmed);
-            setComandaKey(trimmed);
-            setRequiresKey(false);
-            setLoading(true);
-          }}
-          className="relative w-full max-w-sm space-y-4 overflow-hidden rounded-lg border border-stone-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#141416]"
-        >
-          <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
-          <div className="flex items-center gap-3">
-            <ItzLogo variant={isDark ? 'blanco' : 'principal'} className="h-7 w-auto" alt="ITZ Oil & Gas" />
-            <div className="h-5 w-px bg-stone-200 dark:bg-neutral-800" aria-hidden="true" />
-            <h1 className="text-base font-semibold tracking-tight text-stone-950 dark:text-white">Comanda Monitor</h1>
-          </div>
-          <p className="text-xs text-stone-600 dark:text-neutral-400">
-            Ingresa la clave de acceso del monitor para visualizar los tickets en vivo.
-          </p>
-          <input
-            type="password"
-            value={keyInput}
-            onChange={(e) => setKeyInput(e.target.value)}
-            placeholder="Clave de acceso"
-            autoFocus
-            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 placeholder:text-stone-400 focus:border-stone-950 focus:outline-none dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:focus:border-[#FEC926]"
-          />
-          <button
-            type="submit"
-            className="w-full cursor-pointer rounded-md bg-[#FEC926] px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-[#eab515]"
-          >
-            Entrar al monitor
-          </button>
-        </form>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#F6F6F4] text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100 select-none">

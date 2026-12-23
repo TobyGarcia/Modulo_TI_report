@@ -614,17 +614,26 @@ export default function App() {
     );
   }
 
-  // Vista dedicada independiente tipo canvas / comanda para monitor y mini PC (/comanda)
-  // No depende de Microsoft Entra ni de la barra lateral.
-  if (!isNativeApp && window.location.pathname.toLowerCase().startsWith('/comanda')) {
-    return <ComandaCanvasView token={token} currentUser={user} onLogout={token ? handleLogout : undefined} />;
-  }
-
   // ================= ACCESO ÚNICO Y PANEL ADMINISTRATIVO =================
   if (!token) {
     return <LoginPage
       externalError={microsoftAuthError}
     />;
+  }
+
+  // Vista dedicada e independiente tipo comanda (/comanda) protegida por autenticación Microsoft Entra
+  if (!isNativeApp && window.location.pathname.toLowerCase().startsWith('/comanda')) {
+    if (['admin', 'supervisor', 'tecnico'].includes(user?.role)) {
+      return <ComandaCanvasView token={token} currentUser={user} onLogout={handleLogout} />;
+    }
+    return (
+      <TechAuthStage title="Acceso restringido">
+        <div className="flex items-center gap-2.5 rounded-md border border-[#FEC926]/25 bg-[#FEC926]/10 px-3.5 py-3 text-xs font-medium text-[#FEC926]">
+          <Lock className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>La vista de comanda está disponible únicamente para personal de TI.</span>
+        </div>
+      </TechAuthStage>
+    );
   }
 
   // La instalación única de la PWA inicia aquí. El rol decide la experiencia
