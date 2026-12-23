@@ -38,7 +38,7 @@ router.get('/comanda/tickets', comandaRateLimit, async (req, res) => {
         t.descripcion_problema, t.observaciones_solicitante,
         t.estado, t.prioridad, t.solicitante_nombre, t.area_afectada,
         t.tecnico_nombre, t.tecnico_id, t.created_at, t.updated_at,
-        UPPER(COALESCE(NULLIF(BTRIM(b_t.clave), ''), NULLIF(BTRIM(b_emp.clave), ''), NULLIF(BTRIM(eq.centro_stock), ''), NULLIF(BTRIM(t.empresa), ''))) AS base_clave
+        UPPER(COALESCE(NULLIF(BTRIM(b_t.nombre), ''), NULLIF(BTRIM(b_emp.nombre), ''), NULLIF(BTRIM(eq.centro_stock), ''), NULLIF(BTRIM(t.empresa), ''))) AS base_clave
       FROM tickets_mantenimiento t
       LEFT JOIN catalogos_bases b_t ON b_t.id = t.base_id
       LEFT JOIN empleados emp ON emp.id = t.empleado_id
