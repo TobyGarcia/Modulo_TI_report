@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
@@ -7,6 +8,53 @@ const flow = require('../services/ticket-workflow.service');
 const { sendTransactionalEmail } = require('../services/email.service');
 const { buildTicketNotificationEmail } = require('../utils/ticketEmailTemplates');
 const router = express.Router();
+
+const comandaRateLimit = createRateLimiter({
+  windowMs: 60000,
+  max: 120,
+  message: 'Demasiadas consultas al monitor de comanda.'
+});
+
+function hasValidComandaKey(req) {
+  const configured = String(process.env.COMANDA_ACCESS_KEY || '').trim();
+  if (!configured) return true;
+  const provided = String(req.headers['x-comanda-key'] || req.query?.key || '').trim();
+  if (!provided) return false;
+  const a = Buffer.from(configured, 'utf8');
+  const b = Buffer.from(provided, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+// Endpoint independiente para monitor/comanda sin requerir sesión de Microsoft Entra.
+router.get('/comanda/tickets', comandaRateLimit, async (req, res) => {
+  if (!hasValidComandaKey(req)) {
+    return res.status(401).json({ error: 'Clave de acceso de comanda requerida.', requiresKey: true });
+  }
+  try {
+    const { rows } = await pool.query(`
+      SELECT
+        t.id, t.folio, t.titulo, t.motivo_grupo, t.motivo_opcion, t.motivo_otro,
+        t.descripcion_problema, t.observaciones_solicitante,
+        t.estado, t.prioridad, t.solicitante_nombre, t.area_afectada,
+        t.tecnico_nombre, t.tecnico_id, t.created_at, t.updated_at,
+        UPPER(COALESCE(NULLIF(BTRIM(b_t.clave), ''), NULLIF(BTRIM(b_emp.clave), ''), NULLIF(BTRIM(eq.centro_stock), ''), NULLIF(BTRIM(t.empresa), ''))) AS base_clave
+      FROM tickets_mantenimiento t
+      LEFT JOIN catalogos_bases b_t ON b_t.id = t.base_id
+      LEFT JOIN empleados emp ON emp.id = t.empleado_id
+      LEFT JOIN catalogos_bases b_emp ON b_emp.id = emp.base_id
+      LEFT JOIN equipos eq ON eq.id = t.equipo_id
+      WHERE t.estado NOT IN ('cerrado', 'rechazado', 'cancelado')
+      ORDER BY t.id DESC
+      LIMIT 100
+    `);
+    return res.json(rows);
+  } catch (error) {
+    console.error('Error en monitor de comanda:', error.message);
+    return res.status(500).json({ error: 'No fue posible consultar los tickets de comanda.' });
+  }
+});
+
 router.use(authenticateToken, authorizeRoles('cliente','tecnico','supervisor','admin'));
 const staff = authorizeRoles('admin','supervisor','tecnico');
 function notifyTicketEmail(ticket, event, pdf = null) {

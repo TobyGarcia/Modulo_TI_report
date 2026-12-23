@@ -15,8 +15,6 @@ import {
   Sun,
   Moon,
   Calendar,
-  Tv,
-  ExternalLink,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme.jsx';
 import ItzLogo from './ui/ItzLogo';
@@ -198,28 +196,6 @@ export default function Sidebar({
                 </button>
               );
             })}
-
-            <a
-              href="/comanda"
-              target="_blank"
-              rel="noopener noreferrer"
-              title={isCollapsed && !isMobileOpen ? 'Comanda en Monitor' : 'Abrir vista de comanda en nueva pestaña'}
-              className={`group mt-2 flex w-full items-center rounded-md border border-white/[0.08] bg-white/[0.03] text-[13px] font-medium text-neutral-300 transition-colors hover:border-[#FEC926]/40 hover:bg-white/[0.07] hover:text-white outline-none focus-visible:ring-2 focus-visible:ring-[#FEC926] ${
-                showExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-0 py-2.5'
-              }`}
-            >
-              <Tv
-                className="h-[18px] w-[18px] shrink-0 text-[#FEC926]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              {showExpanded && (
-                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                  <span className="truncate">Comanda (Monitor)</span>
-                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-neutral-500 group-hover:text-[#FEC926]" aria-hidden="true" />
-                </span>
-              )}
-            </a>
           </nav>
         </div>
 

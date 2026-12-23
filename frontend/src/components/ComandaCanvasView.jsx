@@ -275,6 +275,21 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [startingId, setStartingId] = useState(null);
   const [freshTickets, setFreshTickets] = useState(() => new Map());
+  const [comandaKey, setComandaKey] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('key');
+      if (fromUrl) {
+        localStorage.setItem('comanda_access_key', fromUrl);
+        return fromUrl;
+      }
+      return localStorage.getItem('comanda_access_key') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [requiresKey, setRequiresKey] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
 
   const knownIdsRef = useRef(null);
   const audioUnlockedRef = useRef(false);
@@ -401,14 +416,22 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
   const fetchTickets = useCallback(async () => {
     try {
-      const response = await fetch(toApiUrl('/api/mesa/tickets?estado=activos&limite=100'), {
-        headers: { Authorization: `Bearer ${token}` },
+      const headers = {};
+      if (comandaKey) headers['X-Comanda-Key'] = comandaKey;
+      const response = await fetch(toApiUrl('/api/mesa/comanda/tickets'), {
+        headers,
         cache: 'no-store',
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
+        if (response.status === 401 && data.requiresKey) {
+          setRequiresKey(true);
+          setLoading(false);
+          return;
+        }
         throw new Error(data.error || `Error ${response.status}`);
       }
+      setRequiresKey(false);
       const rows = await response.json();
       const list = Array.isArray(rows) ? rows : [];
 
@@ -436,7 +459,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     } finally {
       setLoading(false);
     }
-  }, [token, triggerAlertsForTickets]);
+  }, [comandaKey, triggerAlertsForTickets]);
 
   useEffect(() => {
     fetchTickets();
@@ -547,7 +570,50 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     month: 'short',
   }), [nowMs]);
 
+  const canManageTickets = Boolean(token && ['admin', 'supervisor', 'tecnico'].includes(currentUser?.role));
   const gridCfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
+
+  if (requiresKey) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[#0B0B0D] p-4 text-neutral-100">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const trimmed = keyInput.trim();
+            if (!trimmed) return;
+            writePref('comanda_access_key', trimmed);
+            setComandaKey(trimmed);
+            setRequiresKey(false);
+            setLoading(true);
+          }}
+          className="w-full max-w-sm space-y-4 rounded-2xl border border-white/15 bg-[#151518] p-6 shadow-2xl"
+        >
+          <div className="flex items-center gap-3">
+            <ItzLogo variant="blanco" className="h-8 w-auto" alt="ITZ Oil & Gas" />
+            <div className="h-5 w-px bg-white/10" aria-hidden="true" />
+            <h1 className="text-base font-bold text-white">Comanda Monitor</h1>
+          </div>
+          <p className="text-xs text-neutral-400">
+            Ingresa la clave de acceso del monitor para visualizar los tickets en vivo.
+          </p>
+          <input
+            type="password"
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            placeholder="Clave de acceso"
+            autoFocus
+            className="w-full rounded-lg border border-white/15 bg-[#0B0B0D] px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#FEC926] focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="w-full cursor-pointer rounded-lg bg-[#FEC926] px-4 py-2 text-sm font-extrabold text-neutral-950 hover:bg-[#eab515]"
+          >
+            Entrar al monitor
+          </button>
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#0B0B0D] text-neutral-100 select-none">
@@ -680,14 +746,16 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
               {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             </button>
 
-            <a
-              href="/"
-              className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.12]"
-              title="Ir al panel administrativo"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Panel</span>
-            </a>
+            {canManageTickets && (
+              <a
+                href="/"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.12]"
+                title="Ir al panel administrativo"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Panel</span>
+              </a>
+            )}
 
             {onLogout && (
               <button
@@ -950,7 +1018,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-4">
-              {selectedTicket.estado !== 'en_proceso' && (
+              {canManageTickets && selectedTicket.estado !== 'en_proceso' && (
                 <button
                   type="button"
                   disabled={startingId === selectedTicket.id}

@@ -614,17 +614,17 @@ export default function App() {
     );
   }
 
+  // Vista dedicada independiente tipo canvas / comanda para monitor y mini PC (/comanda)
+  // No depende de Microsoft Entra ni de la barra lateral.
+  if (!isNativeApp && window.location.pathname.toLowerCase().startsWith('/comanda')) {
+    return <ComandaCanvasView token={token} currentUser={user} onLogout={token ? handleLogout : undefined} />;
+  }
+
   // ================= ACCESO ÚNICO Y PANEL ADMINISTRATIVO =================
   if (!token) {
     return <LoginPage
       externalError={microsoftAuthError}
     />;
-  }
-
-  // Vista dedicada tipo canvas / comanda para monitor y mini PC (/comanda)
-  const isComandaView = !isNativeApp && window.location.pathname.toLowerCase().startsWith('/comanda');
-  if (isComandaView && ['admin', 'supervisor', 'tecnico'].includes(user?.role)) {
-    return <ComandaCanvasView token={token} currentUser={user} onLogout={handleLogout} />;
   }
 
   // La instalación única de la PWA inicia aquí. El rol decide la experiencia
