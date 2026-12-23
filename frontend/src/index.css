@@ -1149,3 +1149,42 @@
     animation: none;
   }
 }
+
+/* Diseño responsivo por contenedor para tablero tipo aeropuerto en ventanas reducidas */
+.comanda-board {
+  container-type: inline-size;
+}
+
+.comanda-airport-grid {
+  display: grid;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  grid-template-columns: minmax(0, 1.5fr) 62px 84px;
+}
+
+.comanda-col-folio,
+.comanda-col-base,
+.comanda-col-prio,
+.comanda-col-resp {
+  display: none;
+}
+
+@container (min-width: 460px) {
+  .comanda-airport-grid {
+    grid-template-columns: 96px minmax(0, 1.4fr) 60px minmax(0, 0.8fr) 86px;
+  }
+  .comanda-col-folio,
+  .comanda-col-resp {
+    display: block;
+  }
+}
+
+@container (min-width: 760px) {
+  .comanda-airport-grid {
+    grid-template-columns: 118px minmax(0, 1.5fr) 86px 70px 76px minmax(0, 0.9fr) 102px;
+  }
+  .comanda-col-base,
+  .comanda-col-prio {
+    display: block;
+  }
+}

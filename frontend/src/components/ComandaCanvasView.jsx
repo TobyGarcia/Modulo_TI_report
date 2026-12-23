@@ -43,9 +43,9 @@ const PRIORITY_RANK = {
 };
 
 const DENSITY_CONFIG = {
-  compacto: { minWidth: '280px', padding: 'p-3.5', titleSize: 'text-sm', descClamp: 'line-clamp-2' },
-  normal: { minWidth: '330px', padding: 'p-4', titleSize: 'text-[15px]', descClamp: 'line-clamp-3' },
-  grande: { minWidth: '400px', padding: 'p-5', titleSize: 'text-base', descClamp: 'line-clamp-4' },
+  compacto: { minWidth: '240px', padding: 'p-3.5', titleSize: 'text-sm', descClamp: 'line-clamp-2' },
+  normal: { minWidth: '280px', padding: 'p-4', titleSize: 'text-[15px]', descClamp: 'line-clamp-3' },
+  grande: { minWidth: '340px', padding: 'p-5', titleSize: 'text-base', descClamp: 'line-clamp-4' },
 };
 
 function readBoolPref(key, fallback) {
@@ -270,8 +270,6 @@ function getSemaphoreTheme(ticket, nowMs) {
   };
 }
 
-const AIRPORT_GRID_COLS = 'grid-cols-[96px_minmax(0,1.5fr)_72px_92px_96px] sm:grid-cols-[118px_minmax(0,1.5fr)_90px_72px_78px_minmax(0,0.9fr)_104px]';
-
 function ComandaRow({
   ticket,
   isFresh,
@@ -291,21 +289,27 @@ function ComandaRow({
   return (
     <article
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`grid ${AIRPORT_GRID_COLS} items-center gap-x-2 border-l-[4px] ${
+      className={`comanda-airport-grid border-l-[4px] ${
         isCompact ? 'px-2.5 py-2' : 'px-3 py-2.5'
       } text-left ${sem.rowBorder} ${sem.rowBg} ${blinkCls} ${
         isFresh ? 'ring-1 ring-inset ring-[#FEC926]' : ''
       }`}
     >
-      {/* Col 1: Ticket / Folio */}
-      <div className="min-w-0">
+      {/* Col 1: Ticket / Folio (visible en >=460px) */}
+      <div className="comanda-col-folio min-w-0">
         <span className={`block truncate font-mono text-[11px] font-bold tracking-tight ${primaryText}`}>
           {ticket.folio}
         </span>
       </div>
 
-      {/* Col 2: Asunto / Motivo */}
+      {/* Col 2: Asunto / Motivo (y metadata compacta cuando la ventana es angosta) */}
       <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] mb-0.5 sm:hidden">
+          <span className={`font-mono font-bold ${primaryText}`}>{ticket.folio}</span>
+          {(ticket.base_clave || ticket.area_afectada) && (
+            <span className={`truncate ${mutedText}`}>· {ticket.base_clave || ticket.area_afectada}</span>
+          )}
+        </div>
         <h3 className={`truncate font-semibold ${primaryText} ${density === 'grande' ? 'text-sm' : 'text-xs'}`}>
           {motiveLabel(ticket)}
         </h3>
@@ -316,8 +320,8 @@ function ComandaRow({
         )}
       </div>
 
-      {/* Col 3: Área / Base (visible en sm+) */}
-      <div className="hidden min-w-0 sm:block">
+      {/* Col 3: Área / Base (visible en >=760px) */}
+      <div className="comanda-col-base min-w-0">
         <span className={`block truncate text-[11px] font-medium ${mutedText}`}>
           {ticket.base_clave || ticket.area_afectada || '—'}
         </span>
@@ -330,16 +334,16 @@ function ComandaRow({
         </span>
       </div>
 
-      {/* Col 5: Prioridad (visible en sm+) */}
-      <div className="hidden min-w-0 sm:block">
+      {/* Col 5: Prioridad (visible en >=760px) */}
+      <div className="comanda-col-prio min-w-0">
         <span className={`inline-flex items-center gap-1 text-[11px] ${sem.highContrastRow ? 'text-white font-semibold' : prio.cls}`}>
           <Flag className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="truncate">{prio.label}</span>
         </span>
       </div>
 
-      {/* Col 6: Responsable (Técnico / Solicitante) */}
-      <div className="min-w-0">
+      {/* Col 6: Responsable (visible en >=460px) */}
+      <div className="comanda-col-resp min-w-0">
         <span className={`block truncate text-[11px] ${
           isUnassigned
             ? (sem.highContrastRow ? 'font-bold text-white' : 'font-semibold text-red-700 dark:text-red-300')
@@ -351,7 +355,7 @@ function ComandaRow({
 
       {/* Col 7: Estado badge sólido */}
       <div className="flex justify-end">
-        <span className={`inline-flex w-full items-center justify-center rounded px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${sem.solidBadge}`}>
+        <span className={`inline-flex w-full items-center justify-center rounded px-1.5 py-1 text-[9px] sm:text-[10px] font-bold uppercase tracking-wide ${sem.solidBadge}`}>
           {sem.label}
         </span>
       </div>
@@ -726,7 +730,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const gridCfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#F6F6F4] text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100 select-none">
+    <div className="min-h-dvh flex flex-col overflow-x-hidden bg-[#F6F6F4] text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100 select-none">
       {/* Barra superior homogénea con el panel principal */}
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-[#141416]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1030,18 +1034,18 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
         ) : layoutMode === 'rows' ? (
           <section
             aria-label="Tablero de comanda tipo aeropuerto"
-            className="overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]"
+            className="comanda-board overflow-hidden rounded-lg border border-stone-200 bg-white dark:border-neutral-800 dark:bg-[#141416]"
           >
             {/* Encabezado fijo de columnas tipo aeropuerto */}
             <div
-              className={`grid ${AIRPORT_GRID_COLS} items-center gap-x-2 border-b border-stone-200 bg-stone-50/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400`}
+              className="comanda-airport-grid border-b border-stone-200 bg-stone-50/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400"
             >
-              <span>Ticket</span>
+              <span className="comanda-col-folio">Ticket</span>
               <span>Asunto</span>
-              <span className="hidden sm:block">Base</span>
+              <span className="comanda-col-base">Base</span>
               <span>Tiempo</span>
-              <span className="hidden sm:block">Prioridad</span>
-              <span>Responsable</span>
+              <span className="comanda-col-prio">Prioridad</span>
+              <span className="comanda-col-resp">Responsable</span>
               <span className="text-right">Estado</span>
             </div>
 
@@ -1062,7 +1066,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
           <section
             aria-label="Canvas de tickets activos"
             className="grid gap-3"
-            style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridCfg.minWidth}, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${gridCfg.minWidth}), 1fr))` }}
           >
             {filteredTickets.map((ticket) => (
               <ComandaCard
