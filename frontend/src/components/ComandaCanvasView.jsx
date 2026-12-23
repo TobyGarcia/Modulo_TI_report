@@ -124,6 +124,7 @@ function getSemaphoreTheme(ticket, nowMs) {
       text: 'text-[#855C00] dark:text-[#FEC926]',
       solidBadge: 'bg-[#FEC926] text-neutral-950',
       blinkClass: '',
+      highContrastRow: false,
     };
   }
 
@@ -138,122 +139,220 @@ function getSemaphoreTheme(ticket, nowMs) {
       text: 'text-blue-700 dark:text-blue-300',
       solidBadge: 'bg-blue-600 text-white',
       blinkClass: '',
+      highContrastRow: false,
     };
   }
 
   const createdMs = ticket?.created_at ? new Date(ticket.created_at).getTime() : nowMs;
   const ageMs = Number.isNaN(createdMs) ? 0 : Math.max(0, nowMs - createdMs);
+  const ageMin = ageMs / 60000;
+
+  // 0 - 5 min: Verde (Nuevo)
   if (ageMs < NEW_GREEN_WINDOW_MS) {
     return {
       key: 'nuevo_verde',
       label: 'Nuevo',
       rowBorder: 'border-l-emerald-600 dark:border-l-emerald-500',
-      rowBg: 'bg-emerald-50/70 dark:bg-emerald-500/[0.08]',
+      rowBg: 'bg-emerald-50/70 dark:bg-emerald-500/[0.10]',
       cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-emerald-600 dark:border-t-emerald-500 bg-emerald-50/50 dark:bg-[#141416]',
       dot: 'bg-emerald-600 dark:bg-emerald-400',
       text: 'text-emerald-700 dark:text-emerald-400',
       solidBadge: 'bg-emerald-600 text-white',
       blinkClass: 'comanda-blink-green',
+      highContrastRow: false,
     };
   }
 
+  // Primera hora (5 - 60 min): Escala Naranja (menos intenso -> más intenso)
+  if (ageMin < 20) {
+    return {
+      key: 'sin_atender',
+      label: 'Sin atender',
+      rowBorder: 'border-l-orange-400 dark:border-l-orange-400',
+      rowBg: 'bg-orange-50/75 dark:bg-orange-500/[0.10]',
+      cardSurface: 'border-orange-200 dark:border-orange-900/50 border-t-[3px] border-t-orange-400 bg-orange-50/50 dark:bg-[#141416]',
+      dot: 'bg-orange-500',
+      text: 'text-orange-700 dark:text-orange-300',
+      solidBadge: 'bg-orange-500 text-white',
+      blinkClass: 'comanda-blink-orange-1',
+      highContrastRow: false,
+    };
+  }
+
+  if (ageMin < 40) {
+    return {
+      key: 'sin_atender',
+      label: 'Sin atender',
+      rowBorder: 'border-l-orange-500 dark:border-l-orange-500',
+      rowBg: 'bg-orange-100/80 dark:bg-orange-500/[0.20]',
+      cardSurface: 'border-orange-300 dark:border-orange-800/70 border-t-[3px] border-t-orange-500 bg-orange-100/60 dark:bg-orange-950/30',
+      dot: 'bg-orange-600 dark:bg-orange-400',
+      text: 'text-orange-800 dark:text-orange-200',
+      solidBadge: 'bg-orange-600 text-white',
+      blinkClass: 'comanda-blink-orange-2',
+      highContrastRow: false,
+    };
+  }
+
+  if (ageMin < 60) {
+    return {
+      key: 'sin_atender',
+      label: 'Sin atender',
+      rowBorder: 'border-l-orange-600 dark:border-l-orange-500',
+      rowBg: 'bg-orange-200/80 dark:bg-orange-600/[0.32]',
+      cardSurface: 'border-orange-400 dark:border-orange-700 border-t-[3px] border-t-orange-600 bg-orange-200/60 dark:bg-orange-950/45',
+      dot: 'bg-orange-700 dark:bg-orange-300',
+      text: 'text-orange-900 dark:text-orange-100',
+      solidBadge: 'bg-orange-700 text-white',
+      blinkClass: 'comanda-blink-orange-3',
+      highContrastRow: false,
+    };
+  }
+
+  // Segunda hora en adelante (60 - 120+ min): Escala Roja (menos intenso -> más intenso)
+  if (ageMin < 80) {
+    return {
+      key: 'sin_atender',
+      label: 'Sin atender',
+      rowBorder: 'border-l-red-500',
+      rowBg: 'bg-red-100/80 dark:bg-red-900/[0.30]',
+      cardSurface: 'border-red-300 dark:border-red-800/70 border-t-[3px] border-t-red-500 bg-red-100/60 dark:bg-red-950/35',
+      dot: 'bg-red-600 dark:bg-red-400 motion-safe:animate-pulse',
+      text: 'text-red-800 dark:text-red-200',
+      solidBadge: 'bg-white text-red-700 border border-red-200 dark:bg-red-50 dark:text-red-700',
+      blinkClass: 'comanda-blink-red-1',
+      highContrastRow: false,
+    };
+  }
+
+  if (ageMin < 100) {
+    return {
+      key: 'sin_atender',
+      label: 'Sin atender',
+      rowBorder: 'border-l-red-600',
+      rowBg: 'bg-red-200/85 dark:bg-red-800/[0.45]',
+      cardSurface: 'border-red-400 dark:border-red-700 border-t-[3px] border-t-red-600 bg-red-200/65 dark:bg-red-950/55',
+      dot: 'bg-red-700 dark:bg-red-300 motion-safe:animate-pulse',
+      text: 'text-red-900 dark:text-red-100',
+      solidBadge: 'bg-white text-red-700 border border-red-200 dark:bg-red-50 dark:text-red-800',
+      blinkClass: 'comanda-blink-red-2',
+      highContrastRow: false,
+    };
+  }
+
+  if (ageMin < 120) {
+    return {
+      key: 'sin_atender',
+      label: 'Sin atender',
+      rowBorder: 'border-l-red-700 dark:border-l-red-500',
+      rowBg: 'bg-red-600 text-white dark:bg-red-800/[0.68]',
+      cardSurface: 'border-red-600 border-t-[3px] border-t-red-400 bg-red-600 text-white dark:bg-red-900/75',
+      dot: 'bg-white motion-safe:animate-pulse',
+      text: 'text-white',
+      solidBadge: 'bg-white text-red-700 font-bold',
+      blinkClass: 'comanda-blink-red-3',
+      highContrastRow: true,
+    };
+  }
+
+  // >= 120 min (2+ horas): Rojo crítico máximo
   return {
     key: 'sin_atender',
     label: 'Sin atender',
-    rowBorder: 'border-l-red-600 dark:border-l-red-500',
-    rowBg: 'bg-red-50/75 dark:bg-red-500/[0.10]',
-    cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-red-600 dark:border-t-red-500 bg-red-50/50 dark:bg-[#141416]',
-    dot: 'bg-red-600 dark:bg-red-500 motion-safe:animate-pulse',
-    text: 'text-red-700 dark:text-red-400',
-    solidBadge: 'bg-red-600 text-white',
-    blinkClass: 'comanda-blink-red',
+    rowBorder: 'border-l-red-300 dark:border-l-red-400',
+    rowBg: 'bg-red-700 text-white dark:bg-red-700/[0.85]',
+    cardSurface: 'border-red-500 border-t-[3px] border-t-white bg-red-700 text-white dark:bg-red-800/90',
+    dot: 'bg-white motion-safe:animate-pulse',
+    text: 'text-white',
+    solidBadge: 'bg-white text-red-800 font-extrabold',
+    blinkClass: 'comanda-blink-red-3',
+    highContrastRow: true,
   };
 }
 
-const AIRPORT_GRID_COLS = 'grid-cols-[88px_132px_minmax(0,1.4fr)_minmax(0,0.9fr)_72px] sm:grid-cols-[96px_150px_minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_74px]';
+const AIRPORT_GRID_COLS = 'grid-cols-[96px_minmax(0,1.5fr)_72px_92px_96px] sm:grid-cols-[118px_minmax(0,1.5fr)_90px_72px_78px_minmax(0,0.9fr)_104px]';
 
 function ComandaRow({
   ticket,
   isFresh,
   nowMs,
   density,
+  blinkEnabled,
 }) {
   const prio = priorityTone(ticket.prioridad);
   const sem = getSemaphoreTheme(ticket, nowMs);
   const elapsed = formatElapsed(ticket.created_at, nowMs);
   const isUnassigned = !ticket.tecnico_id;
   const isCompact = density === 'compacto';
+  const blinkCls = blinkEnabled ? sem.blinkClass : '';
+  const primaryText = sem.highContrastRow ? 'text-white' : 'text-stone-950 dark:text-white';
+  const mutedText = sem.highContrastRow ? 'text-red-100' : 'text-stone-600 dark:text-neutral-300';
 
   return (
     <article
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`grid ${AIRPORT_GRID_COLS} items-center gap-x-2.5 border-l-[4px] ${
+      className={`grid ${AIRPORT_GRID_COLS} items-center gap-x-2 border-l-[4px] ${
         isCompact ? 'px-2.5 py-2' : 'px-3 py-2.5'
-      } text-left ${sem.rowBorder} ${sem.rowBg} ${sem.blinkClass} ${
+      } text-left ${sem.rowBorder} ${sem.rowBg} ${blinkCls} ${
         isFresh ? 'ring-1 ring-inset ring-[#FEC926]' : ''
       }`}
     >
-      {/* Col 1: Estado semáforo */}
+      {/* Col 1: Ticket / Folio */}
       <div className="min-w-0">
-        <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${sem.text}`}>
-          <span className={`h-2 w-2 shrink-0 rounded-full ${sem.dot}`} aria-hidden="true" />
-          <span className="truncate">{sem.label}</span>
+        <span className={`block truncate font-mono text-[11px] font-bold tracking-tight ${primaryText}`}>
+          {ticket.folio}
         </span>
       </div>
 
-      {/* Col 2: Folio + Base */}
+      {/* Col 2: Asunto / Motivo */}
       <div className="min-w-0">
-        <div className="truncate font-mono text-[11px] font-bold tracking-tight text-stone-900 dark:text-white">
-          {ticket.folio}
-        </div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[10px]">
-          {ticket.base_clave && (
-            <span className="rounded bg-stone-200/80 px-1 py-0.2 font-mono font-semibold uppercase text-stone-700 dark:bg-white/[0.09] dark:text-neutral-200">
-              {ticket.base_clave}
-            </span>
-          )}
-          <span className={`inline-flex items-center gap-0.5 ${prio.cls}`}>
-            <Flag className="h-2.5 w-2.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>{prio.label}</span>
-          </span>
-        </div>
-      </div>
-
-      {/* Col 3: Motivo / Asunto */}
-      <div className="min-w-0">
-        <h3 className={`truncate font-semibold text-stone-950 dark:text-white ${density === 'grande' ? 'text-sm' : 'text-xs'}`}>
+        <h3 className={`truncate font-semibold ${primaryText} ${density === 'grande' ? 'text-sm' : 'text-xs'}`}>
           {motiveLabel(ticket)}
         </h3>
         {ticket.descripcion_problema && (
-          <p className="truncate text-[11px] text-stone-600 dark:text-neutral-400">
+          <p className={`truncate text-[10px] ${mutedText}`}>
             {ticket.descripcion_problema}
           </p>
         )}
       </div>
 
-      {/* Col 4: Solicitante (visible en sm+) */}
+      {/* Col 3: Área / Base (visible en sm+) */}
       <div className="hidden min-w-0 sm:block">
-        <span className="block truncate text-xs font-medium text-stone-800 dark:text-neutral-200">
-          {ticket.solicitante_nombre || 'Sin solicitante'}
+        <span className={`block truncate text-[11px] font-medium ${mutedText}`}>
+          {ticket.base_clave || ticket.area_afectada || '—'}
         </span>
-        {ticket.area_afectada && (
-          <span className="block truncate text-[10px] text-stone-500 dark:text-neutral-400">
-            {ticket.area_afectada}
-          </span>
-        )}
       </div>
 
-      {/* Col 5: Técnico asignado */}
+      {/* Col 4: Tiempo */}
       <div className="min-w-0">
-        <span className={`block truncate text-xs ${isUnassigned ? 'font-bold text-red-700 dark:text-red-400' : 'font-medium text-stone-800 dark:text-neutral-200'}`}>
-          {ticket.tecnico_nombre || 'Sin asignar'}
+        <span className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold tabular-nums ${sem.highContrastRow ? 'text-white' : sem.text}`}>
+          {elapsed}
         </span>
       </div>
 
-      {/* Col 6: Tiempo transcurrido */}
-      <div className="text-right">
-        <span className={`inline-flex items-center justify-end gap-1 font-mono text-[11px] font-semibold tabular-nums ${sem.text}`}>
-          {elapsed}
+      {/* Col 5: Prioridad (visible en sm+) */}
+      <div className="hidden min-w-0 sm:block">
+        <span className={`inline-flex items-center gap-1 text-[11px] ${sem.highContrastRow ? 'text-white font-semibold' : prio.cls}`}>
+          <Flag className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="truncate">{prio.label}</span>
+        </span>
+      </div>
+
+      {/* Col 6: Responsable (Técnico / Solicitante) */}
+      <div className="min-w-0">
+        <span className={`block truncate text-[11px] ${
+          isUnassigned
+            ? (sem.highContrastRow ? 'font-bold text-white' : 'font-semibold text-red-700 dark:text-red-300')
+            : `font-medium ${mutedText}`
+        }`}>
+          {ticket.tecnico_nombre || '—'}
+        </span>
+      </div>
+
+      {/* Col 7: Estado badge sólido */}
+      <div className="flex justify-end">
+        <span className={`inline-flex w-full items-center justify-center rounded px-2 py-1 text-[10px] font-bold uppercase tracking-wide ${sem.solidBadge}`}>
+          {sem.label}
         </span>
       </div>
     </article>
@@ -265,69 +364,72 @@ function ComandaCard({
   isFresh,
   nowMs,
   density,
+  blinkEnabled,
 }) {
   const prio = priorityTone(ticket.prioridad);
   const sem = getSemaphoreTheme(ticket, nowMs);
   const cfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
   const elapsed = formatElapsed(ticket.created_at, nowMs);
   const isUnassigned = !ticket.tecnico_id;
+  const blinkCls = blinkEnabled ? sem.blinkClass : '';
+  const primaryText = sem.highContrastRow ? 'text-white' : 'text-stone-950 dark:text-white';
+  const mutedText = sem.highContrastRow ? 'text-red-100' : 'text-stone-600 dark:text-neutral-400';
 
   return (
     <article
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`flex flex-col justify-between gap-2.5 rounded-md border ${cfg.padding} text-left ${sem.cardSurface} ${sem.blinkClass} ${
+      className={`flex flex-col justify-between gap-2.5 rounded-md border ${cfg.padding} text-left ${sem.cardSurface} ${blinkCls} ${
         isFresh ? 'ring-1 ring-[#FEC926]' : ''
       }`}
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="font-mono font-semibold text-stone-600 dark:text-neutral-300">
+          <span className={`font-mono font-semibold ${sem.highContrastRow ? 'text-white' : 'text-stone-600 dark:text-neutral-300'}`}>
             {ticket.folio}
           </span>
-          <span className={`inline-flex items-center gap-1.5 font-semibold ${sem.text}`}>
-            <span className={`h-2 w-2 rounded-full ${sem.dot}`} aria-hidden="true" />
+          <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${sem.solidBadge}`}>
             {sem.label}
           </span>
         </div>
 
-        <span className={`inline-flex items-center gap-1 text-[11px] ${prio.cls}`}>
+        <span className={`inline-flex items-center gap-1 text-[11px] ${sem.highContrastRow ? 'text-white font-semibold' : prio.cls}`}>
           <Flag className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           {prio.label}
         </span>
       </header>
 
       <div className="min-w-0 space-y-1">
-        <h3 className={`font-semibold leading-snug text-stone-950 dark:text-white ${cfg.titleSize}`}>
+        <h3 className={`font-semibold leading-snug ${primaryText} ${cfg.titleSize}`}>
           {motiveLabel(ticket)}
         </h3>
         {ticket.descripcion_problema && (
-          <p className={`text-xs leading-relaxed text-stone-600 dark:text-neutral-400 ${cfg.descClamp}`}>
+          <p className={`text-xs leading-relaxed ${mutedText} ${cfg.descClamp}`}>
             {ticket.descripcion_problema}
           </p>
         )}
       </div>
 
-      <footer className="mt-auto space-y-1.5 border-t border-stone-200/80 pt-2 text-xs dark:border-neutral-800">
+      <footer className="mt-auto space-y-1.5 border-t border-stone-200/40 pt-2 text-xs dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-stone-800 dark:text-neutral-200">
-            <User className="h-3.5 w-3.5 shrink-0 text-[#855C00] dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+          <span className={`inline-flex min-w-0 items-center gap-1.5 ${sem.highContrastRow ? 'text-white' : 'text-stone-800 dark:text-neutral-200'}`}>
+            <User className={`h-3.5 w-3.5 shrink-0 ${sem.highContrastRow ? 'text-white' : 'text-[#855C00] dark:text-[#FEC926]'}`} strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate font-medium">{ticket.solicitante_nombre || 'Sin solicitante'}</span>
           </span>
           {ticket.base_clave && (
-            <span className="shrink-0 rounded bg-stone-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700 dark:bg-white/[0.08] dark:text-neutral-300">
+            <span className="shrink-0 rounded bg-black/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-current">
               {ticket.base_clave}
             </span>
           )}
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className={`inline-flex min-w-0 items-center gap-1.5 ${isUnassigned ? 'font-semibold text-red-700 dark:text-red-400' : 'text-stone-600 dark:text-neutral-400'}`}>
+          <span className={`inline-flex min-w-0 items-center gap-1.5 ${isUnassigned ? (sem.highContrastRow ? 'font-bold text-white' : 'font-semibold text-red-700 dark:text-red-400') : mutedText}`}>
             <Users className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate">
               {ticket.tecnico_nombre || 'Sin asignar'}
             </span>
           </span>
-          <span className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums font-medium ${sem.text}`}>
+          <span className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums font-medium ${sem.highContrastRow ? 'text-white' : sem.text}`}>
             <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             {elapsed}
           </span>
@@ -348,6 +450,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const [soundEnabled, setSoundEnabled] = useState(() => readBoolPref('comanda_sound_enabled', true));
   const [voiceEnabled, setVoiceEnabled] = useState(() => readBoolPref('comanda_voice_enabled', true));
   const [windowsNotifEnabled, setWindowsNotifEnabled] = useState(() => readBoolPref('comanda_win_notif_enabled', true));
+  const [blinkEnabled, setBlinkEnabled] = useState(() => readBoolPref('comanda_blink_enabled', true));
   const [layoutMode, setLayoutMode] = useState(() => readStrPref('comanda_layout_mode_v2', 'rows'));
   const [density, setDensity] = useState(() => readStrPref('comanda_density', 'compacto'));
   const [baseFilter, setBaseFilter] = useState('todas');
@@ -370,6 +473,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   useEffect(() => { voiceEnabledRef.current = voiceEnabled; writePref('comanda_voice_enabled', voiceEnabled); }, [voiceEnabled]);
   useEffect(() => { windowsNotifRef.current = windowsNotifEnabled; writePref('comanda_win_notif_enabled', windowsNotifEnabled); }, [windowsNotifEnabled]);
   useEffect(() => { writePref('comanda_layout_mode_v2', layoutMode); }, [layoutMode]);
+  useEffect(() => { writePref('comanda_blink_enabled', blinkEnabled); }, [blinkEnabled]);
   useEffect(() => { writePref('comanda_density', density); }, [density]);
 
   useEffect(() => {
@@ -845,24 +949,37 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
             </button>
           </div>
 
-          {/* Leyenda de semáforo */}
+          {/* Leyenda de escala 2h y toggle de parpadeo */}
           <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-semibold text-stone-600 dark:text-neutral-300">
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1" title="0 a 5 minutos">
               <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-              Nuevo (&lt;5m)
+              0-5m
             </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-red-600 dark:bg-red-500" />
-              Sin atender (&ge;5m)
+            <span className="inline-flex items-center gap-1" title="Primera hora: 5 a 60 minutos en escala naranja">
+              <span className="h-2 w-2 rounded-full bg-orange-500" />
+              5-60m
+            </span>
+            <span className="inline-flex items-center gap-1" title="Segunda hora en adelante: escala roja">
+              <span className="h-2 w-2 rounded-full bg-red-600" />
+              1-2h+
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />
-              Asignado
+              Asig.
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-[#FEC926]" />
-              En proceso
+              Proc.
             </span>
+            <label className="inline-flex cursor-pointer items-center gap-1 rounded border border-stone-200 bg-white px-1.5 py-0.5 text-[10px] text-stone-700 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-200">
+              <input
+                type="checkbox"
+                checked={blinkEnabled}
+                onChange={(e) => setBlinkEnabled(e.target.checked)}
+                className="h-3 w-3 accent-[#FEC926]"
+              />
+              <span>Parpadeo</span>
+            </label>
           </div>
         </div>
       </header>
@@ -917,14 +1034,15 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
           >
             {/* Encabezado fijo de columnas tipo aeropuerto */}
             <div
-              className={`grid ${AIRPORT_GRID_COLS} items-center gap-x-2.5 border-b border-stone-200 bg-stone-50/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400`}
+              className={`grid ${AIRPORT_GRID_COLS} items-center gap-x-2 border-b border-stone-200 bg-stone-50/90 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400`}
             >
-              <span>Estado</span>
-              <span>Ticket / Base</span>
+              <span>Ticket</span>
               <span>Asunto</span>
-              <span className="hidden sm:block">Solicitante</span>
-              <span>Técnico</span>
-              <span className="text-right">Espera</span>
+              <span className="hidden sm:block">Base</span>
+              <span>Tiempo</span>
+              <span className="hidden sm:block">Prioridad</span>
+              <span>Responsable</span>
+              <span className="text-right">Estado</span>
             </div>
 
             <div className="divide-y divide-stone-100 dark:divide-neutral-800/80">
@@ -935,6 +1053,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                   isFresh={freshTickets.has(ticket.id)}
                   nowMs={nowMs}
                   density={density}
+                  blinkEnabled={blinkEnabled}
                 />
               ))}
             </div>
@@ -952,6 +1071,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                 isFresh={freshTickets.has(ticket.id)}
                 nowMs={nowMs}
                 density={density}
+                blinkEnabled={blinkEnabled}
               />
             ))}
           </section>
@@ -981,6 +1101,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                         isFresh={freshTickets.has(ticket.id)}
                         nowMs={nowMs}
                         density={density}
+                        blinkEnabled={blinkEnabled}
                       />
                     ))
                   )}
