@@ -566,7 +566,19 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     return Array.from(set).sort();
   }, [tickets]);
 
+  const sortBucket = Math.floor(nowMs / 15000);
+
   const filteredTickets = useMemo(() => {
+    const refNow = sortBucket * 15000;
+    const attentionTier = (ticket) => {
+      const semKey = getSemaphoreTheme(ticket, refNow).key;
+      if (semKey === 'sin_atender') return 0; // Rojo (>=5m sin atender) siempre arriba
+      if (semKey === 'nuevo_verde') return 1; // Verde (<5m sin asignar) enseguida
+      if (!ticket?.tecnico_id) return 1;      // Cualquier otro sin técnico asignado arriba
+      if (semKey === 'asignado') return 2;
+      return 3; // en_proceso
+    };
+
     return tickets
       .filter((t) => {
         if (baseFilter !== 'todas' && String(t.base_clave || '').toUpperCase() !== baseFilter) return false;
@@ -581,17 +593,21 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
         return true;
       })
       .sort((a, b) => {
-        const aFresh = freshTickets.has(a.id) ? 0 : 1;
-        const bFresh = freshTickets.has(b.id) ? 0 : 1;
-        if (aFresh !== bFresh) return aFresh - bFresh;
+        const aTier = attentionTier(a);
+        const bTier = attentionTier(b);
+        if (aTier !== bTier) return aTier - bTier;
 
         const aRank = PRIORITY_RANK[String(a.prioridad || 'baja').toLowerCase()] ?? 3;
         const bRank = PRIORITY_RANK[String(b.prioridad || 'baja').toLowerCase()] ?? 3;
         if (aRank !== bRank) return aRank - bRank;
 
+        // Para sin atender, el que lleva más tiempo esperando va primero arriba
+        if (aTier === 0) {
+          return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+        }
         return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
       });
-  }, [tickets, baseFilter, priorityFilter, freshTickets]);
+  }, [tickets, baseFilter, priorityFilter, sortBucket]);
 
   const stats = useMemo(() => {
     let nuevos = 0;
