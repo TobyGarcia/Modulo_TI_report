@@ -14,8 +14,10 @@ import {
   Maximize2,
   Minimize2,
   Monitor,
+  Moon,
   Play,
   RefreshCw,
+  Sun,
   User,
   Users,
   Volume2,
@@ -28,6 +30,7 @@ import {
   speakMessage,
   unlockAudio,
 } from '../utils/voiceNotifier';
+import { useTheme } from '../hooks/useTheme.jsx';
 import ItzLogo from './ui/ItzLogo';
 
 const POLL_INTERVAL_MS = 5000;
@@ -41,18 +44,10 @@ const PRIORITY_RANK = {
   baja: 3,
 };
 
-const STATE_LABELS = {
-  nuevo: 'Nuevo',
-  abierto: 'Abierto',
-  pendiente_aprobacion: 'Pendiente',
-  asignado: 'Asignado',
-  en_proceso: 'En proceso',
-};
-
 const DENSITY_CONFIG = {
   compacto: { minWidth: '280px', padding: 'p-3.5', titleSize: 'text-sm', descClamp: 'line-clamp-2' },
-  normal: { minWidth: '330px', padding: 'p-4', titleSize: 'text-base', descClamp: 'line-clamp-3' },
-  grande: { minWidth: '400px', padding: 'p-5', titleSize: 'text-lg', descClamp: 'line-clamp-4' },
+  normal: { minWidth: '330px', padding: 'p-4', titleSize: 'text-[15px]', descClamp: 'line-clamp-3' },
+  grande: { minWidth: '400px', padding: 'p-5', titleSize: 'text-base', descClamp: 'line-clamp-4' },
 };
 
 function readBoolPref(key, fallback) {
@@ -103,38 +98,18 @@ function formatElapsed(dateValue, nowMs) {
   return `${days}d ${hours % 24}h`;
 }
 
-function priorityStyle(prioridad) {
+function priorityTone(prioridad) {
   const norm = String(prioridad || 'baja').toLowerCase();
   if (norm === 'urgente' || norm === 'critica') {
-    return {
-      label: 'Urgente',
-      badge: 'border-red-500/40 bg-red-500/15 text-red-300',
-      border: 'border-red-500/60',
-      bar: 'bg-red-500',
-    };
+    return { label: 'Urgente', cls: 'text-red-700 dark:text-red-400 font-semibold' };
   }
   if (norm === 'alta') {
-    return {
-      label: 'Alta',
-      badge: 'border-orange-500/40 bg-orange-500/15 text-orange-300',
-      border: 'border-orange-500/50',
-      bar: 'bg-orange-500',
-    };
+    return { label: 'Alta', cls: 'text-orange-700 dark:text-orange-400 font-semibold' };
   }
   if (norm === 'media') {
-    return {
-      label: 'Media',
-      badge: 'border-[#FEC926]/40 bg-[#FEC926]/15 text-[#FEC926]',
-      border: 'border-[#FEC926]/40',
-      bar: 'bg-[#FEC926]',
-    };
+    return { label: 'Media', cls: 'text-[#855C00] dark:text-[#FEC926] font-medium' };
   }
-  return {
-    label: 'Baja',
-    badge: 'border-neutral-700 bg-neutral-800/80 text-neutral-300',
-    border: 'border-neutral-800',
-    bar: 'bg-neutral-600',
-  };
+  return { label: 'Baja', cls: 'text-stone-500 dark:text-neutral-400' };
 }
 
 function getSemaphoreTheme(ticket, nowMs) {
@@ -144,11 +119,12 @@ function getSemaphoreTheme(ticket, nowMs) {
     return {
       key: 'proceso',
       label: 'En proceso',
-      rowBg: 'border-[#FEC926]/65 bg-[#FEC926]/[0.12]',
-      bar: 'bg-[#FEC926]',
-      badge: 'bg-[#FEC926] text-neutral-950',
+      rowBorder: 'border-l-[#FEC926]',
+      rowBg: 'bg-[#FAF8F0] dark:bg-[#FEC926]/[0.08]',
+      cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-[#FEC926] bg-[#FAF8F0]/70 dark:bg-[#141416]',
       dot: 'bg-[#FEC926]',
-      timeTone: 'text-[#FEC926]',
+      text: 'text-[#855C00] dark:text-[#FEC926]',
+      solidBadge: 'bg-[#FEC926] text-neutral-950',
     };
   }
 
@@ -156,39 +132,39 @@ function getSemaphoreTheme(ticket, nowMs) {
     return {
       key: 'asignado',
       label: 'Asignado',
-      rowBg: 'border-blue-500/75 bg-blue-600/[0.20]',
-      bar: 'bg-blue-500',
-      badge: 'bg-blue-600 text-white',
-      dot: 'bg-blue-400',
-      timeTone: 'text-blue-300',
+      rowBorder: 'border-l-blue-600 dark:border-l-blue-500',
+      rowBg: 'bg-blue-50/75 dark:bg-blue-500/[0.10]',
+      cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-blue-600 dark:border-t-blue-500 bg-blue-50/50 dark:bg-[#141416]',
+      dot: 'bg-blue-600 dark:bg-blue-400',
+      text: 'text-blue-700 dark:text-blue-300',
+      solidBadge: 'bg-blue-600 text-white',
     };
   }
 
-  // Nuevo / Abierto / Pendiente: verde los primeros 5 minutos, luego rojo recordando que no ha sido atendido.
   const createdMs = ticket?.created_at ? new Date(ticket.created_at).getTime() : nowMs;
   const ageMs = Number.isNaN(createdMs) ? 0 : Math.max(0, nowMs - createdMs);
-  const isWithinGreenWindow = ageMs < NEW_GREEN_WINDOW_MS;
-
-  if (isWithinGreenWindow) {
+  if (ageMs < NEW_GREEN_WINDOW_MS) {
     return {
       key: 'nuevo_verde',
       label: 'Nuevo',
-      rowBg: 'border-emerald-500/70 bg-emerald-500/[0.14]',
-      bar: 'bg-emerald-500',
-      badge: 'bg-emerald-500 text-neutral-950',
-      dot: 'bg-emerald-400',
-      timeTone: 'text-emerald-300',
+      rowBorder: 'border-l-emerald-600 dark:border-l-emerald-500',
+      rowBg: 'bg-emerald-50/70 dark:bg-emerald-500/[0.08]',
+      cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-emerald-600 dark:border-t-emerald-500 bg-emerald-50/50 dark:bg-[#141416]',
+      dot: 'bg-emerald-600 dark:bg-emerald-400',
+      text: 'text-emerald-700 dark:text-emerald-400',
+      solidBadge: 'bg-emerald-600 text-white',
     };
   }
 
   return {
     key: 'sin_atender',
     label: 'Sin atender',
-    rowBg: 'border-red-500/75 bg-red-500/[0.15]',
-    bar: 'bg-red-500',
-    badge: 'bg-red-600 text-white motion-safe:animate-pulse',
-    dot: 'bg-red-500',
-    timeTone: 'text-red-300 font-bold',
+    rowBorder: 'border-l-red-600 dark:border-l-red-500',
+    rowBg: 'bg-red-50/75 dark:bg-red-500/[0.10]',
+    cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-red-600 dark:border-t-red-500 bg-red-50/50 dark:bg-[#141416]',
+    dot: 'bg-red-600 dark:bg-red-500 motion-safe:animate-pulse',
+    text: 'text-red-700 dark:text-red-400',
+    solidBadge: 'bg-red-600 text-white',
   };
 }
 
@@ -199,7 +175,7 @@ function ComandaRow({
   density,
   onSelect,
 }) {
-  const prio = priorityStyle(ticket.prioridad);
+  const prio = priorityTone(ticket.prioridad);
   const sem = getSemaphoreTheme(ticket, nowMs);
   const elapsed = formatElapsed(ticket.created_at, nowMs);
   const isUnassigned = !ticket.tecnico_id;
@@ -217,57 +193,55 @@ function ComandaRow({
       tabIndex={0}
       role="button"
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`group relative flex cursor-pointer items-center justify-between gap-2.5 overflow-hidden rounded-lg border ${
+      className={`group flex cursor-pointer items-center justify-between gap-3 border-l-[4px] ${
         isCompact ? 'px-3 py-2' : 'px-3.5 py-2.5'
-      } text-left transition-colors hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBg} ${
-        isFresh ? 'ring-1 ring-white/60' : ''
+      } text-left transition-colors hover:bg-stone-100/80 dark:hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBorder} ${sem.rowBg} ${
+        isFresh ? 'ring-1 ring-inset ring-[#FEC926]' : ''
       }`}
     >
-      {/* Barra lateral semáforo */}
-      <div className={`absolute inset-y-0 left-0 w-1.5 ${sem.bar}`} />
-
-      {/* Bloque izquierdo: estado semáforo, folio, motivo y descripción en 1 línea */}
-      <div className="min-w-0 flex-1 pl-1.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${sem.badge}`}>
-            {sem.label}
+      {/* Bloque izquierdo: semáforo, folio, base, prioridad y motivo */}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px]">
+          <span className={`inline-flex items-center gap-1.5 font-semibold ${sem.text}`}>
+            <span className={`h-2 w-2 rounded-full ${sem.dot}`} aria-hidden="true" />
+            <span>{sem.label}</span>
           </span>
-          <span className="font-mono text-xs font-bold tracking-tight text-white">
+          <span className="font-mono font-semibold text-stone-700 dark:text-neutral-200">
             {ticket.folio}
           </span>
           {ticket.base_clave && (
-            <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-neutral-200">
+            <span className="rounded bg-stone-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700 dark:bg-white/[0.08] dark:text-neutral-300">
               {ticket.base_clave}
             </span>
           )}
-          <span className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${prio.badge}`}>
-            <Flag className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            {prio.label}
+          <span className={`inline-flex items-center gap-1 ${prio.cls}`}>
+            <Flag className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{prio.label}</span>
           </span>
         </div>
 
-        <div className="mt-1 flex min-w-0 items-baseline gap-2">
-          <h3 className={`truncate font-bold text-white ${density === 'grande' ? 'text-base' : 'text-sm'}`}>
+        <div className="mt-0.5 flex min-w-0 items-baseline gap-2">
+          <h3 className={`truncate font-semibold text-stone-950 dark:text-white ${density === 'grande' ? 'text-[15px]' : 'text-sm'}`}>
             {motiveLabel(ticket)}
           </h3>
           {ticket.descripcion_problema && (
-            <p className="hidden min-w-0 flex-1 truncate text-xs text-neutral-300 sm:block">
+            <p className="hidden min-w-0 flex-1 truncate text-xs text-stone-600 dark:text-neutral-400 sm:block">
               — {ticket.descripcion_problema}
             </p>
           )}
         </div>
       </div>
 
-      {/* Bloque derecho: solicitante, técnico y tiempo transcurrido */}
-      <div className="flex shrink-0 flex-col items-end gap-1 text-right text-[11px]">
-        <span className={`inline-flex items-center gap-1 font-mono tabular-nums ${sem.timeTone}`}>
+      {/* Bloque derecho: tiempo, solicitante y técnico */}
+      <div className="flex shrink-0 flex-col items-end gap-0.5 text-right text-[11px]">
+        <span className={`inline-flex items-center gap-1 font-mono tabular-nums font-medium ${sem.text}`}>
           <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           {elapsed}
         </span>
-        <span className="max-w-[150px] truncate font-medium text-neutral-200">
+        <span className="max-w-[160px] truncate font-medium text-stone-800 dark:text-neutral-200">
           {ticket.solicitante_nombre || 'Sin solicitante'}
         </span>
-        <span className={`max-w-[150px] truncate ${isUnassigned ? 'font-bold text-red-300' : 'text-neutral-300'}`}>
+        <span className={`max-w-[160px] truncate ${isUnassigned ? 'font-semibold text-red-700 dark:text-red-400' : 'text-stone-500 dark:text-neutral-400'}`}>
           {ticket.tecnico_nombre || 'Sin asignar'}
         </span>
       </div>
@@ -282,7 +256,7 @@ function ComandaCard({
   density,
   onSelect,
 }) {
-  const prio = priorityStyle(ticket.prioridad);
+  const prio = priorityTone(ticket.prioridad);
   const sem = getSemaphoreTheme(ticket, nowMs);
   const cfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
   const elapsed = formatElapsed(ticket.created_at, nowMs);
@@ -300,64 +274,59 @@ function ComandaCard({
       tabIndex={0}
       role="button"
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`group relative flex cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-xl border ${cfg.padding} text-left transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBg} ${
-        isFresh ? 'ring-1 ring-white/60' : ''
+      className={`group flex cursor-pointer flex-col justify-between gap-2.5 rounded-md border ${cfg.padding} text-left transition-colors hover:border-stone-400 dark:hover:border-neutral-600 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.cardSurface} ${
+        isFresh ? 'ring-1 ring-[#FEC926]' : ''
       }`}
     >
-      {/* Barra superior semáforo */}
-      <div className={`absolute inset-x-0 top-0 h-1.5 ${sem.bar}`} />
-
-      {/* Header de tarjeta */}
-      <header className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono text-sm font-bold tracking-tight text-white">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="font-mono font-semibold text-stone-600 dark:text-neutral-300">
             {ticket.folio}
           </span>
-          <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${sem.badge}`}>
+          <span className={`inline-flex items-center gap-1.5 font-semibold ${sem.text}`}>
+            <span className={`h-2 w-2 rounded-full ${sem.dot}`} aria-hidden="true" />
             {sem.label}
           </span>
         </div>
 
-        <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${prio.badge}`}>
-          <Flag className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <span className={`inline-flex items-center gap-1 text-[11px] ${prio.cls}`}>
+          <Flag className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           {prio.label}
         </span>
       </header>
 
-      {/* Contenido principal */}
       <div className="min-w-0 space-y-1">
-        <h3 className={`font-bold leading-snug text-white ${cfg.titleSize}`}>
+        <h3 className={`font-semibold leading-snug text-stone-950 dark:text-white ${cfg.titleSize}`}>
           {motiveLabel(ticket)}
         </h3>
         {ticket.descripcion_problema && (
-          <p className={`text-xs leading-relaxed text-neutral-200 ${cfg.descClamp}`}>
+          <p className={`text-xs leading-relaxed text-stone-600 dark:text-neutral-400 ${cfg.descClamp}`}>
             {ticket.descripcion_problema}
           </p>
         )}
       </div>
 
-      {/* Pie con solicitante, área/base, técnico y tiempo */}
-      <footer className="mt-auto space-y-1.5 border-t border-white/[0.1] pt-2 text-xs text-neutral-300">
+      <footer className="mt-auto space-y-1.5 border-t border-stone-200/80 pt-2 text-xs dark:border-neutral-800">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-neutral-100">
-            <User className="h-3.5 w-3.5 shrink-0 text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-stone-800 dark:text-neutral-200">
+            <User className="h-3.5 w-3.5 shrink-0 text-[#855C00] dark:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate font-medium">{ticket.solicitante_nombre || 'Sin solicitante'}</span>
           </span>
           {ticket.base_clave && (
-            <span className="shrink-0 rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-neutral-200">
+            <span className="shrink-0 rounded bg-stone-200/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-stone-700 dark:bg-white/[0.08] dark:text-neutral-300">
               {ticket.base_clave}
             </span>
           )}
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className={`inline-flex min-w-0 items-center gap-1.5 ${isUnassigned ? 'text-red-300 font-bold' : 'text-neutral-200'}`}>
+          <span className={`inline-flex min-w-0 items-center gap-1.5 ${isUnassigned ? 'font-semibold text-red-700 dark:text-red-400' : 'text-stone-600 dark:text-neutral-400'}`}>
             <Users className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate">
               {ticket.tecnico_nombre || 'Sin asignar'}
             </span>
           </span>
-          <span className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums ${sem.timeTone}`}>
+          <span className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums font-medium ${sem.text}`}>
             <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             {elapsed}
           </span>
@@ -368,18 +337,18 @@ function ComandaCard({
 }
 
 export default function ComandaCanvasView({ token, currentUser, onLogout }) {
+  const { isDark, toggleTheme } = useTheme();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [lastSync, setLastSync] = useState(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  // Preferencias persistentes para el monitor / mini PC
   const [soundEnabled, setSoundEnabled] = useState(() => readBoolPref('comanda_sound_enabled', true));
   const [voiceEnabled, setVoiceEnabled] = useState(() => readBoolPref('comanda_voice_enabled', true));
   const [windowsNotifEnabled, setWindowsNotifEnabled] = useState(() => readBoolPref('comanda_win_notif_enabled', true));
-  const [layoutMode, setLayoutMode] = useState(() => readStrPref('comanda_layout_mode_v2', 'rows')); // 'rows' | 'canvas' | 'columns'
-  const [density, setDensity] = useState(() => readStrPref('comanda_density', 'compacto')); // 'compacto' | 'normal' | 'grande'
+  const [layoutMode, setLayoutMode] = useState(() => readStrPref('comanda_layout_mode_v2', 'rows'));
+  const [density, setDensity] = useState(() => readStrPref('comanda_density', 'compacto'));
   const [baseFilter, setBaseFilter] = useState('todas');
   const [priorityFilter, setPriorityFilter] = useState('todas');
 
@@ -419,7 +388,6 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   useEffect(() => { writePref('comanda_layout_mode_v2', layoutMode); }, [layoutMode]);
   useEffect(() => { writePref('comanda_density', density); }, [density]);
 
-  // Reloj en vivo (cada segundo para el reloj, también actualiza tiempos transcurridos)
   useEffect(() => {
     const timer = setInterval(() => {
       const now = Date.now();
@@ -438,7 +406,6 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     return () => clearInterval(timer);
   }, []);
 
-  // Sincronizar estado de pantalla completa
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', onFsChange);
@@ -474,11 +441,8 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
   const triggerAlertsForTickets = useCallback(async (newTickets) => {
     if (!newTickets.length) return;
-
-    // 1. Notificación nativa de Windows
     void showWindowsNotification(newTickets);
 
-    // 2. Sonido (timbre suave tipo siguiente turno) + Voz femenina
     if (!soundEnabledRef.current) return;
 
     const played = await playAlertChime('turno');
@@ -684,7 +648,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
   if (requiresKey) {
     return (
-      <div className="min-h-dvh flex items-center justify-center bg-[#0B0B0D] p-4 text-neutral-100">
+      <div className="min-h-dvh flex items-center justify-center bg-[#F6F6F4] p-4 text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -695,14 +659,15 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
             setRequiresKey(false);
             setLoading(true);
           }}
-          className="w-full max-w-sm space-y-4 rounded-2xl border border-white/15 bg-[#151518] p-6 shadow-2xl"
+          className="relative w-full max-w-sm space-y-4 overflow-hidden rounded-lg border border-stone-200 bg-white p-6 dark:border-neutral-800 dark:bg-[#141416]"
         >
+          <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
           <div className="flex items-center gap-3">
-            <ItzLogo variant="blanco" className="h-8 w-auto" alt="ITZ Oil & Gas" />
-            <div className="h-5 w-px bg-white/10" aria-hidden="true" />
-            <h1 className="text-base font-bold text-white">Comanda Monitor</h1>
+            <ItzLogo variant={isDark ? 'blanco' : 'principal'} className="h-7 w-auto" alt="ITZ Oil & Gas" />
+            <div className="h-5 w-px bg-stone-200 dark:bg-neutral-800" aria-hidden="true" />
+            <h1 className="text-base font-semibold tracking-tight text-stone-950 dark:text-white">Comanda Monitor</h1>
           </div>
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-stone-600 dark:text-neutral-400">
             Ingresa la clave de acceso del monitor para visualizar los tickets en vivo.
           </p>
           <input
@@ -711,11 +676,11 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
             onChange={(e) => setKeyInput(e.target.value)}
             placeholder="Clave de acceso"
             autoFocus
-            className="w-full rounded-lg border border-white/15 bg-[#0B0B0D] px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#FEC926] focus:outline-none"
+            className="w-full rounded-md border border-stone-300 bg-white px-3 py-2 text-sm text-stone-950 placeholder:text-stone-400 focus:border-stone-950 focus:outline-none dark:border-neutral-700 dark:bg-[#1b1b1e] dark:text-white dark:focus:border-[#FEC926]"
           />
           <button
             type="submit"
-            className="w-full cursor-pointer rounded-lg bg-[#FEC926] px-4 py-2 text-sm font-extrabold text-neutral-950 hover:bg-[#eab515]"
+            className="w-full cursor-pointer rounded-md bg-[#FEC926] px-4 py-2 text-sm font-semibold text-neutral-950 hover:bg-[#eab515]"
           >
             Entrar al monitor
           </button>
@@ -725,23 +690,23 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[#0B0B0D] text-neutral-100 select-none">
-      {/* Barra superior compacta estilo monitor / comanda */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#111114]/95 px-3 py-2 backdrop-blur-md">
+    <div className="min-h-dvh flex flex-col bg-[#F6F6F4] text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100 select-none">
+      {/* Barra superior homogénea con el panel principal */}
+      <header className="sticky top-0 z-30 border-b border-stone-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-[#141416]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Marca + Título */}
           <div className="flex items-center gap-2.5">
-            <ItzLogo variant="blanco" className="h-6 w-auto" alt="ITZ Oil & Gas" />
-            <div className="h-5 w-px bg-white/10" aria-hidden="true" />
+            <ItzLogo variant={isDark ? 'blanco' : 'principal'} className="h-6 w-auto" alt="ITZ Oil & Gas" />
+            <div className="h-5 w-px bg-stone-200 dark:bg-neutral-800" aria-hidden="true" />
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-extrabold tracking-tight text-white sm:text-base">
+              <h1 className="text-[15px] font-semibold tracking-tight text-stone-950 dark:text-white">
                 Comanda
               </h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 motion-safe:animate-ping" />
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 motion-safe:animate-ping" />
                 En vivo
               </span>
-              <span className="hidden sm:inline text-[11px] font-mono text-neutral-400">
+              <span className="hidden sm:inline font-mono text-[11px] tabular-nums text-stone-500 dark:text-neutral-400">
                 {lastSync
                   ? lastSync.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
                   : '…'}
@@ -751,39 +716,39 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
           {/* Contadores rápidos */}
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <div className="flex items-center gap-1 rounded border border-white/[0.08] bg-[#18181c] px-2 py-0.5">
-              <span className="text-neutral-400">Activos</span>
-              <span className="font-mono font-bold tabular-nums text-white">{stats.total}</span>
+            <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 dark:border-neutral-800 dark:bg-[#1b1b1e]">
+              <span className="text-stone-500 dark:text-neutral-400">Activos</span>
+              <span className="font-mono font-semibold tabular-nums text-stone-950 dark:text-white">{stats.total}</span>
             </div>
-            <div className="flex items-center gap-1 rounded border border-[#FEC926]/30 bg-[#FEC926]/10 px-2 py-0.5">
-              <span className="text-[#FEC926]">Pend.</span>
-              <span className="font-mono font-bold tabular-nums text-[#FEC926]">{stats.nuevos}</span>
+            <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-[#FAF8F0] px-2 py-0.5 dark:border-neutral-800 dark:bg-[#FEC926]/10">
+              <span className="text-[#855C00] dark:text-[#FEC926]">Pend.</span>
+              <span className="font-mono font-semibold tabular-nums text-[#855C00] dark:text-[#FEC926]">{stats.nuevos}</span>
             </div>
-            <div className="flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5">
-              <span className="text-sky-300">Proc.</span>
-              <span className="font-mono font-bold tabular-nums text-sky-300">{stats.enProceso}</span>
+            <div className="flex items-center gap-1.5 rounded-md border border-stone-200 bg-blue-50/70 px-2 py-0.5 dark:border-neutral-800 dark:bg-blue-500/10">
+              <span className="text-blue-700 dark:text-blue-300">Asig.</span>
+              <span className="font-mono font-semibold tabular-nums text-blue-700 dark:text-blue-300">{stats.asignados}</span>
             </div>
             {stats.urgentes > 0 && (
-              <div className="flex items-center gap-1 rounded border border-red-500/40 bg-red-500/15 px-2 py-0.5">
-                <AlertTriangle className="h-3 w-3 text-red-400" aria-hidden="true" />
-                <span className="font-mono font-bold tabular-nums text-red-200">{stats.urgentes}</span>
+              <div className="flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2 py-0.5 dark:border-red-900/50 dark:bg-red-500/10">
+                <AlertTriangle className="h-3 w-3 text-red-700 dark:text-red-400" strokeWidth={1.75} aria-hidden="true" />
+                <span className="font-mono font-semibold tabular-nums text-red-700 dark:text-red-300">{stats.urgentes}</span>
               </div>
             )}
           </div>
 
           {/* Controles compactos */}
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="hidden xl:inline font-mono text-sm font-extrabold tabular-nums text-white pr-1" title={dateStr}>
+            <span className="hidden xl:inline font-mono text-xs font-semibold tabular-nums text-stone-700 dark:text-neutral-200 pr-1" title={dateStr}>
               {clockStr}
             </span>
 
             <button
               type="button"
               onClick={handleTestAlert}
-              className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/15 bg-white/[0.06] px-2 py-1 text-[11px] font-semibold text-neutral-100 transition-colors hover:bg-white/[0.12]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-[#FEC926] px-2.5 py-1 text-[11px] font-semibold text-neutral-950 transition-colors hover:bg-[#eab515]"
               title="Probar sonido, voz y notificación de Windows"
             >
-              <Play className="h-3 w-3 text-[#FEC926]" aria-hidden="true" />
+              <Play className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
               <span>Probar</span>
             </button>
 
@@ -795,24 +760,24 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                 }
                 setSoundEnabled((prev) => !prev);
               }}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                 soundEnabled
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'border-neutral-700 bg-neutral-800 text-neutral-400 hover:text-white'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  : 'border-stone-200 bg-white text-stone-500 hover:text-stone-900 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:text-white'
               }`}
               title={soundEnabled ? 'Silenciar alertas de sonido' : 'Activar alertas de sonido'}
             >
-              {soundEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+              {soundEnabled ? <Volume2 className="h-3 w-3" strokeWidth={1.75} /> : <VolumeX className="h-3 w-3" strokeWidth={1.75} />}
               <span className="hidden sm:inline">{soundEnabled ? 'ON' : 'OFF'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setVoiceEnabled((prev) => !prev)}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                 voiceEnabled && soundEnabled
-                  ? 'border-[#FEC926]/40 bg-[#FEC926]/15 text-[#FEC926]'
-                  : 'border-neutral-700 bg-neutral-800 text-neutral-400 hover:text-white'
+                  ? 'border-[#FEC926]/60 bg-[#FAF8F0] text-[#855C00] dark:border-[#FEC926]/40 dark:bg-[#FEC926]/10 dark:text-[#FEC926]'
+                  : 'border-stone-200 bg-white text-stone-500 hover:text-stone-900 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:text-white'
               }`}
               title="Leer en voz alta los tickets nuevos"
             >
@@ -828,33 +793,43 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                 }
                 setWindowsNotifEnabled((prev) => !prev);
               }}
-              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                 windowsNotifEnabled && notifPermission === 'granted'
-                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                  : 'border-neutral-700 bg-neutral-800 text-neutral-400 hover:text-white'
+                  ? 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-500/15 dark:text-blue-300'
+                  : 'border-stone-200 bg-white text-stone-500 hover:text-stone-900 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:text-white'
               }`}
               title="Notificaciones de escritorio en Windows"
             >
-              {windowsNotifEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
+              {windowsNotifEnabled ? <Bell className="h-3 w-3" strokeWidth={1.75} /> : <BellOff className="h-3 w-3" strokeWidth={1.75} />}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex cursor-pointer items-center justify-center rounded-md border border-stone-200 bg-white p-1 text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-950 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-white"
+              title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+              aria-label={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            >
+              {isDark ? <Sun className="h-3.5 w-3.5 text-[#FEC926]" strokeWidth={1.75} /> : <Moon className="h-3.5 w-3.5" strokeWidth={1.75} />}
             </button>
 
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="inline-flex cursor-pointer items-center justify-center rounded border border-white/15 bg-white/[0.06] p-1 text-neutral-200 transition-colors hover:bg-white/[0.12]"
+              className="inline-flex cursor-pointer items-center justify-center rounded-md border border-stone-200 bg-white p-1 text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-950 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:border-neutral-700 dark:hover:text-white"
               title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
               aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
             >
-              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" strokeWidth={1.75} /> : <Maximize2 className="h-3.5 w-3.5" strokeWidth={1.75} />}
             </button>
 
             {canManageTickets && (
               <a
                 href="/"
-                className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/[0.06] px-2 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.12]"
+                className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-white px-2 py-1 text-[11px] font-medium text-stone-700 transition-colors hover:border-stone-300 hover:text-stone-950 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-300 dark:hover:border-neutral-700 dark:hover:text-white"
                 title="Ir al panel administrativo"
               >
-                <ExternalLink className="h-3 w-3" />
+                <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
               </a>
             )}
 
@@ -862,50 +837,43 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex cursor-pointer items-center justify-center rounded border border-white/10 p-1 text-neutral-400 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+                className="inline-flex cursor-pointer items-center justify-center rounded-md border border-stone-200 bg-white p-1 text-stone-500 transition-colors hover:border-red-300 hover:text-red-700 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:border-red-900/50 dark:hover:text-red-400"
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
               </button>
             )}
           </div>
         </div>
 
-        {/* Barra secundaria: vista, filtros y leyenda semáforo */}
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[11px]">
+        {/* Barra secundaria: vista segmentada, filtros y leyenda semáforo */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-2 text-[11px] dark:border-neutral-800/80">
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex rounded border border-white/10 bg-[#18181c] p-0.5">
-              <button
-                type="button"
-                onClick={() => setLayoutMode('rows')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
-                  layoutMode === 'rows' ? 'bg-[#FEC926] text-neutral-950' : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                <List className="h-3 w-3" />
-                <span>Filas</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutMode('canvas')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
-                  layoutMode === 'canvas' ? 'bg-[#FEC926] text-neutral-950' : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                <LayoutGrid className="h-3 w-3" />
-                <span>Tarjetas</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setLayoutMode('columns')}
-                className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
-                  layoutMode === 'columns' ? 'bg-[#FEC926] text-neutral-950' : 'text-neutral-400 hover:text-white'
-                }`}
-              >
-                <Columns3 className="h-3 w-3" />
-                <span>Columnas</span>
-              </button>
+            <div className="inline-flex items-center rounded-md border border-stone-200 bg-white p-0.5 dark:border-neutral-800 dark:bg-[#1b1b1e]">
+              {[
+                { id: 'rows', label: 'Filas', icon: List },
+                { id: 'canvas', label: 'Tarjetas', icon: LayoutGrid },
+                { id: 'columns', label: 'Columnas', icon: Columns3 },
+              ].map((opt) => {
+                const Icon = opt.icon;
+                const active = layoutMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setLayoutMode(opt.id)}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-[4px] px-2 py-0.5 font-medium transition-colors ${
+                      active
+                        ? 'bg-[#111112] text-[#FEC926] dark:bg-[#FEC926] dark:text-neutral-950 font-semibold'
+                        : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-neutral-400 dark:hover:bg-neutral-800/70 dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3" strokeWidth={1.75} />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {availableBases.length > 0 && (
@@ -913,7 +881,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                 value={baseFilter}
                 onChange={(e) => setBaseFilter(e.target.value)}
                 aria-label="Filtrar por base"
-                className="rounded border border-white/10 bg-[#18181c] px-2 py-1 text-[11px] text-neutral-200 focus:border-[#FEC926] focus:outline-none"
+                className="rounded-md border border-stone-200 bg-stone-50/70 px-2 py-1 text-[11px] text-stone-900 focus:border-stone-400 focus:outline-none dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-200 dark:focus:border-[#FEC926]"
               >
                 <option value="todas">Bases</option>
                 {availableBases.map((base) => (
@@ -926,7 +894,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
               aria-label="Filtrar por prioridad"
-              className="rounded border border-white/10 bg-[#18181c] px-2 py-1 text-[11px] text-neutral-200 focus:border-[#FEC926] focus:outline-none"
+              className="rounded-md border border-stone-200 bg-stone-50/70 px-2 py-1 text-[11px] text-stone-900 focus:border-stone-400 focus:outline-none dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-200 dark:focus:border-[#FEC926]"
             >
               <option value="todas">Prioridad</option>
               <option value="urgente">Urgente</option>
@@ -938,25 +906,25 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
             <button
               type="button"
               onClick={fetchTickets}
-              className="inline-flex cursor-pointer items-center rounded border border-white/10 bg-[#18181c] p-1 text-neutral-300 transition-colors hover:text-white"
+              className="inline-flex cursor-pointer items-center rounded-md border border-stone-200 bg-white p-1 text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-950 dark:border-neutral-800 dark:bg-[#1b1b1e] dark:text-neutral-400 dark:hover:text-white"
               title="Actualizar ahora"
             >
-              <RefreshCw className="h-3 w-3" />
+              <RefreshCw className="h-3 w-3" strokeWidth={1.75} />
             </button>
           </div>
 
           {/* Leyenda de semáforo */}
-          <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-semibold text-neutral-300">
+          <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-semibold text-stone-600 dark:text-neutral-300">
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
               Nuevo (&lt;5m)
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-red-500" />
+              <span className="h-2 w-2 rounded-full bg-red-600 dark:bg-red-500" />
               Sin atender (&ge;5m)
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-blue-500" />
+              <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />
               Asignado
             </span>
             <span className="inline-flex items-center gap-1">
@@ -967,51 +935,54 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
         </div>
       </header>
 
-      {/* Banner de desbloqueo de audio / notificaciones para Windows */}
+      {/* Banner de desbloqueo de audio / notificaciones */}
       {soundEnabled && !audioUnlocked && (
-        <div className="border-b border-[#FEC926]/30 bg-[#FEC926]/10 px-4 py-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-medium text-[#FEC926] sm:text-sm">
-              Los navegadores bloquean el sonido automático hasta hacer clic. Activa el audio para escuchar los tickets nuevos en este monitor.
+        <div className="border-b border-[#FEC926]/40 bg-[#FAF8F0] px-3 py-2 dark:border-[#FEC926]/30 dark:bg-[#FEC926]/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-[#855C00] dark:text-[#FEC926]">
+              Activa el audio para escuchar el timbre y los avisos de tickets nuevos en este monitor.
             </p>
             <button
               type="button"
               onClick={handleUnlockAudioAndNotifications}
-              className="cursor-pointer rounded-lg bg-[#FEC926] px-3.5 py-1.5 text-xs font-extrabold text-neutral-950 transition-colors hover:bg-[#eab515]"
+              className="cursor-pointer rounded-md bg-[#FEC926] px-3 py-1 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515]"
             >
-              Activar sonido y avisos de Windows
+              Activar sonido y avisos
             </button>
           </div>
         </div>
       )}
 
       {error && (
-        <div className="mx-4 mt-4 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+        <div className="mx-3 mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
           {error}
         </div>
       )}
 
-      {/* Área principal Canvas */}
+      {/* Área principal */}
       <main className="flex-1 p-2.5 sm:p-3">
         {loading ? (
-          <div className="grid place-items-center py-24 text-neutral-400">
+          <div className="grid place-items-center py-20 text-stone-500 dark:text-neutral-400">
             <div className="flex flex-col items-center gap-3">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#FEC926] border-t-transparent" />
-              <p className="text-sm">Cargando comanda de tickets…</p>
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#FEC926] border-t-transparent" />
+              <p className="text-xs font-medium">Cargando comanda de tickets…</p>
             </div>
           </div>
         ) : filteredTickets.length === 0 ? (
-          <div className="grid place-items-center rounded-2xl border border-dashed border-white/10 bg-[#121215] py-24 text-center">
-            <div className="space-y-2 px-4">
-              <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" strokeWidth={1.5} />
-              <h2 className="text-lg font-bold text-white">Sin tickets pendientes</h2>
-              <p className="text-sm text-neutral-400">
-                En cuanto llegue un nuevo ticket aparecerá aquí automáticamente con alerta de sonido.
+          <div className="grid place-items-center rounded-lg border border-stone-200 bg-white py-20 text-center dark:border-neutral-800 dark:bg-[#141416]">
+            <div className="space-y-1.5 px-4">
+              <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
+              <h2 className="text-sm font-semibold text-stone-950 dark:text-white">Sin tickets pendientes</h2>
+              <p className="text-xs text-stone-500 dark:text-neutral-400">
+                En cuanto llegue un nuevo ticket aparecerá aquí automáticamente.
               </p>
             </div>
           </div>
         ) : layoutMode === 'rows' ? (
-          <section aria-label="Lista de comanda en filas" className="flex flex-col gap-2">
+          <section
+            aria-label="Lista de comanda en filas"
+            className="overflow-hidden rounded-lg border border-stone-200 bg-white divide-y divide-stone-100 dark:border-neutral-800 dark:bg-[#141416] dark:divide-neutral-800/80"
+          >
             {filteredTickets.map((ticket) => (
               <ComandaRow
                 key={ticket.id}
@@ -1026,7 +997,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
         ) : layoutMode === 'canvas' ? (
           <section
             aria-label="Canvas de tickets activos"
-            className="grid gap-4"
+            className="grid gap-3"
             style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${gridCfg.minWidth}, 1fr))` }}
           >
             {filteredTickets.map((ticket) => (
@@ -1041,22 +1012,23 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
             ))}
           </section>
         ) : (
-          <section aria-label="Comanda por columnas" className="grid gap-4 lg:grid-cols-3">
+          <section aria-label="Comanda por columnas" className="grid gap-3 lg:grid-cols-3">
             {[
-              { key: 'nuevos', title: 'Por atender', accent: 'border-[#FEC926]/50 text-[#FEC926]', items: columns.nuevos },
-              { key: 'asignados', title: 'Asignados', accent: 'border-violet-500/50 text-violet-300', items: columns.asignados },
-              { key: 'enProceso', title: 'En proceso', accent: 'border-sky-500/50 text-sky-300', items: columns.enProceso },
+              { key: 'nuevos', title: 'Por atender', accent: 'border-stone-200 dark:border-neutral-800 text-stone-950 dark:text-white', bar: 'bg-red-600 dark:bg-red-500', items: columns.nuevos },
+              { key: 'asignados', title: 'Asignados', accent: 'border-stone-200 dark:border-neutral-800 text-blue-700 dark:text-blue-300', bar: 'bg-blue-600 dark:bg-blue-500', items: columns.asignados },
+              { key: 'enProceso', title: 'En proceso', accent: 'border-stone-200 dark:border-neutral-800 text-[#855C00] dark:text-[#FEC926]', bar: 'bg-[#FEC926]', items: columns.enProceso },
             ].map((col) => (
-              <div key={col.key} className="flex flex-col rounded-xl border border-white/[0.08] bg-[#111114] p-3">
-                <div className={`mb-3 flex items-center justify-between border-b pb-2 ${col.accent}`}>
-                  <h2 className="text-sm font-extrabold uppercase tracking-wider">{col.title}</h2>
-                  <span className="rounded-full bg-white/10 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-white">
+              <div key={col.key} className="relative flex flex-col overflow-hidden rounded-lg border border-stone-200 bg-white p-3 dark:border-neutral-800 dark:bg-[#141416]">
+                <span className={`absolute inset-x-0 top-0 h-[2px] ${col.bar}`} aria-hidden="true" />
+                <div className={`mb-2.5 flex items-center justify-between border-b pb-2 ${col.accent}`}>
+                  <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em]">{col.title}</h2>
+                  <span className="rounded bg-stone-100 px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-stone-800 dark:bg-white/[0.08] dark:text-neutral-200">
                     {col.items.length}
                   </span>
                 </div>
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-2.5">
                   {col.items.length === 0 ? (
-                    <p className="py-8 text-center text-xs text-neutral-500">Sin tickets en esta columna</p>
+                    <p className="py-8 text-center text-xs text-stone-400 dark:text-neutral-500">Sin tickets en esta columna</p>
                   ) : (
                     col.items.map((ticket) => (
                       <ComandaCard
@@ -1076,87 +1048,88 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
         )}
       </main>
 
-      {/* Modal rápido de detalle al hacer clic en una comanda */}
+      {/* Modal de detalle homogéneo */}
       {selectedTicket && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
           onClick={() => setSelectedTicket(null)}
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-white/15 bg-[#16161a] p-6 text-neutral-100 shadow-2xl"
+            className="relative w-full max-w-lg overflow-hidden rounded-lg border border-stone-200 bg-white p-5 text-stone-950 shadow-xl dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+            <span className="absolute inset-x-0 top-0 h-[2px] bg-[#FEC926]" aria-hidden="true" />
+            <div className="flex items-start justify-between gap-3 border-b border-stone-200 pb-3 dark:border-neutral-800">
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold text-[#FEC926]">{selectedTicket.folio}</span>
-                  <span className={`rounded px-2 py-0.5 text-xs font-extrabold uppercase ${getSemaphoreTheme(selectedTicket, nowMs).badge}`}>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-mono font-semibold text-stone-600 dark:text-neutral-300">{selectedTicket.folio}</span>
+                  <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold ${getSemaphoreTheme(selectedTicket, nowMs).solidBadge}`}>
                     {getSemaphoreTheme(selectedTicket, nowMs).label}
                   </span>
                 </div>
-                <h2 className="mt-1 text-lg font-bold text-white">{motiveLabel(selectedTicket)}</h2>
+                <h2 className="mt-1 text-lg font-semibold tracking-tight text-stone-950 dark:text-white">{motiveLabel(selectedTicket)}</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedTicket(null)}
-                className="cursor-pointer rounded-lg p-1.5 text-neutral-400 hover:bg-white/10 hover:text-white"
+                className="cursor-pointer rounded-md p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-900 dark:hover:bg-white/[0.06] dark:hover:text-white"
                 aria-label="Cerrar detalle"
               >
-                <X className="h-5 w-5" />
+                <X className="h-5 w-5" strokeWidth={1.75} />
               </button>
             </div>
 
             <div className="mt-4 space-y-3 text-sm">
               {selectedTicket.descripcion_problema && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Descripción</p>
-                  <p className="mt-1 whitespace-pre-wrap text-neutral-200">{selectedTicket.descripcion_problema}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:text-neutral-400">Descripción</p>
+                  <p className="mt-1 whitespace-pre-wrap text-stone-700 dark:text-neutral-200">{selectedTicket.descripcion_problema}</p>
                 </div>
               )}
               {selectedTicket.observaciones_solicitante && (
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Observaciones</p>
-                  <p className="mt-1 whitespace-pre-wrap text-neutral-300">{selectedTicket.observaciones_solicitante}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500 dark:text-neutral-400">Observaciones</p>
+                  <p className="mt-1 whitespace-pre-wrap text-stone-600 dark:text-neutral-300">{selectedTicket.observaciones_solicitante}</p>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-[#111114] p-3 text-xs">
+              <div className="grid grid-cols-2 gap-3 rounded-md border border-stone-200 bg-stone-50/70 p-3 text-xs dark:border-neutral-800 dark:bg-[#1b1b1e]">
                 <div>
-                  <span className="text-neutral-400">Solicitante</span>
-                  <p className="mt-0.5 font-semibold text-white">{selectedTicket.solicitante_nombre || 'N/D'}</p>
+                  <span className="text-stone-500 dark:text-neutral-400">Solicitante</span>
+                  <p className="mt-0.5 font-semibold text-stone-950 dark:text-white">{selectedTicket.solicitante_nombre || 'N/D'}</p>
                 </div>
                 <div>
-                  <span className="text-neutral-400">Técnico asignado</span>
-                  <p className="mt-0.5 font-semibold text-white">{selectedTicket.tecnico_nombre || 'Sin asignar'}</p>
+                  <span className="text-stone-500 dark:text-neutral-400">Técnico asignado</span>
+                  <p className="mt-0.5 font-semibold text-stone-950 dark:text-white">{selectedTicket.tecnico_nombre || 'Sin asignar'}</p>
                 </div>
                 <div>
-                  <span className="text-neutral-400">Área / Base</span>
-                  <p className="mt-0.5 font-semibold text-white">
+                  <span className="text-stone-500 dark:text-neutral-400">Área / Base</span>
+                  <p className="mt-0.5 font-semibold text-stone-950 dark:text-white">
                     {[selectedTicket.area_afectada, selectedTicket.base_clave].filter(Boolean).join(' · ') || 'N/D'}
                   </p>
                 </div>
                 <div>
-                  <span className="text-neutral-400">Creado</span>
-                  <p className="mt-0.5 font-semibold text-white">{formatElapsed(selectedTicket.created_at, nowMs)}</p>
+                  <span className="text-stone-500 dark:text-neutral-400">Creado</span>
+                  <p className="mt-0.5 font-semibold tabular-nums text-stone-950 dark:text-white">{formatElapsed(selectedTicket.created_at, nowMs)}</p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-white/10 pt-4">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
               {canManageTickets && selectedTicket.estado !== 'en_proceso' && (
                 <button
                   type="button"
                   disabled={startingId === selectedTicket.id}
                   onClick={() => handleStartAttention(selectedTicket)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#FEC926] px-4 py-2 text-xs font-extrabold text-neutral-950 transition-colors hover:bg-[#eab515] disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#FEC926] px-4 py-2 text-xs font-semibold text-neutral-950 transition-colors hover:bg-[#eab515] disabled:opacity-50"
                 >
-                  <Monitor className="h-4 w-4" />
+                  <Monitor className="h-4 w-4" strokeWidth={1.75} />
                   <span>{startingId === selectedTicket.id ? 'Iniciando…' : 'Iniciar atención'}</span>
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setSelectedTicket(null)}
-                className="cursor-pointer rounded-lg border border-white/15 px-4 py-2 text-xs font-semibold text-neutral-200 hover:bg-white/10"
+                className="cursor-pointer rounded-md border border-stone-300 px-4 py-2 text-xs font-medium text-stone-800 hover:bg-stone-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-white/[0.06]"
               >
                 Cerrar
               </button>
