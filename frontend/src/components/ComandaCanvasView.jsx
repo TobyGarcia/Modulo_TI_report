@@ -24,7 +24,6 @@ import {
 import { toApiUrl } from '../utils/apiBaseUrl';
 import {
   playAlertChime,
-  playSirenAlert,
   speakMessage,
   unlockAudio,
 } from '../utils/voiceNotifier';
@@ -362,25 +361,19 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     // 1. Notificación nativa de Windows
     void showWindowsNotification(newTickets);
 
-    // 2. Sonido (Web Audio) + Voz
+    // 2. Sonido (timbre suave tipo siguiente turno) + Voz femenina
     if (!soundEnabledRef.current) return;
 
-    const hasUrgent = newTickets.some((t) => ['urgente', 'critica', 'alta'].includes(String(t.prioridad || '').toLowerCase()));
-    const played = hasUrgent ? await playSirenAlert() : await playAlertChime('new');
+    const played = await playAlertChime('turno');
     if (played) {
       audioUnlockedRef.current = true;
       setAudioUnlocked(true);
     }
 
     if (voiceEnabledRef.current) {
-      const first = newTickets[0];
-      const countText = newTickets.length > 1
-        ? `${newTickets.length} nuevos tickets recibidos. Primero: `
-        : 'Nuevo ticket. ';
-      const prioText = first.prioridad ? `Prioridad ${first.prioridad}. ` : '';
-      const whoText = first.solicitante_nombre ? `De ${first.solicitante_nombre}. ` : '';
-      const msg = `${countText}Folio ${first.folio || ''}. ${prioText}${whoText}${motiveLabel(first)}`;
-      setTimeout(() => speakMessage(msg), hasUrgent ? 1850 : 450);
+      setTimeout(() => {
+        speakMessage('Tienes un ticket nuevo.', { preferFemale: true, rate: 0.96, pitch: 1.1 });
+      }, 650);
     }
   }, [showWindowsNotification]);
 
@@ -389,7 +382,6 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     if (ok) {
       audioUnlockedRef.current = true;
       setAudioUnlocked(true);
-      await playAlertChime('accepted');
     }
     if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
       try {
@@ -406,8 +398,8 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     const sample = [{
       id: `test-${Date.now()}`,
       folio: 'PRUEBA-001',
-      prioridad: 'alta',
-      motivo_opcion: 'Prueba de alerta en monitor',
+      prioridad: 'media',
+      motivo_opcion: 'Tienes un ticket nuevo',
       solicitante_nombre: currentUser?.nombre || 'Mesa de Ayuda',
       area_afectada: 'Monitor Comanda',
     }];

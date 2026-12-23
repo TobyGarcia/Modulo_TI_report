@@ -63,6 +63,23 @@ export async function playAlertChime(variant = 'accepted') {
     playTone(587.33, 0, 0.14, 0.2);
     playTone(783.99, 0.12, 0.14, 0.22);
     playTone(1046.5, 0.24, 0.28, 0.26);
+  } else if (variant === 'turno') {
+    // Timbre suave tipo "siguiente turno" con onda senoidal y caída prolongada.
+    const playSoftBell = (freq, startOffset, duration, peakGain) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(0.0001, now + startOffset);
+      gain.gain.linearRampToValueAtTime(peakGain, now + startOffset + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + duration + 0.03);
+    };
+    playSoftBell(783.99, 0, 0.42, 0.16);    // G5
+    playSoftBell(1046.5, 0.18, 0.58, 0.18); // C6
   } else if (variant === 'new') {
     playTone(880, 0, 0.16, 0.22);
     playTone(1174.66, 0.14, 0.28, 0.26);
@@ -110,13 +127,39 @@ export async function playSirenAlert() {
   }
 }
 
+function pickSpanishVoice(preferFemale = false) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices?.() || [];
+  if (!voices.length) return null;
+
+  const spanishVoices = voices.filter((v) => /^es\b/i.test(v.lang || ''));
+  const pool = spanishVoices.length ? spanishVoices : voices;
+
+  if (preferFemale) {
+    const femaleRe = /sabina|dalia|paloma|helena|laura|elena|monica|mónica|paulina|angelica|angélica|maria|maría|sofia|sofía|carmen|ximena|salome|salomé|female|mujer/i;
+    const maleRe = /jorge|pablo|raul|raúl|carlos|alvaro|álvaro|diego|tomas|tomás|alonso|male|hombre/i;
+
+    const mxFemale = pool.find((v) => /^es-mx/i.test(v.lang || '') && femaleRe.test(v.name || ''));
+    if (mxFemale) return mxFemale;
+
+    const anyFemale = pool.find((v) => femaleRe.test(v.name || ''));
+    if (anyFemale) return anyFemale;
+
+    const nonMale = pool.find((v) => !maleRe.test(v.name || ''));
+    if (nonMale) return nonMale;
+  }
+
+  return pool.find((v) => /^es-mx/i.test(v.lang || '')) || pool[0] || null;
+}
+
 /**
  * Reproduce un mensaje de voz en español utilizando el puente nativo de Android
  * cuando está disponible o la API Web Speech como respaldo.
  *
  * @param {string} text Texto a pronunciar.
+ * @param {{ preferFemale?: boolean, rate?: number, pitch?: number }} [options] Opciones de voz.
  */
-export function speakMessage(text) {
+export function speakMessage(text, options = {}) {
   if (!text || typeof text !== 'string') return;
   const message = text.trim();
   if (!message) return;
@@ -134,8 +177,11 @@ export function speakMessage(text) {
     ) {
       window.speechSynthesis.cancel?.();
       const utterance = new window.SpeechSynthesisUtterance(message);
-      utterance.lang = 'es-MX';
-      utterance.rate = 1;
+      const selectedVoice = pickSpanishVoice(Boolean(options.preferFemale));
+      if (selectedVoice) utterance.voice = selectedVoice;
+      utterance.lang = selectedVoice?.lang || 'es-MX';
+      utterance.rate = options.rate ?? 0.96;
+      utterance.pitch = options.pitch ?? (options.preferFemale ? 1.12 : 1);
       window.speechSynthesis.speak(utterance);
     }
   } catch {
