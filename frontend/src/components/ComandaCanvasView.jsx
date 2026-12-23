@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Flag,
   LayoutGrid,
+  List,
   LogOut,
   Maximize2,
   Minimize2,
@@ -30,7 +31,7 @@ import {
 import ItzLogo from './ui/ItzLogo';
 
 const POLL_INTERVAL_MS = 5000;
-const NEW_BADGE_TTL_MS = 45000;
+const NEW_GREEN_WINDOW_MS = 5 * 60 * 1000; // 5 minutos en verde para tickets recién llegados
 
 const PRIORITY_RANK = {
   urgente: 0,
@@ -136,14 +137,142 @@ function priorityStyle(prioridad) {
   };
 }
 
-function stateBadgeStyle(estado) {
+function getSemaphoreTheme(ticket, nowMs) {
+  const estado = String(ticket?.estado || '').toLowerCase();
+
   if (estado === 'en_proceso') {
-    return 'border-sky-500/35 bg-sky-500/15 text-sky-300';
+    return {
+      key: 'proceso',
+      label: 'En proceso',
+      rowBg: 'border-[#FEC926]/65 bg-[#FEC926]/[0.12]',
+      bar: 'bg-[#FEC926]',
+      badge: 'bg-[#FEC926] text-neutral-950',
+      dot: 'bg-[#FEC926]',
+      timeTone: 'text-[#FEC926]',
+    };
   }
+
   if (estado === 'asignado') {
-    return 'border-violet-500/35 bg-violet-500/15 text-violet-300';
+    return {
+      key: 'asignado',
+      label: 'Asignado',
+      rowBg: 'border-blue-500/75 bg-blue-600/[0.20]',
+      bar: 'bg-blue-500',
+      badge: 'bg-blue-600 text-white',
+      dot: 'bg-blue-400',
+      timeTone: 'text-blue-300',
+    };
   }
-  return 'border-[#FEC926]/40 bg-[#FEC926]/15 text-[#FEC926]';
+
+  // Nuevo / Abierto / Pendiente: verde los primeros 5 minutos, luego rojo recordando que no ha sido atendido.
+  const createdMs = ticket?.created_at ? new Date(ticket.created_at).getTime() : nowMs;
+  const ageMs = Number.isNaN(createdMs) ? 0 : Math.max(0, nowMs - createdMs);
+  const isWithinGreenWindow = ageMs < NEW_GREEN_WINDOW_MS;
+
+  if (isWithinGreenWindow) {
+    return {
+      key: 'nuevo_verde',
+      label: 'Nuevo',
+      rowBg: 'border-emerald-500/70 bg-emerald-500/[0.14]',
+      bar: 'bg-emerald-500',
+      badge: 'bg-emerald-500 text-neutral-950',
+      dot: 'bg-emerald-400',
+      timeTone: 'text-emerald-300',
+    };
+  }
+
+  return {
+    key: 'sin_atender',
+    label: 'Sin atender',
+    rowBg: 'border-red-500/75 bg-red-500/[0.15]',
+    bar: 'bg-red-500',
+    badge: 'bg-red-600 text-white motion-safe:animate-pulse',
+    dot: 'bg-red-500',
+    timeTone: 'text-red-300 font-bold',
+  };
+}
+
+function ComandaRow({
+  ticket,
+  isFresh,
+  nowMs,
+  density,
+  onSelect,
+}) {
+  const prio = priorityStyle(ticket.prioridad);
+  const sem = getSemaphoreTheme(ticket, nowMs);
+  const elapsed = formatElapsed(ticket.created_at, nowMs);
+  const isUnassigned = !ticket.tecnico_id;
+  const isCompact = density === 'compacto';
+
+  return (
+    <article
+      onClick={() => onSelect(ticket)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onSelect(ticket);
+        }
+      }}
+      tabIndex={0}
+      role="button"
+      aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
+      className={`group relative flex cursor-pointer items-center justify-between gap-2.5 overflow-hidden rounded-lg border ${
+        isCompact ? 'px-3 py-2' : 'px-3.5 py-2.5'
+      } text-left transition-colors hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBg} ${
+        isFresh ? 'ring-1 ring-white/60' : ''
+      }`}
+    >
+      {/* Barra lateral semáforo */}
+      <div className={`absolute inset-y-0 left-0 w-1.5 ${sem.bar}`} />
+
+      {/* Bloque izquierdo: estado semáforo, folio, motivo y descripción en 1 línea */}
+      <div className="min-w-0 flex-1 pl-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${sem.badge}`}>
+            {sem.label}
+          </span>
+          <span className="font-mono text-xs font-bold tracking-tight text-white">
+            {ticket.folio}
+          </span>
+          {ticket.base_clave && (
+            <span className="rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-neutral-200">
+              {ticket.base_clave}
+            </span>
+          )}
+          <span className={`inline-flex items-center gap-0.5 rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase ${prio.badge}`}>
+            <Flag className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            {prio.label}
+          </span>
+        </div>
+
+        <div className="mt-1 flex min-w-0 items-baseline gap-2">
+          <h3 className={`truncate font-bold text-white ${density === 'grande' ? 'text-base' : 'text-sm'}`}>
+            {motiveLabel(ticket)}
+          </h3>
+          {ticket.descripcion_problema && (
+            <p className="hidden min-w-0 flex-1 truncate text-xs text-neutral-300 sm:block">
+              — {ticket.descripcion_problema}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Bloque derecho: solicitante, técnico y tiempo transcurrido */}
+      <div className="flex shrink-0 flex-col items-end gap-1 text-right text-[11px]">
+        <span className={`inline-flex items-center gap-1 font-mono tabular-nums ${sem.timeTone}`}>
+          <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          {elapsed}
+        </span>
+        <span className="max-w-[150px] truncate font-medium text-neutral-200">
+          {ticket.solicitante_nombre || 'Sin solicitante'}
+        </span>
+        <span className={`max-w-[150px] truncate ${isUnassigned ? 'font-bold text-red-300' : 'text-neutral-300'}`}>
+          {ticket.tecnico_nombre || 'Sin asignar'}
+        </span>
+      </div>
+    </article>
+  );
 }
 
 function ComandaCard({
@@ -154,6 +283,7 @@ function ComandaCard({
   onSelect,
 }) {
   const prio = priorityStyle(ticket.prioridad);
+  const sem = getSemaphoreTheme(ticket, nowMs);
   const cfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
   const elapsed = formatElapsed(ticket.created_at, nowMs);
   const isUnassigned = !ticket.tecnico_id;
@@ -170,28 +300,21 @@ function ComandaCard({
       tabIndex={0}
       role="button"
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
-      className={`group relative flex cursor-pointer flex-col justify-between gap-3 rounded-xl border bg-[#151518] ${cfg.padding} text-left transition-all hover:border-[#FEC926]/70 hover:bg-[#1a1a1e] focus-visible:outline-2 focus-visible:outline-[#FEC926] ${
-        isFresh
-          ? 'border-[#FEC926] shadow-[0_0_24px_rgba(254,201,38,0.22)]'
-          : prio.border
+      className={`group relative flex cursor-pointer flex-col justify-between gap-2.5 overflow-hidden rounded-xl border ${cfg.padding} text-left transition-all hover:brightness-110 focus-visible:outline-2 focus-visible:outline-[#FEC926] ${sem.rowBg} ${
+        isFresh ? 'ring-1 ring-white/60' : ''
       }`}
     >
-      {/* Barra superior de prioridad */}
-      <div className={`absolute inset-x-0 top-0 h-1 rounded-t-xl ${isFresh ? 'bg-[#FEC926]' : prio.bar}`} />
+      {/* Barra superior semáforo */}
+      <div className={`absolute inset-x-0 top-0 h-1.5 ${sem.bar}`} />
 
       {/* Header de tarjeta */}
       <header className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="font-mono text-sm font-bold tracking-tight text-white">
             {ticket.folio}
           </span>
-          {isFresh && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEC926] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-neutral-950 motion-safe:animate-pulse">
-              Nuevo
-            </span>
-          )}
-          <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${stateBadgeStyle(ticket.estado)}`}>
-            {STATE_LABELS[ticket.estado] || ticket.estado}
+          <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${sem.badge}`}>
+            {sem.label}
           </span>
         </div>
 
@@ -202,49 +325,43 @@ function ComandaCard({
       </header>
 
       {/* Contenido principal */}
-      <div className="min-w-0 space-y-1.5">
+      <div className="min-w-0 space-y-1">
         <h3 className={`font-bold leading-snug text-white ${cfg.titleSize}`}>
           {motiveLabel(ticket)}
         </h3>
         {ticket.descripcion_problema && (
-          <p className={`text-sm leading-relaxed text-neutral-300 ${cfg.descClamp}`}>
+          <p className={`text-xs leading-relaxed text-neutral-200 ${cfg.descClamp}`}>
             {ticket.descripcion_problema}
           </p>
         )}
       </div>
 
       {/* Pie con solicitante, área/base, técnico y tiempo */}
-      <footer className="mt-auto space-y-2 border-t border-white/[0.07] pt-2.5 text-xs text-neutral-400">
+      <footer className="mt-auto space-y-1.5 border-t border-white/[0.1] pt-2 text-xs text-neutral-300">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex min-w-0 items-center gap-1.5 text-neutral-200">
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-neutral-100">
             <User className="h-3.5 w-3.5 shrink-0 text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate font-medium">{ticket.solicitante_nombre || 'Sin solicitante'}</span>
           </span>
           {ticket.base_clave && (
-            <span className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-neutral-300">
+            <span className="shrink-0 rounded bg-black/35 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase text-neutral-200">
               {ticket.base_clave}
             </span>
           )}
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className={`inline-flex min-w-0 items-center gap-1.5 ${isUnassigned ? 'text-amber-300 font-semibold' : 'text-neutral-300'}`}>
+          <span className={`inline-flex min-w-0 items-center gap-1.5 ${isUnassigned ? 'text-red-300 font-bold' : 'text-neutral-200'}`}>
             <Users className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             <span className="truncate">
               {ticket.tecnico_nombre || 'Sin asignar'}
             </span>
           </span>
-          <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums text-neutral-400">
+          <span className={`inline-flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums ${sem.timeTone}`}>
             <Clock className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             {elapsed}
           </span>
         </div>
-
-        {ticket.area_afectada && (
-          <div className="truncate text-[11px] text-neutral-500">
-            Área: {ticket.area_afectada}
-          </div>
-        )}
       </footer>
     </article>
   );
@@ -261,8 +378,8 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const [soundEnabled, setSoundEnabled] = useState(() => readBoolPref('comanda_sound_enabled', true));
   const [voiceEnabled, setVoiceEnabled] = useState(() => readBoolPref('comanda_voice_enabled', true));
   const [windowsNotifEnabled, setWindowsNotifEnabled] = useState(() => readBoolPref('comanda_win_notif_enabled', true));
-  const [layoutMode, setLayoutMode] = useState(() => readStrPref('comanda_layout_mode', 'canvas')); // 'canvas' | 'columns'
-  const [density, setDensity] = useState(() => readStrPref('comanda_density', 'normal')); // 'compacto' | 'normal' | 'grande'
+  const [layoutMode, setLayoutMode] = useState(() => readStrPref('comanda_layout_mode_v2', 'rows')); // 'rows' | 'canvas' | 'columns'
+  const [density, setDensity] = useState(() => readStrPref('comanda_density', 'compacto')); // 'compacto' | 'normal' | 'grande'
   const [baseFilter, setBaseFilter] = useState('todas');
   const [priorityFilter, setPriorityFilter] = useState('todas');
 
@@ -299,7 +416,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   useEffect(() => { soundEnabledRef.current = soundEnabled; writePref('comanda_sound_enabled', soundEnabled); }, [soundEnabled]);
   useEffect(() => { voiceEnabledRef.current = voiceEnabled; writePref('comanda_voice_enabled', voiceEnabled); }, [voiceEnabled]);
   useEffect(() => { windowsNotifRef.current = windowsNotifEnabled; writePref('comanda_win_notif_enabled', windowsNotifEnabled); }, [windowsNotifEnabled]);
-  useEffect(() => { writePref('comanda_layout_mode', layoutMode); }, [layoutMode]);
+  useEffect(() => { writePref('comanda_layout_mode_v2', layoutMode); }, [layoutMode]);
   useEffect(() => { writePref('comanda_density', density); }, [density]);
 
   // Reloj en vivo (cada segundo para el reloj, también actualiza tiempos transcurridos)
@@ -433,7 +550,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
         const newlyArrived = list.filter((t) => !knownIdsRef.current.has(t.id));
         list.forEach((t) => knownIdsRef.current.add(t.id));
         if (newlyArrived.length > 0) {
-          const expiresAt = Date.now() + NEW_BADGE_TTL_MS;
+          const expiresAt = Date.now() + NEW_GREEN_WINDOW_MS;
           setFreshTickets((prev) => {
             const next = new Map(prev);
             newlyArrived.forEach((t) => next.set(t.id, expiresAt));
@@ -609,71 +726,65 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
   return (
     <div className="min-h-dvh flex flex-col bg-[#0B0B0D] text-neutral-100 select-none">
-      {/* Barra superior estilo monitor / comanda */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#111114]/95 px-4 py-3 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Barra superior compacta estilo monitor / comanda */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#111114]/95 px-3 py-2 backdrop-blur-md">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Marca + Título */}
-          <div className="flex items-center gap-3.5">
-            <ItzLogo variant="blanco" className="h-8 w-auto" alt="ITZ Oil & Gas" />
-            <div className="h-6 w-px bg-white/10" aria-hidden="true" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
-                  Comanda de Tickets
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 motion-safe:animate-ping" />
-                  En vivo
-                </span>
-              </div>
-              <p className="text-xs text-neutral-400">
+          <div className="flex items-center gap-2.5">
+            <ItzLogo variant="blanco" className="h-6 w-auto" alt="ITZ Oil & Gas" />
+            <div className="h-5 w-px bg-white/10" aria-hidden="true" />
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-extrabold tracking-tight text-white sm:text-base">
+                Comanda
+              </h1>
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 motion-safe:animate-ping" />
+                En vivo
+              </span>
+              <span className="hidden sm:inline text-[11px] font-mono text-neutral-400">
                 {lastSync
-                  ? `Actualizado ${lastSync.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`
-                  : 'Conectando…'}
-              </p>
+                  ? lastSync.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+                  : '…'}
+              </span>
             </div>
           </div>
 
           {/* Contadores rápidos */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#18181c] px-3 py-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="flex items-center gap-1 rounded border border-white/[0.08] bg-[#18181c] px-2 py-0.5">
               <span className="text-neutral-400">Activos</span>
-              <span className="font-mono text-sm font-bold tabular-nums text-white">{stats.total}</span>
+              <span className="font-mono font-bold tabular-nums text-white">{stats.total}</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-lg border border-[#FEC926]/30 bg-[#FEC926]/10 px-3 py-1.5 text-xs">
-              <span className="text-[#FEC926]">Por atender</span>
-              <span className="font-mono text-sm font-bold tabular-nums text-[#FEC926]">{stats.nuevos}</span>
+            <div className="flex items-center gap-1 rounded border border-[#FEC926]/30 bg-[#FEC926]/10 px-2 py-0.5">
+              <span className="text-[#FEC926]">Pend.</span>
+              <span className="font-mono font-bold tabular-nums text-[#FEC926]">{stats.nuevos}</span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs">
-              <span className="text-sky-300">En proceso</span>
-              <span className="font-mono text-sm font-bold tabular-nums text-sky-300">{stats.enProceso}</span>
+            <div className="flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5">
+              <span className="text-sky-300">Proc.</span>
+              <span className="font-mono font-bold tabular-nums text-sky-300">{stats.enProceso}</span>
             </div>
             {stats.urgentes > 0 && (
-              <div className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs">
-                <AlertTriangle className="h-3.5 w-3.5 text-red-400" aria-hidden="true" />
-                <span className="text-red-300">Alta/Urg</span>
-                <span className="font-mono text-sm font-bold tabular-nums text-red-200">{stats.urgentes}</span>
+              <div className="flex items-center gap-1 rounded border border-red-500/40 bg-red-500/15 px-2 py-0.5">
+                <AlertTriangle className="h-3 w-3 text-red-400" aria-hidden="true" />
+                <span className="font-mono font-bold tabular-nums text-red-200">{stats.urgentes}</span>
               </div>
             )}
           </div>
 
-          {/* Reloj y controles principales */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="hidden xl:flex flex-col items-end pr-2 text-right">
-              <span className="font-mono text-xl font-extrabold leading-none tabular-nums text-white">
-                {clockStr}
-              </span>
-              <span className="mt-0.5 text-[11px] capitalize text-neutral-400">{dateStr}</span>
-            </div>
+          {/* Controles compactos */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="hidden xl:inline font-mono text-sm font-extrabold tabular-nums text-white pr-1" title={dateStr}>
+              {clockStr}
+            </span>
 
             <button
               type="button"
               onClick={handleTestAlert}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-semibold text-neutral-100 transition-colors hover:bg-white/[0.12]"
+              className="inline-flex cursor-pointer items-center gap-1 rounded border border-white/15 bg-white/[0.06] px-2 py-1 text-[11px] font-semibold text-neutral-100 transition-colors hover:bg-white/[0.12]"
               title="Probar sonido, voz y notificación de Windows"
             >
-              <Play className="h-3.5 w-3.5 text-[#FEC926]" aria-hidden="true" />
-              <span>Probar alerta</span>
+              <Play className="h-3 w-3 text-[#FEC926]" aria-hidden="true" />
+              <span>Probar</span>
             </button>
 
             <button
@@ -684,21 +795,21 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                 }
                 setSoundEnabled((prev) => !prev);
               }}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
                 soundEnabled
                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
                   : 'border-neutral-700 bg-neutral-800 text-neutral-400 hover:text-white'
               }`}
               title={soundEnabled ? 'Silenciar alertas de sonido' : 'Activar alertas de sonido'}
             >
-              {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              <span className="hidden sm:inline">{soundEnabled ? 'Sonido ON' : 'Silencio'}</span>
+              {soundEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
+              <span className="hidden sm:inline">{soundEnabled ? 'ON' : 'OFF'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setVoiceEnabled((prev) => !prev)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
                 voiceEnabled && soundEnabled
                   ? 'border-[#FEC926]/40 bg-[#FEC926]/15 text-[#FEC926]'
                   : 'border-neutral-700 bg-neutral-800 text-neutral-400 hover:text-white'
@@ -717,35 +828,33 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
                 }
                 setWindowsNotifEnabled((prev) => !prev);
               }}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 text-[11px] font-semibold transition-colors ${
                 windowsNotifEnabled && notifPermission === 'granted'
                   ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
                   : 'border-neutral-700 bg-neutral-800 text-neutral-400 hover:text-white'
               }`}
               title="Notificaciones de escritorio en Windows"
             >
-              {windowsNotifEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
-              <span className="hidden md:inline">Windows</span>
+              {windowsNotifEnabled ? <Bell className="h-3 w-3" /> : <BellOff className="h-3 w-3" />}
             </button>
 
             <button
               type="button"
               onClick={toggleFullscreen}
-              className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/15 bg-white/[0.06] p-1.5 text-neutral-200 transition-colors hover:bg-white/[0.12]"
+              className="inline-flex cursor-pointer items-center justify-center rounded border border-white/15 bg-white/[0.06] p-1 text-neutral-200 transition-colors hover:bg-white/[0.12]"
               title={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
               aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
             >
-              {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
 
             {canManageTickets && (
               <a
                 href="/"
-                className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.12]"
+                className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/[0.06] px-2 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.12]"
                 title="Ir al panel administrativo"
               >
-                <ExternalLink className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Panel</span>
+                <ExternalLink className="h-3 w-3" />
               </a>
             )}
 
@@ -753,97 +862,107 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
               <button
                 type="button"
                 onClick={onLogout}
-                className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 p-1.5 text-neutral-400 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+                className="inline-flex cursor-pointer items-center justify-center rounded border border-white/10 p-1 text-neutral-400 transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
         </div>
 
-        {/* Barra secundaria de vista y filtros */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Selector Canvas vs Columnas */}
-            <div className="inline-flex rounded-lg border border-white/10 bg-[#18181c] p-0.5">
+        {/* Barra secundaria: vista, filtros y leyenda semáforo */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded border border-white/10 bg-[#18181c] p-0.5">
+              <button
+                type="button"
+                onClick={() => setLayoutMode('rows')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
+                  layoutMode === 'rows' ? 'bg-[#FEC926] text-neutral-950' : 'text-neutral-400 hover:text-white'
+                }`}
+              >
+                <List className="h-3 w-3" />
+                <span>Filas</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode('canvas')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
                   layoutMode === 'canvas' ? 'bg-[#FEC926] text-neutral-950' : 'text-neutral-400 hover:text-white'
                 }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                <span>Canvas</span>
+                <LayoutGrid className="h-3 w-3" />
+                <span>Tarjetas</span>
               </button>
               <button
                 type="button"
                 onClick={() => setLayoutMode('columns')}
-                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 font-semibold transition-colors ${
+                className={`inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-semibold transition-colors ${
                   layoutMode === 'columns' ? 'bg-[#FEC926] text-neutral-950' : 'text-neutral-400 hover:text-white'
                 }`}
               >
-                <Columns3 className="h-3.5 w-3.5" />
+                <Columns3 className="h-3 w-3" />
                 <span>Columnas</span>
               </button>
             </div>
 
-            {/* Filtro de base */}
             {availableBases.length > 0 && (
               <select
                 value={baseFilter}
                 onChange={(e) => setBaseFilter(e.target.value)}
                 aria-label="Filtrar por base"
-                className="rounded-lg border border-white/10 bg-[#18181c] px-2.5 py-1.5 text-xs text-neutral-200 focus:border-[#FEC926] focus:outline-none"
+                className="rounded border border-white/10 bg-[#18181c] px-2 py-1 text-[11px] text-neutral-200 focus:border-[#FEC926] focus:outline-none"
               >
-                <option value="todas">Todas las bases</option>
+                <option value="todas">Bases</option>
                 {availableBases.map((base) => (
                   <option key={base} value={base}>{base}</option>
                 ))}
               </select>
             )}
 
-            {/* Filtro de prioridad */}
             <select
               value={priorityFilter}
               onChange={(e) => setPriorityFilter(e.target.value)}
               aria-label="Filtrar por prioridad"
-              className="rounded-lg border border-white/10 bg-[#18181c] px-2.5 py-1.5 text-xs text-neutral-200 focus:border-[#FEC926] focus:outline-none"
+              className="rounded border border-white/10 bg-[#18181c] px-2 py-1 text-[11px] text-neutral-200 focus:border-[#FEC926] focus:outline-none"
             >
-              <option value="todas">Todas las prioridades</option>
+              <option value="todas">Prioridad</option>
               <option value="urgente">Urgente</option>
               <option value="alta">Alta</option>
               <option value="media">Media</option>
               <option value="baja">Baja</option>
             </select>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-neutral-500">Tamaño:</span>
-            <div className="inline-flex rounded-lg border border-white/10 bg-[#18181c] p-0.5">
-              {['compacto', 'normal', 'grande'].map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setDensity(mode)}
-                  className={`cursor-pointer rounded-md px-2 py-1 capitalize font-medium transition-colors ${
-                    density === mode ? 'bg-white/15 text-white' : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
               onClick={fetchTickets}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-[#18181c] px-2.5 py-1.5 text-neutral-300 transition-colors hover:text-white"
+              className="inline-flex cursor-pointer items-center rounded border border-white/10 bg-[#18181c] p-1 text-neutral-300 transition-colors hover:text-white"
               title="Actualizar ahora"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3 w-3" />
             </button>
+          </div>
+
+          {/* Leyenda de semáforo */}
+          <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-semibold text-neutral-300">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Nuevo (&lt;5m)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-red-500" />
+              Sin atender (&ge;5m)
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-blue-500" />
+              Asignado
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#FEC926]" />
+              En proceso
+            </span>
           </div>
         </div>
       </header>
@@ -873,7 +992,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
       )}
 
       {/* Área principal Canvas */}
-      <main className="flex-1 p-4 sm:p-5">
+      <main className="flex-1 p-2.5 sm:p-3">
         {loading ? (
           <div className="grid place-items-center py-24 text-neutral-400">
             <div className="flex flex-col items-center gap-3">
@@ -891,6 +1010,19 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
               </p>
             </div>
           </div>
+        ) : layoutMode === 'rows' ? (
+          <section aria-label="Lista de comanda en filas" className="flex flex-col gap-2">
+            {filteredTickets.map((ticket) => (
+              <ComandaRow
+                key={ticket.id}
+                ticket={ticket}
+                isFresh={freshTickets.has(ticket.id)}
+                nowMs={nowMs}
+                density={density}
+                onSelect={setSelectedTicket}
+              />
+            ))}
+          </section>
         ) : layoutMode === 'canvas' ? (
           <section
             aria-label="Canvas de tickets activos"
@@ -958,8 +1090,8 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-sm font-bold text-[#FEC926]">{selectedTicket.folio}</span>
-                  <span className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${stateBadgeStyle(selectedTicket.estado)}`}>
-                    {STATE_LABELS[selectedTicket.estado] || selectedTicket.estado}
+                  <span className={`rounded px-2 py-0.5 text-xs font-extrabold uppercase ${getSemaphoreTheme(selectedTicket, nowMs).badge}`}>
+                    {getSemaphoreTheme(selectedTicket, nowMs).label}
                   </span>
                 </div>
                 <h2 className="mt-1 text-lg font-bold text-white">{motiveLabel(selectedTicket)}</h2>
