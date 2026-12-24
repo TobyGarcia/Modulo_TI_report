@@ -124,8 +124,9 @@ export default function MaintenanceSummaryModal({
     setSaving(true);
     setError('');
     try {
+      const { receta_version_id: _omitReceta, ...restMaintenance } = maintenance;
       await onSaveEdit({
-        ...maintenance,
+        ...restMaintenance,
         ...form,
         imagenes_evidencia: images,
         checklist_estado: checklist,

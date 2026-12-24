@@ -1132,7 +1132,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
         firma_responsable = $19,
         firma_tecnico = $20,
         checklist_estado = COALESCE($22::jsonb, checklist_estado),
-        tarea_r1pti1 = COALESCE($23, tarea_r1pti1, CASE WHEN $1 = 'preventivo' THEN 2 ELSE NULL END),
+        tarea_r1pti1 = COALESCE($23, tarea_r1pti1, CASE WHEN $1::text = 'preventivo' THEN 2 ELSE NULL END),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $21
       RETURNING *;
