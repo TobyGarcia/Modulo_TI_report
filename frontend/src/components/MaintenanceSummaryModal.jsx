@@ -87,7 +87,7 @@ export default function MaintenanceSummaryModal({
     setIsEditing(false);
     setError('');
     setForm({
-      tipo_mantenimiento: maintenance.tipo_mantenimiento || 'preventivo',
+      tipo_mantenimiento: String(maintenance.tipo_mantenimiento || 'preventivo').trim().toLowerCase(),
       fecha_realizado: formatDateInput(maintenance.fecha_realizado),
       turno: maintenance.turno || 'Matutino',
       empleado_responsable: maintenance.empleado_responsable || equipment?.personal_asignado || '',
