@@ -7,6 +7,7 @@ import {
   ClipboardList,
   Clock,
   Download,
+  Eye,
   FileCheck,
   FileText,
   Plus,
@@ -24,6 +25,7 @@ import {
 } from '../utils/pdfGenerator';
 import { openPdfInBrowser } from '../utils/pdfPreview';
 import MaintenanceReportModal from './MaintenanceReportModal';
+import MaintenanceSummaryModal from './MaintenanceSummaryModal';
 import ScheduleMaintenanceModal from './ScheduleMaintenanceModal';
 import CalendarView from './CalendarView';
 import ProgramaAnualView from './ProgramaAnualView';
@@ -73,6 +75,7 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [selectedEquipment, setSelectedEquipment] = useState(null);
   const [selectedMaintenance, setSelectedMaintenance] = useState(null);
+  const [summaryMaintenance, setSummaryMaintenance] = useState(null);
   const [existingScheduleToEdit, setExistingScheduleToEdit] = useState(null);
   const [programaRefreshKey, setProgramaRefreshKey] = useState(0);
 
@@ -290,6 +293,23 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
     } catch (err) {
       dialog.alert(err.message, { variant: 'danger' });
     }
+  };
+
+  // Editar reporte existente desde Bitácora Mensual (sin re-descontar stock ni duplicar agenda)
+  const handleSaveSummaryEdit = async (updatedPayload) => {
+    const res = await fetch(`/api/mantenimientos/${updatedPayload.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(updatedPayload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el reporte');
+    setSummaryMaintenance(prev => prev ? { ...prev, ...data } : data);
+    fetchMantenimientos();
+    setProgramaRefreshKey((k) => k + 1);
   };
 
   // Abrir modal de reporte para un mantenimiento programado existente
@@ -988,7 +1008,11 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                   </p>
                 ) : (
                   preventivosMes.map(m => (
-                    <article key={m.id} className="space-y-2 px-4 py-3.5 text-xs transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                    <article
+                      key={m.id}
+                      onClick={() => setSummaryMaintenance(m)}
+                      className="cursor-pointer space-y-2 px-4 py-3.5 text-xs transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm font-semibold text-stone-950 dark:text-white">
                           {m.hostname || 'Equipo'}
@@ -1008,14 +1032,24 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                       )}
                       <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-stone-500 dark:text-neutral-400">
                         <span>Técnico: {m.tecnico_nombre || 'Sin registrar'}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadReportPDF(m)}
-                          className="inline-flex cursor-pointer items-center gap-1 font-semibold text-stone-800 transition-colors hover:text-amber-700 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
-                        >
-                          <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>PDF R2PTI1</span>
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setSummaryMaintenance(m); }}
+                            className="inline-flex cursor-pointer items-center gap-1 font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-300 dark:hover:text-white"
+                          >
+                            <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Ver resumen</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleDownloadReportPDF(m); }}
+                            className="inline-flex cursor-pointer items-center gap-1 font-semibold text-stone-800 transition-colors hover:text-amber-700 dark:text-[#FEC926] dark:hover:text-[#ffd95c]"
+                          >
+                            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>PDF R2PTI1</span>
+                          </button>
+                        </div>
                       </div>
                     </article>
                   ))
@@ -1042,7 +1076,11 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                   </p>
                 ) : (
                   correctivosMes.map(m => (
-                    <article key={m.id} className="space-y-2 px-4 py-3.5 text-xs transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                    <article
+                      key={m.id}
+                      onClick={() => setSummaryMaintenance(m)}
+                      className="cursor-pointer space-y-2 px-4 py-3.5 text-xs transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono text-sm font-semibold text-stone-950 dark:text-white">
                           {m.hostname || 'Equipo'}
@@ -1062,14 +1100,24 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                       )}
                       <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-stone-500 dark:text-neutral-400">
                         <span>Técnico: {m.tecnico_nombre || 'Sin registrar'}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadReportPDF(m)}
-                          className="inline-flex cursor-pointer items-center gap-1 font-semibold text-red-600 transition-colors hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-                        >
-                          <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                          <span>PDF R2PTI1</span>
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setSummaryMaintenance(m); }}
+                            className="inline-flex cursor-pointer items-center gap-1 font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-300 dark:hover:text-white"
+                          >
+                            <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>Ver resumen</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleDownloadReportPDF(m); }}
+                            className="inline-flex cursor-pointer items-center gap-1 font-semibold text-red-600 transition-colors hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                          >
+                            <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <span>PDF R2PTI1</span>
+                          </button>
+                        </div>
                       </div>
                     </article>
                   ))
@@ -1090,7 +1138,11 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
               </div>
               <div className="divide-y divide-stone-200 dark:divide-neutral-800">
                 {otrosMes.map(m => (
-                  <article key={m.id} className="space-y-1.5 px-4 py-3.5 text-xs">
+                  <article
+                    key={m.id}
+                    onClick={() => setSummaryMaintenance(m)}
+                    className="cursor-pointer space-y-1.5 px-4 py-3.5 text-xs transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]"
+                  >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-stone-950 dark:text-white">
                         <span className="font-mono">{m.hostname || 'Equipo'}</span> · {m.tipo_mantenimiento || 'Sin tipo'}
@@ -1102,14 +1154,24 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
                     <p className="text-stone-700 dark:text-neutral-300">{m.trabajo_realizado || 'Mantenimiento realizado'}</p>
                     <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500 dark:text-neutral-400">
                       <span>Técnico: {m.tecnico_nombre || 'Sin registrar'}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadReportPDF(m)}
-                        className="inline-flex cursor-pointer items-center gap-1 font-semibold text-stone-800 hover:underline dark:text-[#FEC926]"
-                      >
-                        <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                        <span>PDF R2PTI1</span>
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setSummaryMaintenance(m); }}
+                          className="inline-flex cursor-pointer items-center gap-1 font-medium text-stone-600 transition-colors hover:text-stone-950 dark:text-neutral-300 dark:hover:text-white"
+                        >
+                          <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>Ver resumen</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleDownloadReportPDF(m); }}
+                          className="inline-flex cursor-pointer items-center gap-1 font-semibold text-stone-800 hover:underline dark:text-[#FEC926]"
+                        >
+                          <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          <span>PDF R2PTI1</span>
+                        </button>
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -1318,6 +1380,17 @@ export default function BitacoraView({ token, currentUser, bitacoraOnly = false 
         equiposList={equipos}
         currentUser={currentUser}
         existingMaintenance={selectedMaintenance}
+      />
+
+      {/* Modal de Resumen y Edición de Reporte R2PTI1 */}
+      <MaintenanceSummaryModal
+        isOpen={Boolean(summaryMaintenance)}
+        onClose={() => setSummaryMaintenance(null)}
+        maintenance={summaryMaintenance}
+        equipment={summaryMaintenance ? equipos.find(e => e.id === summaryMaintenance.equipo_id) : null}
+        canEdit={['admin', 'supervisor', 'tecnico'].includes(currentUser?.role)}
+        onDownloadPdf={handleDownloadReportPDF}
+        onSaveEdit={handleSaveSummaryEdit}
       />
     </div>
   );
