@@ -1132,7 +1132,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
         firma_responsable = $19,
         firma_tecnico = $20,
         checklist_estado = COALESCE($22::jsonb, checklist_estado),
-        tarea_r1pti1 = COALESCE($23, tarea_r1pti1, CASE WHEN $1::text = 'preventivo' THEN 2 ELSE NULL END),
+        tarea_r1pti1 = COALESCE($23, tarea_r1pti1, $24::integer),
         updated_at = CURRENT_TIMESTAMP
       WHERE id = $21
       RETURNING *;
@@ -1161,7 +1161,8 @@ router.put('/:id', authenticateToken, authorizeRoles('admin', 'supervisor', 'tec
       firma_tecnico,
       parseInt(id, 10),
       req.body.checklist_estado == null ? null : JSON.stringify(req.body.checklist_estado),
-      parseTareaR1PTI1(req.body.tarea_r1pti1, null)
+      parseTareaR1PTI1(req.body.tarea_r1pti1, null),
+      tipo_mantenimiento === 'preventivo' ? 2 : null
     ];
 
     const result = await client.query(query, values);
