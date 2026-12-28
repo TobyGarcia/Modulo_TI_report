@@ -34,6 +34,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import ItzLogo from './ui/ItzLogo';
+import { formatInventoryNumber } from '../utils/inventoryNumber';
 import ScheduleMaintenanceModal from './ScheduleMaintenanceModal';
 import MaintenanceReportModal from './MaintenanceReportModal';
 import AssignmentModal from './AssignmentModal';
@@ -484,6 +485,9 @@ export default function ScanResultView({
                   <Hash className="h-3.5 w-3.5 text-stone-400" strokeWidth={1.75} aria-hidden="true" />
                   <span>{equipo.serial || 'Sin serie'}</span>
                 </span>
+                {equipo.numero_inventario && (
+                  <span className="font-mono font-semibold text-stone-800 dark:text-neutral-200">{formatInventoryNumber(equipo.numero_inventario)}</span>
+                )}
                 <span
                   className={`inline-flex items-center gap-1.5 font-medium ${
                     isBaja

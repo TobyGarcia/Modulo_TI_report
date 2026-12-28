@@ -8,6 +8,7 @@ import {
   getQrGradientId,
   getQrForegroundFill,
 } from '../utils/qrBrand';
+import { formatInventoryNumber } from '../utils/inventoryNumber';
 
 import logoAGR from '../assets/logotiposQR/AGR.png';
 import logoAQR from '../assets/logotiposQR/AQR.png';
@@ -136,6 +137,13 @@ export default function LabelPrintView({ selectedEquipments, networkIp, onBack }
                     }}
                   />
                 </div>
+
+                {/* Número de inventario legible, para dictarlo o anotarlo */}
+                {equipo.numero_inventario && (
+                  <div className="mt-2 text-sm font-mono font-black tracking-wider text-black dark:text-black">
+                    {formatInventoryNumber(equipo.numero_inventario)}
+                  </div>
+                )}
 
                 {/* Hostname visible como identificador principal del QR */}
                 <div className="mt-2 max-w-full break-all px-2.5 py-0.5 rounded-lg text-[11px] font-mono font-extrabold text-black dark:text-black tracking-wide text-center">
