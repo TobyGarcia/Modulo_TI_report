@@ -11,6 +11,7 @@ import {
   Eye,
   FileJson,
   FileSpreadsheet,
+  FileText,
   Filter,
   Laptop,
   Layers,
@@ -33,7 +34,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react';
 import Pagination from './Pagination';
 import BajaModal from './BajaModal';
-import { generarFormatoBajaPDF } from '../utils/pdfGenerator';
+import { generarFormatoBajaPDF, generarReportePDF } from '../utils/pdfGenerator';
 import Modal, { MODAL_BTN_PRIMARY, MODAL_BTN_SECONDARY, MODAL_PANEL, MODAL_SECTION_TITLE, ModalFooter, ModalHeader } from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
 
@@ -110,6 +111,8 @@ export default function EquipmentList({
   const detailRequest = useRef(0);
   const [showBitlockerKey, setShowBitlockerKey] = useState(false);
   const [bajaModalEquipo, setBajaModalEquipo] = useState(null);
+  const [maintHistoryModal, setMaintHistoryModal] = useState(null);
+  const maintHistoryRequest = useRef(0);
   const [statusFilter, setStatusFilter] = useState('activos'); // 'activos' | 'bajas'
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 20;
@@ -386,6 +389,28 @@ export default function EquipmentList({
       if (requestId === detailRequest.current) setDetail({ loading: false, equipment: { ...data, auditorias: auditData.auditorias || [] }, error: '' });
     } catch (err) {
       if (requestId === detailRequest.current) setDetail({ loading: false, equipment: null, error: err.message });
+    }
+  };
+
+  const openMaintenanceHistory = async (equipment) => {
+    const requestId = ++maintHistoryRequest.current;
+    setMaintHistoryModal({ loading: true, equipment, records: [], error: '' });
+    try {
+      const res = await fetch(`/api/mantenimientos/equipo/${equipment.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json().catch(() => []);
+      if (!res.ok) throw new Error(data?.error || 'No fue posible consultar el historial de mantenimientos.');
+      const completed = (Array.isArray(data) ? data : []).filter(
+        (m) => String(m.estado || '').toLowerCase() === 'completado'
+      );
+      if (requestId === maintHistoryRequest.current) {
+        setMaintHistoryModal({ loading: false, equipment, records: completed, error: '' });
+      }
+    } catch (err) {
+      if (requestId === maintHistoryRequest.current) {
+        setMaintHistoryModal({ loading: false, equipment, records: [], error: err.message });
+      }
     }
   };
 
@@ -1083,6 +1108,15 @@ export default function EquipmentList({
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
+                          onClick={() => openMaintenanceHistory(eq)}
+                          className={iconActionBtnClass}
+                          title="Historial de mantenimientos (R2PTI1)"
+                          aria-label="Historial de mantenimientos"
+                        >
+                          <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleOpenQrModal(eq)}
                           className={`${iconActionBtnClass} ${!qrValid ? 'opacity-40' : ''}`}
                           title={qrValid ? 'Ver código QR' : validateQrEligibility(eq).reason}
@@ -1245,6 +1279,16 @@ export default function EquipmentList({
 
                             <button
                               type="button"
+                              onClick={() => openMaintenanceHistory(eq)}
+                              className={iconActionBtnClass}
+                              title="Historial de reportes de mantenimiento (R2PTI1)"
+                              aria-label={`Historial de mantenimientos de ${eq.hostname || eq.serial || 'equipo'}`}
+                            >
+                              <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => openDetail(eq)}
                               className={iconActionBtnClass}
                               title="Ver información del equipo"
@@ -1402,6 +1446,96 @@ export default function EquipmentList({
           fetchEquipments(search, statusFilter);
         }}
       />
+
+      {/* Modal de Historial de Reportes de Mantenimiento (R2PTI1) */}
+      {maintHistoryModal && (
+        <Modal
+          isOpen={Boolean(maintHistoryModal)}
+          onClose={() => { maintHistoryRequest.current++; setMaintHistoryModal(null); }}
+          titleId="equipment-maint-history-title"
+          className={`${MODAL_PANEL} max-w-2xl`}
+        >
+          <ModalHeader
+            title="Historial de reportes de mantenimiento"
+            titleId="equipment-maint-history-title"
+            subtitle={
+              maintHistoryModal.equipment
+                ? `${maintHistoryModal.equipment.hostname || 'Sin hostname'} · S/N: ${maintHistoryModal.equipment.serial || 'N/A'}`
+                : undefined
+            }
+            subtitleMono
+            icon={FileText}
+            onClose={() => { maintHistoryRequest.current++; setMaintHistoryModal(null); }}
+          />
+
+          <div className="flex-1 overflow-y-auto p-5 sm:p-6">
+            {maintHistoryModal.loading && (
+              <p role="status" className="text-sm text-stone-500 dark:text-neutral-400">
+                Consultando historial de mantenimientos…
+              </p>
+            )}
+            {maintHistoryModal.error && (
+              <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300">
+                {maintHistoryModal.error}
+              </p>
+            )}
+            {!maintHistoryModal.loading && !maintHistoryModal.error && maintHistoryModal.records.length === 0 && (
+              <p className="py-8 text-center text-sm text-stone-500 dark:text-neutral-400">
+                Este equipo aún no tiene reportes de mantenimiento finalizados.
+              </p>
+            )}
+            {!maintHistoryModal.loading && !maintHistoryModal.error && maintHistoryModal.records.length > 0 && (
+              <div className="divide-y divide-stone-200 border-y border-stone-200 dark:divide-neutral-800 dark:border-neutral-800">
+                {maintHistoryModal.records.map((m) => {
+                  const rawDate = String(m.fecha_realizado || m.fecha_programada || '').replace(' ', 'T').split('T')[0];
+                  const dateParts = rawDate.split('-');
+                  const formattedDate = dateParts.length === 3 && dateParts[0].length === 4
+                    ? `${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`
+                    : (rawDate || 'N/A');
+                  const tipo = String(m.tipo_mantenimiento || 'preventivo').toUpperCase();
+                  return (
+                    <div key={m.id} className="flex items-center justify-between gap-4 py-3.5 text-xs">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-semibold text-stone-950 dark:text-white">
+                            R2PTI1 · {tipo}
+                          </span>
+                          <span className="font-mono text-[11px] text-stone-500 dark:text-neutral-400">
+                            {formattedDate}
+                          </span>
+                        </div>
+                        {m.tecnico_nombre && (
+                          <p className="text-[11px] text-stone-500 dark:text-neutral-400">
+                            Técnico: {m.tecnico_nombre}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => generarReportePDF(m, maintHistoryModal.equipment)}
+                        className={`${MODAL_BTN_SECONDARY} shrink-0`}
+                      >
+                        <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                        <span>Ver PDF</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <ModalFooter>
+            <button
+              type="button"
+              onClick={() => { maintHistoryRequest.current++; setMaintHistoryModal(null); }}
+              className={MODAL_BTN_SECONDARY}
+            >
+              Cerrar
+            </button>
+          </ModalFooter>
+        </Modal>
+      )}
     </div>
   );
 }
