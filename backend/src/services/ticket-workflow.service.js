@@ -445,6 +445,7 @@ async function rate(user, id, rating, comment, dbPool = pool) {
       SET calificacion_servicio=$2,comentarios_cierre=$3,fecha_calificacion=now(),calificacion_pendiente=false,
           cierre_snapshot = CASE WHEN cierre_snapshot IS NULL THEN cierre_snapshot ELSE jsonb_set(jsonb_set(cierre_snapshot, '{calificacion_servicio}', to_jsonb($2::int), true), '{comentarios_cierre}', to_jsonb($3::text), true) END
       WHERE id=$1`, [id, rating, comments]);
+    await db.query("SET LOCAL app.allow_pdf_replace = 'true'");
     await db.query('DELETE FROM reportes_tickets WHERE ticket_id=$1', [id]);
     await event(db, id, user, 'encuesta_respondida', { calificacion: rating }); return { ok: true };
   });
