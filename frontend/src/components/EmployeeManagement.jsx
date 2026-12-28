@@ -10,6 +10,7 @@ import {
   Plus,
   Search,
   Shield,
+  Star,
   Trash2,
   Upload,
   User,
@@ -69,6 +70,7 @@ export default function EmployeeManagement({ token, currentUser }) {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 20;
 
+  const [newEmailInput, setNewEmailInput] = useState('');
   const [formData, setFormData] = useState({
     nombre: '',
     area: 'General',
@@ -77,6 +79,7 @@ export default function EmployeeManagement({ token, currentUser }) {
     no_empleado: '',
     puesto: '',
     email: '',
+    correos: [],
     role: 'cliente',
     username: '',
     password: ''
@@ -165,6 +168,7 @@ export default function EmployeeManagement({ token, currentUser }) {
 
   const handleOpenAddModal = () => {
     setEditingEmployee(null);
+    setNewEmailInput('');
     setFormData({
       nombre: '',
       area: 'General',
@@ -173,6 +177,7 @@ export default function EmployeeManagement({ token, currentUser }) {
       no_empleado: '',
       puesto: '',
       email: '',
+      correos: [],
       role: 'cliente',
       username: '',
       password: ''
@@ -183,6 +188,11 @@ export default function EmployeeManagement({ token, currentUser }) {
 
   const handleOpenEditModal = (emp) => {
     setEditingEmployee(emp);
+    setNewEmailInput('');
+    const principalLower = String(emp.email || '').trim().toLowerCase();
+    const extraCorreos = Array.isArray(emp.correos)
+      ? emp.correos.filter((c) => !c.es_principal && String(c.email || '').trim().toLowerCase() !== principalLower)
+      : [];
     setFormData({
       nombre: emp.nombre || '',
       area: emp.area || 'General',
@@ -191,12 +201,55 @@ export default function EmployeeManagement({ token, currentUser }) {
       no_empleado: emp.no_empleado || '',
       puesto: emp.puesto || '',
       email: emp.email || '',
+      correos: extraCorreos,
       role: emp.role || 'cliente',
       username: emp.username || '',
       password: ''
     });
     setError(null);
     setIsModalOpen(true);
+  };
+
+  const handleAddExtraEmail = () => {
+    const cleaned = newEmailInput.trim().toLowerCase();
+    if (!cleaned) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+      setError('El formato del correo adicional no es válido.');
+      return;
+    }
+    const principalLower = String(formData.email || '').trim().toLowerCase();
+    if (cleaned === principalLower || formData.correos.some((c) => c.email.toLowerCase() === cleaned)) {
+      setError('Ese correo ya está en la lista de este empleado.');
+      return;
+    }
+    setError(null);
+    if (!principalLower) {
+      setFormData((prev) => ({ ...prev, email: cleaned }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        correos: [...prev.correos, { email: cleaned, tipo: 'alias', es_principal: false, origen: 'manual' }]
+      }));
+    }
+    setNewEmailInput('');
+  };
+
+  const handleRemoveExtraEmail = (emailToRemove) => {
+    setFormData((prev) => ({
+      ...prev,
+      correos: prev.correos.filter((c) => c.email !== emailToRemove)
+    }));
+  };
+
+  const handleMakePrincipalEmail = (targetEmail) => {
+    setFormData((prev) => {
+      const oldPrincipal = String(prev.email || '').trim().toLowerCase();
+      const nextExtras = prev.correos.filter((c) => c.email !== targetEmail);
+      if (oldPrincipal && oldPrincipal !== targetEmail) {
+        nextExtras.unshift({ email: oldPrincipal, tipo: 'alias', es_principal: false, origen: 'manual' });
+      }
+      return { ...prev, email: targetEmail, correos: nextExtras };
+    });
   };
 
   const handleSaveEmployee = async (e) => {
@@ -425,6 +478,14 @@ export default function EmployeeManagement({ token, currentUser }) {
                           <span className={`truncate font-mono ${emp.email ? 'text-stone-700 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}>
                             {emp.email || 'Sin correo M365'}
                           </span>
+                          {Array.isArray(emp.correos) && emp.correos.length > 1 && (
+                            <span
+                              title={emp.correos.map((c) => c.email).join('\n')}
+                              className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:bg-[#FEC926]/15 dark:text-[#FEC926]"
+                            >
+                              +{emp.correos.length - 1}
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -546,11 +607,19 @@ export default function EmployeeManagement({ token, currentUser }) {
                           <div className="mt-0.5 flex items-center gap-1.5 text-xs">
                             <Mail className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
                             <span
-                              title={emp.email || undefined}
-                              className={`max-w-[260px] truncate font-mono text-[11px] ${emp.email ? 'text-stone-600 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}
+                              title={Array.isArray(emp.correos) && emp.correos.length > 1 ? emp.correos.map((c) => c.email).join('\n') : (emp.email || undefined)}
+                              className={`max-w-[230px] truncate font-mono text-[11px] ${emp.email ? 'text-stone-600 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}
                             >
                               {emp.email || 'Sin correo M365'}
                             </span>
+                            {Array.isArray(emp.correos) && emp.correos.length > 1 && (
+                              <span
+                                title={emp.correos.map((c) => c.email).join('\n')}
+                                className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-800 dark:bg-[#FEC926]/15 dark:text-[#FEC926]"
+                              >
+                                +{emp.correos.length - 1}
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-top">
@@ -685,7 +754,7 @@ export default function EmployeeManagement({ token, currentUser }) {
 
               <div>
                 <label className={MODAL_LABEL}>
-                  Correo electrónico (Microsoft Entra ID / Corporativo){formData.role !== 'cliente' ? ' *' : ''}
+                  Correo principal (Microsoft Entra ID / Notificaciones){formData.role !== 'cliente' ? ' *' : ''}
                 </label>
                 <input
                   type="email"
@@ -695,6 +764,75 @@ export default function EmployeeManagement({ token, currentUser }) {
                   placeholder="Ej. cmartinez@itzamna.mx"
                   className={`${MODAL_FIELD} font-mono text-xs`}
                 />
+              </div>
+
+              <div className="space-y-2 rounded-lg border border-stone-200 bg-stone-50/70 p-3 dark:border-neutral-800 dark:bg-white/[0.02]">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-neutral-400">
+                    Correos adicionales ({formData.correos.length})
+                  </span>
+                </div>
+
+                {formData.correos.length > 0 && (
+                  <div className="divide-y divide-stone-200/80 rounded-md border border-stone-200 bg-white dark:divide-neutral-800 dark:border-neutral-800 dark:bg-[#141416]">
+                    {formData.correos.map((c) => (
+                      <div key={c.email} className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span className="truncate font-mono text-[11px] text-stone-800 dark:text-neutral-200">
+                            {c.email}
+                          </span>
+                          <span className="shrink-0 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-neutral-800 dark:text-neutral-400">
+                            {c.origen === 'entra' ? 'Entra' : c.origen === 'migracion' ? 'Migrado' : 'Manual'}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleMakePrincipalEmail(c.email)}
+                            title="Convertir en correo principal"
+                            aria-label={`Hacer principal ${c.email}`}
+                            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-stone-400 transition-colors hover:bg-amber-50 hover:text-amber-600 dark:text-neutral-500 dark:hover:bg-[#FEC926]/10 dark:hover:text-[#FEC926]"
+                          >
+                            <Star className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExtraEmail(c.email)}
+                            title="Quitar correo"
+                            aria-label={`Quitar ${c.email}`}
+                            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-stone-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:text-neutral-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          >
+                            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <input
+                    type="email"
+                    value={newEmailInput}
+                    onChange={(e) => setNewEmailInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddExtraEmail();
+                      }
+                    }}
+                    placeholder="Agregar otro correo (ej. usuario@mcclick.com.mx)"
+                    className={`${MODAL_FIELD} flex-1 font-mono text-xs`}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddExtraEmail}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]"
+                  >
+                    <Plus className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>Agregar</span>
+                  </button>
+                </div>
               </div>
 
               <div>

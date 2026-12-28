@@ -22,10 +22,39 @@ function createBadRequestError(message) {
   return Object.assign(new Error(message), { status: 400 });
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+async function hasEmployeeEmailsTable(dbClient) {
+  const res = await dbClient.query("SELECT to_regclass('public.empleados_correos') AS tbl");
+  return Boolean(res.rows[0]?.tbl);
+}
+
+function normalizeExtraEmailsInput(rawList, primaryNormalized) {
+  if (!Array.isArray(rawList)) return [];
+  const seen = new Set(primaryNormalized ? [primaryNormalized] : []);
+  const items = [];
+  for (const entry of rawList) {
+    const rawEmail = typeof entry === 'string' ? entry : entry?.email;
+    const cleaned = rawEmail ? String(rawEmail).trim().toLowerCase() : '';
+    if (!cleaned) continue;
+    if (!EMAIL_RE.test(cleaned)) {
+      throw createBadRequestError(`El formato del correo "${cleaned}" no es válido`);
+    }
+    if (seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    items.push({
+      email: cleaned,
+      tipo: typeof entry === 'object' && entry?.tipo ? String(entry.tipo).slice(0, 30) : 'alias',
+      origen: typeof entry === 'object' && entry?.origen ? String(entry.origen).slice(0, 30) : 'manual'
+    });
+  }
+  return items;
+}
+
 async function validateEmployeeEmail(dbClient, email, excludeEmployeeId = null) {
   const normalized = email ? String(email).trim().toLowerCase() : '';
   if (!normalized) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+  if (!EMAIL_RE.test(normalized)) {
     throw createBadRequestError('El formato del correo electrónico no es válido');
   }
   const dup = await dbClient.query(
@@ -40,6 +69,79 @@ async function validateEmployeeEmail(dbClient, email, excludeEmployeeId = null) 
     throw createBadRequestError('Ya existe otro empleado activo registrado con ese correo electrónico');
   }
   return normalized;
+}
+
+async function syncEmployeeEmailsList(dbClient, employeeId, primaryEmail, extraEmails = []) {
+  if (!(await hasEmployeeEmailsTable(dbClient))) return [];
+
+  const desired = [];
+  if (primaryEmail) {
+    desired.push({ email: primaryEmail, tipo: 'principal', es_principal: true, origen: 'manual' });
+  }
+  for (const item of extraEmails) {
+    desired.push({ email: item.email, tipo: item.tipo || 'alias', es_principal: false, origen: item.origen || 'manual' });
+  }
+
+  const allEmails = desired.map((d) => d.email);
+  if (allEmails.length > 0) {
+    const conflict = await dbClient.query(
+      `SELECT ec.email, e.nombre
+       FROM empleados_correos ec
+       JOIN empleados e ON e.id = ec.empleado_id
+       WHERE LOWER(TRIM(ec.email)) = ANY($1::text[])
+         AND ec.empleado_id <> $2
+       LIMIT 1`,
+      [allEmails, employeeId]
+    );
+    if (conflict.rows.length) {
+      throw createBadRequestError(`El correo "${conflict.rows[0].email}" ya está vinculado a ${conflict.rows[0].nombre}`);
+    }
+  }
+
+  const existingRes = await dbClient.query(
+    'SELECT id, LOWER(TRIM(email)) AS email, origen FROM empleados_correos WHERE empleado_id = $1',
+    [employeeId]
+  );
+  const existingByEmail = new Map(existingRes.rows.map((r) => [r.email, r]));
+  const desiredSet = new Set(allEmails);
+
+  for (const row of existingRes.rows) {
+    if (!desiredSet.has(row.email)) {
+      await dbClient.query('DELETE FROM empleados_correos WHERE id = $1', [row.id]);
+    }
+  }
+
+  // Clear principal flag first to satisfy ux_empleados_correos_principal when swapping
+  await dbClient.query('UPDATE empleados_correos SET es_principal = FALSE WHERE empleado_id = $1 AND es_principal = TRUE', [employeeId]);
+
+  for (const item of desired) {
+    const existing = existingByEmail.get(item.email);
+    if (existing) {
+      await dbClient.query(
+        `UPDATE empleados_correos
+         SET es_principal = $1,
+             tipo = CASE WHEN $1 THEN 'principal' ELSE COALESCE(NULLIF(tipo, 'principal'), 'alias') END,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE id = $2`,
+        [item.es_principal, existing.id]
+      );
+    } else {
+      await dbClient.query(
+        `INSERT INTO empleados_correos (empleado_id, email, tipo, es_principal, origen)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [employeeId, item.email, item.tipo, item.es_principal, item.origen]
+      );
+    }
+  }
+
+  const finalRes = await dbClient.query(
+    `SELECT id, email, tipo, es_principal, origen
+     FROM empleados_correos
+     WHERE empleado_id = $1
+     ORDER BY es_principal DESC, id ASC`,
+    [employeeId]
+  );
+  return finalRes.rows;
 }
 
 async function getProtectedEmployeeReason(dbClient, employeeId, currentUser) {
@@ -206,8 +308,22 @@ const compatibleDirectoryName = (left, right) => {
 router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnico'), async (req, res) => {
   try {
     const { q } = req.query;
+    const hasCorreos = await hasEmployeeEmailsTable(pool);
+    const correosSelect = hasCorreos
+      ? `, COALESCE((
+          SELECT json_agg(json_build_object(
+            'id', ec.id,
+            'email', ec.email,
+            'tipo', ec.tipo,
+            'es_principal', ec.es_principal,
+            'origen', ec.origen
+          ) ORDER BY ec.es_principal DESC, ec.id ASC)
+          FROM empleados_correos ec
+          WHERE ec.empleado_id = e.id
+        ), '[]'::json) AS correos`
+      : `, '[]'::json AS correos`;
     let query = `
-      SELECT e.*, account.username, (account.id IS NOT NULL) AS tiene_acceso
+      SELECT e.*, account.username, (account.id IS NOT NULL) AS tiene_acceso${correosSelect}
       FROM empleados e
       -- Un empleado puede conservar cuentas históricas mientras se corrige el
       -- padrón. Elegimos una sola cuenta representativa para que el catálogo
@@ -225,11 +341,15 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
     let params = [];
 
     if (q) {
+      const emailSearch = hasCorreos
+        ? `OR e.email ILIKE $1 OR EXISTS (SELECT 1 FROM empleados_correos ec WHERE ec.empleado_id = e.id AND ec.email ILIKE $1)`
+        : `OR e.email ILIKE $1`;
       query += ` AND (
         e.nombre ILIKE $1 OR
         e.area ILIKE $1 OR
         e.empresa ILIKE $1 OR
         e.no_empleado ILIKE $1
+        ${emailSearch}
       )`;
       params.push(`%${q}%`);
     }
@@ -716,7 +836,7 @@ router.get('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
 // Crear nuevo empleado ("Nuevo Personal de Ingreso") (Protegido)
 router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
-    const { nombre, area, empresa, no_empleado, puesto, email, role, username, password, base_id } = req.body;
+    const { nombre, area, empresa, no_empleado, puesto, email, correos, role, username, password, base_id } = req.body;
 
     if (!nombre || !nombre.trim()) {
       return res.status(400).json({ error: 'El nombre del empleado es obligatorio' });
@@ -732,6 +852,7 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
     }
 
     const normalizedEmail = await validateEmployeeEmail(pool, email);
+    const extraEmails = normalizeExtraEmailsInput(correos, normalizedEmail);
     const empresaNombre = await getCompanyForEmployee(empresa);
     const query = `
       INSERT INTO empleados (nombre, area, empresa, no_empleado, puesto, email, role, estado, base_id)
@@ -753,9 +874,10 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
     try {
       await client.query('BEGIN');
       const result = await client.query(query, values);
+      const savedCorreos = await syncEmployeeEmailsList(client, result.rows[0].id, normalizedEmail, extraEmails);
       await syncAccessAccount(client, result.rows[0], { username, password, role });
       await client.query('COMMIT');
-      res.status(201).json(result.rows[0]);
+      res.status(201).json({ ...result.rows[0], correos: savedCorreos });
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -772,12 +894,13 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
     const { id } = req.params;
     const protectedReason = await getProtectedEmployeeReason(pool, id, req.user);
     if (protectedReason) return res.status(403).json({ error: protectedReason });
-    const { nombre, area, empresa, no_empleado, puesto, email, estado, role, username, password, base_id } = req.body;
+    const { nombre, area, empresa, no_empleado, puesto, email, correos, estado, role, username, password, base_id } = req.body;
     if (!nombre || !nombre.trim()) {
       return res.status(400).json({ error: 'El nombre del empleado es obligatorio' });
     }
 
     const normalizedEmail = await validateEmployeeEmail(pool, email, id);
+    const extraEmails = normalizeExtraEmailsInput(correos, normalizedEmail);
     const empresaNombre = await getCompanyForEmployee(empresa);
     const query = `
       UPDATE empleados SET
@@ -800,10 +923,16 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
 
     const client = await pool.connect();
     let result;
+    let savedCorreos = [];
     try {
       await client.query('BEGIN');
       result = await client.query(query, values);
-      if (result.rows.length) await syncAccessAccount(client, result.rows[0], { username, password, role: result.rows[0].role });
+      if (result.rows.length) {
+        if (Array.isArray(correos) || normalizedEmail) {
+          savedCorreos = await syncEmployeeEmailsList(client, id, normalizedEmail, extraEmails);
+        }
+        await syncAccessAccount(client, result.rows[0], { username, password, role: result.rows[0].role });
+      }
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -825,7 +954,7 @@ router.put('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
       );
     }
 
-    res.json(result.rows[0]);
+    res.json({ ...result.rows[0], correos: savedCorreos });
   } catch (err) {
     console.error('Error al actualizar empleado:', err);
     res.status(err.status || 500).json({ error: err.status ? err.message : 'Error al actualizar información del empleado' });
