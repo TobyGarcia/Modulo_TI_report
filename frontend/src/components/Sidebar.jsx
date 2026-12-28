@@ -15,6 +15,8 @@ import {
   Sun,
   Moon,
   Calendar,
+  ExternalLink,
+  Tv,
 } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme.jsx';
 import ItzLogo from './ui/ItzLogo';
@@ -51,6 +53,7 @@ export default function Sidebar({
   const menuItems = [
     { id: 'inicio', label: 'Inicio', icon: LayoutDashboard },
     { id: 'tickets', label: 'Tickets Mesa de Ayuda', icon: Ticket },
+    { id: 'comanda', label: 'Comanda', icon: Tv, href: '/comanda' },
     { id: 'inventory', label: 'Inventario Equipos', icon: Monitor },
     { id: 'insumos', label: 'Insumos & Consumos', icon: Package, badge: 'BETA' },
     { id: 'catalogos', label: 'Catálogos', icon: FolderTree },
@@ -155,6 +158,31 @@ export default function Sidebar({
             {menuItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
+              // La comanda es una pantalla aparte (/comanda): se abre en otra pestaña.
+              if (item.href) {
+                return (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener"
+                    onClick={() => setIsMobileOpen(false)}
+                    title={showExpanded ? 'Abrir la comanda en otra pestaña' : item.label}
+                    aria-label={`${item.label} (se abre en otra pestaña)`}
+                    className={`group flex w-full items-center rounded-md text-[13px] font-medium text-neutral-400 outline-none transition-colors hover:bg-white/[0.06] hover:text-neutral-100 focus-visible:ring-2 focus-visible:ring-[#FEC926] ${
+                      showExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-0 py-2.5'
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-neutral-500 transition-colors group-hover:text-[#FEC926]" strokeWidth={1.75} aria-hidden="true" />
+                    {showExpanded && (
+                      <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                        <span className="truncate">{item.label}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0 text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                    )}
+                  </a>
+                );
+              }
               return (
                 <button
                   key={item.id}

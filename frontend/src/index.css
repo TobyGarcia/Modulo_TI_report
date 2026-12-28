@@ -1076,78 +1076,28 @@
   }
 }
 
-/* Parpadeo de atención para tickets en Comanda */
-@keyframes comandaPulseGreen {
-  0%, 100% {
-    box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.25);
-    filter: brightness(1);
-  }
-  50% {
-    box-shadow: inset 0 0 0 2px rgba(16, 185, 129, 0.85), 0 0 14px rgba(16, 185, 129, 0.25);
-    filter: brightness(1.1);
-  }
+/* Tickets sin asignar en Comanda: alternan blanco marfil y rojo */
+/* Color fijo cuando el parpadeo está apagado */
+.comanda-alerta {
+  background-color: var(--comanda-red);
+  color: var(--comanda-red-text);
 }
 
-@keyframes comandaPulseOrange {
-  0%, 100% {
-    box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.25);
-    filter: brightness(1);
-  }
-  50% {
-    box-shadow: inset 0 0 0 2px rgba(249, 115, 22, 0.85), 0 0 14px rgba(249, 115, 22, 0.28);
-    filter: brightness(1.12);
-  }
+.comanda-alerta *:not(.comanda-badge):not(.comanda-badge *) {
+  color: inherit !important;
 }
 
-@keyframes comandaPulseRed {
-  0%, 100% {
-    box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.35);
-    filter: brightness(1);
-  }
-  50% {
-    box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.95), 0 0 18px rgba(239, 68, 68, 0.38);
-    filter: brightness(1.18);
-  }
+.comanda-badge {
+  background-color: #ffffff;
+  color: #991b1b;
+  border: 1px solid #991b1b;
 }
 
-.comanda-blink-green {
-  animation: comandaPulseGreen 1.6s ease-in-out infinite;
-}
-
-.comanda-blink-orange-1 {
-  animation: comandaPulseOrange 1.8s ease-in-out infinite;
-}
-
-.comanda-blink-orange-2 {
-  animation: comandaPulseOrange 1.45s ease-in-out infinite;
-}
-
-.comanda-blink-orange-3 {
-  animation: comandaPulseOrange 1.2s ease-in-out infinite;
-}
-
-.comanda-blink-red-1 {
-  animation: comandaPulseRed 1.15s ease-in-out infinite;
-}
-
-.comanda-blink-red-2 {
-  animation: comandaPulseRed 0.95s ease-in-out infinite;
-}
-
-.comanda-blink-red-3 {
-  animation: comandaPulseRed 0.78s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .comanda-blink-green,
-  .comanda-blink-orange-1,
-  .comanda-blink-orange-2,
-  .comanda-blink-orange-3,
-  .comanda-blink-red-1,
-  .comanda-blink-red-2,
-  .comanda-blink-red-3 {
-    animation: none;
-  }
+/* Fase marfil: la alterna ComandaCanvasView; las de más de 2 horas, más rápido. */
+[data-fase='marfil'] .comanda-alerta-blink:not(.comanda-alerta-critica),
+[data-fase-critica='marfil'] .comanda-alerta-critica {
+  background-color: #fffff0;
+  color: #1c1917;
 }
 
 /* Diseño responsivo por contenedor para tablero tipo aeropuerto en ventanas reducidas */

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Building2,
+  ChevronRight,
   Download,
   Edit3,
   Laptop,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import Pagination from './Pagination';
 import EmployeeImportModal from './EmployeeImportModal';
+import EquipmentDetailModal from './EquipmentDetailModal';
 import useModalFocusReturn from '../hooks/useModalFocusReturn';
 import Modal, {
   MODAL_BTN_DARK,
@@ -86,6 +88,7 @@ export default function EmployeeManagement({ token, currentUser }) {
   });
 
   const [selectedEmployeeDetail, setSelectedEmployeeDetail] = useState(null);
+  const [selectedEquipmentId, setSelectedEquipmentId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
@@ -949,7 +952,13 @@ export default function EmployeeManagement({ token, currentUser }) {
             ) : (
               <div className="max-h-72 divide-y divide-stone-100 overflow-y-auto dark:divide-neutral-800/80">
                 {selectedEmployeeDetail.equipos_asignados.map(eq => (
-                  <div key={eq.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+                  <button
+                    key={eq.id}
+                    type="button"
+                    onClick={() => setSelectedEquipmentId(eq.id)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 px-1 py-2.5 text-left text-xs transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#FEC926] dark:hover:bg-white/[0.06]"
+                    title="Ver información del equipo"
+                  >
                     <div className="min-w-0">
                       <div className="truncate font-mono font-semibold text-stone-950 dark:text-white">
                         {eq.hostname || 'SIN HOSTNAME'}
@@ -958,10 +967,13 @@ export default function EmployeeManagement({ token, currentUser }) {
                         S/N: {eq.serial} ({eq.marca} {eq.modelo})
                       </div>
                     </div>
-                    <span className="shrink-0 font-medium text-emerald-700 dark:text-emerald-400">
-                      {eq.estado_nombre || 'Asignado'}
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                        {eq.estado_nombre || 'Asignado'}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             )}
@@ -973,6 +985,14 @@ export default function EmployeeManagement({ token, currentUser }) {
             </button>
           </ModalFooter>
         </Modal>
+      )}
+
+      {selectedEmployeeDetail && selectedEquipmentId && (
+        <EquipmentDetailModal
+          equipmentId={selectedEquipmentId}
+          token={token}
+          onClose={() => setSelectedEquipmentId(null)}
+        />
       )}
 
       <EmployeeImportModal

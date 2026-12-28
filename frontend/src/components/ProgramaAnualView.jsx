@@ -282,31 +282,39 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
             <span>Cargando programa anual {anio}…</span>
           </div>
         ) : (
-          <div className="overflow-x-auto no-scrollbar">
-            <table className="w-max min-w-full border-collapse text-xs">
+          /* El año completo se ajusta al ancho; en pantallas angostas se desplaza con barra visible. */
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1040px] table-fixed border-collapse text-xs">
+              <colgroup>
+                <col className="w-[44px]" />
+                <col className="w-[140px]" />
+                <col className="w-[80px]" />
+                <col className="w-[22px]" />
+                {summary.grid.flatMap((m) => m.semanas.map((w) => <col key={`col-${m.mes}-${w.semana}`} />))}
+              </colgroup>
               <thead>
                 <tr className="bg-[#111112] text-white">
                   <th
                     rowSpan={2}
-                    className="sticky left-0 z-20 w-[68px] min-w-[68px] border-b border-r border-neutral-800 bg-[#111112] px-2 py-2.5 text-center font-semibold"
+                    className="sticky left-0 z-20 border-b border-r border-neutral-800 bg-[#111112] px-1 py-2.5 text-center font-semibold"
                   >
                     Cód.
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-[68px] z-20 w-[220px] min-w-[220px] border-b border-r border-neutral-800 bg-[#111112] px-3 py-2.5 text-left font-semibold"
+                    className="sticky left-[44px] z-20 border-b border-r border-neutral-800 bg-[#111112] px-3 py-2.5 text-left font-semibold"
                   >
                     Máquina / Equipos / Instalaciones
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-[288px] z-20 w-[96px] min-w-[96px] border-b border-r border-neutral-800 bg-[#111112] px-2 py-2.5 text-center font-semibold"
+                    className="sticky left-[184px] z-20 border-b border-r border-neutral-800 bg-[#111112] px-1 py-2.5 text-center font-semibold"
                   >
                     Frec.
                   </th>
                   <th
                     rowSpan={2}
-                    className="sticky left-[384px] z-20 w-[42px] min-w-[42px] border-b border-r-2 border-[#FEC926] bg-[#111112] px-1 py-2.5 text-center font-semibold"
+                    className="sticky left-[264px] z-20 border-b border-r-2 border-[#FEC926] bg-[#111112] px-0 py-2.5 text-center font-semibold"
                   >
                     P/R
                   </th>
@@ -314,9 +322,11 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                     <th
                       key={m.mes}
                       colSpan={m.semanas.length}
-                      className="border-b border-r border-neutral-800 px-2 py-1.5 text-center text-[11px] font-semibold tracking-wider text-[#FEC926]"
+                      title={m.nombre}
+                      className="overflow-hidden border-b border-r border-neutral-800 px-0 py-1.5 text-center text-[11px] font-semibold text-[#FEC926]"
                     >
-                      {m.nombre}
+                      <span className="uppercase 2xl:hidden">{m.shortName}</span>
+                      <span className="hidden 2xl:inline">{m.nombre}</span>
                     </th>
                   ))}
                 </tr>
@@ -326,11 +336,11 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       <th
                         key={`${m.mes}-${w.semana}`}
                         title={`Semana ${w.semana}: ${w.startDate} a ${w.endDate}`}
-                        className={`w-[34px] min-w-[34px] border-b border-neutral-800 py-1 text-center font-mono text-[10px] font-medium ${
+                        className={`border-b border-neutral-800 px-0 py-1 text-center font-mono text-[9px] font-medium ${
                           idx === m.semanas.length - 1 ? 'border-r border-neutral-700' : 'border-r border-neutral-800/70'
                         }`}
                       >
-                        S{w.semana}
+                        {w.semana}
                       </th>
                     ))
                   )}
@@ -355,23 +365,23 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                         <tr className="group">
                           <td
                             rowSpan={2}
-                            className="sticky left-0 z-10 border-b border-r border-stone-200 bg-white px-2 py-2 text-center font-mono font-semibold text-stone-950 dark:border-neutral-800 dark:bg-[#141416] dark:text-white"
+                            className="sticky left-0 z-10 border-b border-r border-stone-200 bg-white px-0.5 py-2 text-center font-mono text-[10px] font-semibold text-stone-950 dark:border-neutral-800 dark:bg-[#141416] dark:text-white"
                           >
                             {code}
                           </td>
                           <td
                             rowSpan={2}
-                            className="sticky left-[68px] z-10 border-b border-r border-stone-200 bg-white px-3 py-2 font-medium text-stone-900 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100"
+                            className="sticky left-[44px] z-10 break-words border-b border-r border-stone-200 bg-white px-2 py-2 text-[11px] font-medium text-stone-900 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-100"
                           >
                             {cat.nombre}
                           </td>
                           <td
                             rowSpan={2}
-                            className="sticky left-[288px] z-10 border-b border-r border-stone-200 bg-white px-2 py-2 text-center text-[11px] text-stone-500 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-400"
+                            className="sticky left-[184px] z-10 break-words border-b border-r border-stone-200 bg-white px-0.5 py-2 text-center text-[9px] text-stone-500 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-400"
                           >
                             {freq}
                           </td>
-                          <td className="sticky left-[384px] z-10 border-b border-r-2 border-stone-200 border-r-[#FEC926] bg-[#FAFAF8] px-1 py-1 text-center font-mono text-[10px] font-bold text-amber-700 dark:border-b-neutral-800 dark:bg-[#111113] dark:text-[#FEC926]">
+                          <td className="sticky left-[264px] z-10 border-b border-r-2 border-stone-200 border-r-[#FEC926] bg-[#FAFAF8] px-0 py-1 text-center font-mono text-[10px] font-bold text-amber-700 dark:border-b-neutral-800 dark:bg-[#111113] dark:text-[#FEC926]">
                             P
                           </td>
                           {summary.grid.map((m) =>
@@ -400,11 +410,17 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                                   key={`P-${key}`}
                                   onClick={() => setSelectedCellContext({ categoria: cat, mes: m.mes, weekInfo: w })}
                                   title={`${cat.nombre} · ${m.nombre} S${w.semana} (Plan${planCount > 0 ? `: ${planCount} cita${planCount > 1 ? 's' : ''}` : ''})`}
-                                  className={`h-7 cursor-pointer select-none border-b border-stone-200 text-center transition-colors dark:border-neutral-800 ${
+                                  className={`h-7 cursor-pointer select-none overflow-hidden whitespace-nowrap px-0 text-[9px] tracking-tighter border-b border-stone-200 text-center transition-colors dark:border-neutral-800 ${
                                     isLastWeek ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                                   } ${cellBgClass}`}
                                 >
-                                  {planVal}
+                                  {planVal.includes('×') ? (
+                                    // En celdas angostas "2×3" se apila en dos renglones.
+                                    <span className="inline-flex flex-col leading-none 2xl:flex-row">
+                                      <span>{planVal.split('×')[0]}</span>
+                                      <span>×{planVal.split('×')[1]}</span>
+                                    </span>
+                                  ) : planVal}
                                 </td>
                               );
                             })
@@ -413,7 +429,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
 
                         {/* Fila R (Realizado) */}
                         <tr className="group">
-                          <td className="sticky left-[384px] z-10 border-b border-r-2 border-stone-300 border-r-[#FEC926] bg-stone-100 px-1 py-1 text-center font-mono text-[10px] font-bold text-stone-700 dark:border-b-neutral-700 dark:bg-[#1b1b1e] dark:text-neutral-200">
+                          <td className="sticky left-[264px] z-10 border-b border-r-2 border-stone-300 border-r-[#FEC926] bg-stone-100 px-0 py-1 text-center font-mono text-[10px] font-bold text-stone-700 dark:border-b-neutral-700 dark:bg-[#1b1b1e] dark:text-neutral-200">
                             R
                           </td>
                           {summary.grid.map((m) =>
@@ -429,7 +445,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                                   key={`R-${key}`}
                                   onClick={() => setSelectedCellContext({ categoria: cat, mes: m.mes, weekInfo: w })}
                                   title={`${cat.nombre} · ${m.nombre} S${w.semana} (Real: ${autoCount} auto)`}
-                                  className={`h-7 cursor-pointer select-none border-b border-stone-300 text-center transition-colors dark:border-b-neutral-700 ${
+                                  className={`h-7 cursor-pointer select-none overflow-hidden whitespace-nowrap px-0 text-[9px] tracking-tighter border-b border-stone-300 text-center transition-colors dark:border-b-neutral-700 ${
                                     isLastWeek ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                                   } ${
                                     realDisplay
@@ -462,7 +478,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       return (
                         <td
                           key={`sum-plan-${m.mes}-${w.semana}`}
-                          className={`border-b border-t-2 border-stone-200 border-t-stone-300 py-1.5 text-center dark:border-neutral-800 dark:border-t-neutral-700 ${
+                          className={`border-b border-t-2 border-stone-200 border-t-stone-300 px-0 py-1.5 text-center text-[9px] dark:border-neutral-800 dark:border-t-neutral-700 ${
                             idx === m.semanas.length - 1 ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                           }`}
                         >
@@ -486,7 +502,7 @@ export default function ProgramaAnualView({ token, onScheduleFromProgram, onEdit
                       return (
                         <td
                           key={`sum-real-${m.mes}-${w.semana}`}
-                          className={`border-b border-stone-200 py-1.5 text-center dark:border-neutral-800 ${
+                          className={`border-b border-stone-200 px-0 py-1.5 text-center text-[9px] dark:border-neutral-800 ${
                             idx === m.semanas.length - 1 ? 'border-r border-stone-300 dark:border-r-neutral-700' : 'border-r border-stone-100 dark:border-r-neutral-800/70'
                           }`}
                         >
