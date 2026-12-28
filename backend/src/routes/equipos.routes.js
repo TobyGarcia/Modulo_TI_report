@@ -5,6 +5,7 @@ const { parseExcelBuffer, buildInventoryWorkbook, analyzeImportDuplicates } = re
 const { classifyEquipmentDomain, ensureDomainTables, syncEquipmentDomainTables } = require('../services/equipment-domain.service');
 const { generateQRDataUrl, getLocalIpAddress, getQrBaseUrl } = require('../services/qr.service');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
+const { parseInventoryNumber } = require('../utils/inventoryNumber');
 const { saveDetail, quoteIdentifier, tableName } = require('../services/category-schema.service');
 
 const router = express.Router();
@@ -147,7 +148,7 @@ router.get('/export', authenticateToken, authorizeRoles('admin', 'supervisor'), 
         ? `LEFT JOIN ${quoteIdentifier(tableName(tipo.id))} d ON d.equipo_id = e.id`
         : '';
       const records = await pool.query(`
-        SELECT e.id, e.item, e.empresa, e.ciudad, e.area, e.hostname, e.marca,
+        SELECT e.id, e.numero_inventario, e.item, e.empresa, e.ciudad, e.area, e.hostname, e.marca,
                e.modelo, e.serial, e.so, e.cpu, e.ram_capacidad, e.disco_capacidad,
                e.gpu_tipo, e.gpu_modelo, e.mac_wifi, e.estado_fisico,
                e.uso_recomendado, e.observaciones, e.bitlocker_habilitado,
@@ -227,6 +228,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
     }
 
     if (q) {
+      const numeroInventario = parseInventoryNumber(q);
       params.push(`%${q}%`);
       conditions.push(`(
         e.hostname ILIKE $${params.length} OR 
@@ -237,7 +239,9 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
         e.modelo ILIKE $${params.length} OR 
         e.area ILIKE $${params.length} OR 
         e.empresa ILIKE $${params.length}
+        ${numeroInventario ? `OR e.numero_inventario = $${params.length + 1}` : ''}
       )`);
+      if (numeroInventario) params.push(numeroInventario);
     }
 
     if (estado_id) {

@@ -34,6 +34,24 @@ import ItzLogo from './ui/ItzLogo';
 const POLL_INTERVAL_MS = 5000;
 const NEW_GREEN_WINDOW_MS = 5 * 60 * 1000; // 5 minutos en verde para tickets recién llegados
 
+// Escala de rojo para tickets sin asignar: se oscurece según los minutos de espera.
+const UNASSIGNED_RED_STOPS = [
+  [0, [252, 165, 165]],
+  [30, [248, 113, 113]],
+  [60, [239, 68, 68]],
+  [90, [200, 30, 30]],
+  [120, [139, 0, 0]],
+];
+
+function unassignedRed(ageMin) {
+  const next = UNASSIGNED_RED_STOPS.findIndex(([min]) => ageMin < min);
+  if (next === -1) return UNASSIGNED_RED_STOPS.at(-1)[1];
+  const [fromMin, from] = UNASSIGNED_RED_STOPS[Math.max(0, next - 1)];
+  const [toMin, to] = UNASSIGNED_RED_STOPS[next];
+  const ratio = toMin === fromMin ? 0 : (ageMin - fromMin) / (toMin - fromMin);
+  return from.map((value, i) => Math.round(value + (to[i] - value) * ratio));
+}
+
 const PRIORITY_RANK = {
   urgente: 0,
   critica: 0,
@@ -128,7 +146,7 @@ function getSemaphoreTheme(ticket, nowMs) {
     };
   }
 
-  if (estado === 'asignado') {
+  if (estado === 'asignado' || ticket?.tecnico_id) {
     return {
       key: 'asignado',
       label: 'Asignado',
@@ -147,126 +165,26 @@ function getSemaphoreTheme(ticket, nowMs) {
   const ageMs = Number.isNaN(createdMs) ? 0 : Math.max(0, nowMs - createdMs);
   const ageMin = ageMs / 60000;
 
-  // 0 - 5 min: Verde (Nuevo)
-  if (ageMs < NEW_GREEN_WINDOW_MS) {
-    return {
-      key: 'nuevo_verde',
-      label: 'Nuevo',
-      rowBorder: 'border-l-emerald-600 dark:border-l-emerald-500',
-      rowBg: 'bg-emerald-50/70 dark:bg-emerald-500/[0.10]',
-      cardSurface: 'border-stone-200 dark:border-neutral-800 border-t-[3px] border-t-emerald-600 dark:border-t-emerald-500 bg-emerald-50/50 dark:bg-[#141416]',
-      dot: 'bg-emerald-600 dark:bg-emerald-400',
-      text: 'text-emerald-700 dark:text-emerald-400',
-      solidBadge: 'bg-emerald-600 text-white',
-      blinkClass: 'comanda-blink-green',
-      highContrastRow: false,
-    };
-  }
+  // Sin asignar: alterna blanco marfil y rojo; el rojo se intensifica hasta las 2 horas.
+  const isNew = ageMs < NEW_GREEN_WINDOW_MS;
+  const overdue = ageMin >= 120;
+  const red = unassignedRed(ageMin);
 
-  // Primera hora (5 - 60 min): Escala Naranja (menos intenso -> más intenso)
-  if (ageMin < 20) {
-    return {
-      key: 'sin_atender',
-      label: 'Sin atender',
-      rowBorder: 'border-l-orange-400 dark:border-l-orange-400',
-      rowBg: 'bg-orange-50/75 dark:bg-orange-500/[0.10]',
-      cardSurface: 'border-orange-200 dark:border-orange-900/50 border-t-[3px] border-t-orange-400 bg-orange-50/50 dark:bg-[#141416]',
-      dot: 'bg-orange-500',
-      text: 'text-orange-700 dark:text-orange-300',
-      solidBadge: 'bg-orange-500 text-white',
-      blinkClass: 'comanda-blink-orange-1',
-      highContrastRow: false,
-    };
-  }
-
-  if (ageMin < 40) {
-    return {
-      key: 'sin_atender',
-      label: 'Sin atender',
-      rowBorder: 'border-l-orange-500 dark:border-l-orange-500',
-      rowBg: 'bg-orange-100/80 dark:bg-orange-500/[0.20]',
-      cardSurface: 'border-orange-300 dark:border-orange-800/70 border-t-[3px] border-t-orange-500 bg-orange-100/60 dark:bg-orange-950/30',
-      dot: 'bg-orange-600 dark:bg-orange-400',
-      text: 'text-orange-800 dark:text-orange-200',
-      solidBadge: 'bg-orange-600 text-white',
-      blinkClass: 'comanda-blink-orange-2',
-      highContrastRow: false,
-    };
-  }
-
-  if (ageMin < 60) {
-    return {
-      key: 'sin_atender',
-      label: 'Sin atender',
-      rowBorder: 'border-l-orange-600 dark:border-l-orange-500',
-      rowBg: 'bg-orange-200/80 dark:bg-orange-600/[0.32]',
-      cardSurface: 'border-orange-400 dark:border-orange-700 border-t-[3px] border-t-orange-600 bg-orange-200/60 dark:bg-orange-950/45',
-      dot: 'bg-orange-700 dark:bg-orange-300',
-      text: 'text-orange-900 dark:text-orange-100',
-      solidBadge: 'bg-orange-700 text-white',
-      blinkClass: 'comanda-blink-orange-3',
-      highContrastRow: false,
-    };
-  }
-
-  // Segunda hora en adelante (60 - 120+ min): Escala Roja (menos intenso -> más intenso)
-  if (ageMin < 80) {
-    return {
-      key: 'sin_atender',
-      label: 'Sin atender',
-      rowBorder: 'border-l-red-500',
-      rowBg: 'bg-red-100/80 dark:bg-red-900/[0.30]',
-      cardSurface: 'border-red-300 dark:border-red-800/70 border-t-[3px] border-t-red-500 bg-red-100/60 dark:bg-red-950/35',
-      dot: 'bg-red-600 dark:bg-red-400 motion-safe:animate-pulse',
-      text: 'text-red-800 dark:text-red-200',
-      solidBadge: 'bg-white text-red-700 border border-red-200 dark:bg-red-50 dark:text-red-700',
-      blinkClass: 'comanda-blink-red-1',
-      highContrastRow: false,
-    };
-  }
-
-  if (ageMin < 100) {
-    return {
-      key: 'sin_atender',
-      label: 'Sin atender',
-      rowBorder: 'border-l-red-600',
-      rowBg: 'bg-red-200/85 dark:bg-red-800/[0.45]',
-      cardSurface: 'border-red-400 dark:border-red-700 border-t-[3px] border-t-red-600 bg-red-200/65 dark:bg-red-950/55',
-      dot: 'bg-red-700 dark:bg-red-300 motion-safe:animate-pulse',
-      text: 'text-red-900 dark:text-red-100',
-      solidBadge: 'bg-white text-red-700 border border-red-200 dark:bg-red-50 dark:text-red-800',
-      blinkClass: 'comanda-blink-red-2',
-      highContrastRow: false,
-    };
-  }
-
-  if (ageMin < 120) {
-    return {
-      key: 'sin_atender',
-      label: 'Sin atender',
-      rowBorder: 'border-l-red-700 dark:border-l-red-500',
-      rowBg: 'bg-red-600 text-white dark:bg-red-800/[0.68]',
-      cardSurface: 'border-red-600 border-t-[3px] border-t-red-400 bg-red-600 text-white dark:bg-red-900/75',
-      dot: 'bg-white motion-safe:animate-pulse',
-      text: 'text-white',
-      solidBadge: 'bg-white text-red-700 font-bold',
-      blinkClass: 'comanda-blink-red-3',
-      highContrastRow: true,
-    };
-  }
-
-  // >= 120 min (2+ horas): Rojo crítico máximo
   return {
-    key: 'sin_atender',
-    label: 'Sin atender',
-    rowBorder: 'border-l-red-300 dark:border-l-red-400',
-    rowBg: 'bg-red-700 text-white dark:bg-red-700/[0.85]',
-    cardSurface: 'border-red-500 border-t-[3px] border-t-white bg-red-700 text-white dark:bg-red-800/90',
-    dot: 'bg-white motion-safe:animate-pulse',
-    text: 'text-white',
-    solidBadge: 'bg-white text-red-800 font-extrabold',
-    blinkClass: 'comanda-blink-red-3',
-    highContrastRow: true,
+    key: isNew ? 'nuevo_verde' : 'sin_atender',
+    label: isNew ? 'Nuevo' : 'Sin atender',
+    rowBorder: 'border-l-red-700',
+    rowBg: 'comanda-alerta',
+    cardSurface: 'border-red-700 border-t-[3px] comanda-alerta',
+    text: '',
+    solidBadge: 'comanda-badge',
+    blinkClass: overdue ? 'comanda-alerta-blink comanda-alerta-critica' : 'comanda-alerta-blink',
+    highContrastRow: false,
+    style: {
+      '--comanda-red': `rgb(${red.join(' ')})`,
+      // Texto oscuro sobre rojos claros y blanco sobre rojos intensos.
+      '--comanda-red-text': ageMin < 75 ? '#1c1917' : '#ffffff',
+    },
   };
 }
 
@@ -289,6 +207,7 @@ function ComandaRow({
   return (
     <article
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
+      style={sem.style}
       className={`comanda-airport-grid border-l-[4px] ${
         isCompact ? 'px-2.5 py-2' : 'px-3 py-2.5'
       } text-left ${sem.rowBorder} ${sem.rowBg} ${blinkCls} ${
@@ -382,6 +301,7 @@ function ComandaCard({
   return (
     <article
       aria-label={`Ticket ${ticket.folio}: ${motiveLabel(ticket)}`}
+      style={sem.style}
       className={`flex flex-col justify-between gap-2.5 rounded-md border ${cfg.padding} text-left ${sem.cardSurface} ${blinkCls} ${
         isFresh ? 'ring-1 ring-[#FEC926]' : ''
       }`}
@@ -468,6 +388,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const [freshTickets, setFreshTickets] = useState(() => new Map());
 
   const knownIdsRef = useRef(null);
+  const boardRef = useRef(null);
   const audioUnlockedRef = useRef(false);
   const soundEnabledRef = useRef(soundEnabled);
   const voiceEnabledRef = useRef(voiceEnabled);
@@ -497,6 +418,22 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
     }, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  // El parpadeo se alterna por temporizador y no con animaciones CSS:
+  // varias pantallas de TV las omiten o las desactivan.
+  useEffect(() => {
+    if (!blinkEnabled) return undefined;
+    const paint = () => {
+      const root = boardRef.current;
+      if (!root) return;
+      const now = Date.now();
+      root.dataset.fase = Math.floor(now / 600) % 2 ? 'marfil' : 'rojo';
+      root.dataset.faseCritica = Math.floor(now / 400) % 2 ? 'marfil' : 'rojo';
+    };
+    paint();
+    const timer = setInterval(paint, 200);
+    return () => clearInterval(timer);
+  }, [blinkEnabled]);
 
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -730,7 +667,7 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
   const gridCfg = DENSITY_CONFIG[density] || DENSITY_CONFIG.normal;
 
   return (
-    <div className="min-h-dvh flex flex-col overflow-x-hidden bg-[#F6F6F4] text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100 select-none">
+    <div ref={boardRef} className="min-h-dvh flex flex-col overflow-x-hidden bg-[#F6F6F4] text-stone-950 dark:bg-[#0b0b0c] dark:text-neutral-100 select-none">
       {/* Barra superior homogénea con el panel principal */}
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white px-3 py-2 dark:border-neutral-800 dark:bg-[#141416]">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -955,17 +892,10 @@ export default function ComandaCanvasView({ token, currentUser, onLogout }) {
 
           {/* Leyenda de escala 2h y toggle de parpadeo */}
           <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-semibold text-stone-600 dark:text-neutral-300">
-            <span className="inline-flex items-center gap-1" title="0 a 5 minutos">
-              <span className="h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-              0-5m
-            </span>
-            <span className="inline-flex items-center gap-1" title="Primera hora: 5 a 60 minutos en escala naranja">
-              <span className="h-2 w-2 rounded-full bg-orange-500" />
-              5-60m
-            </span>
-            <span className="inline-flex items-center gap-1" title="Segunda hora en adelante: escala roja">
-              <span className="h-2 w-2 rounded-full bg-red-600" />
-              1-2h+
+            <span className="inline-flex items-center gap-1" title="Sin asignar: parpadea entre marfil y rojo; el rojo se oscurece con la espera">
+              Sin asignar
+              <span className="h-2 w-12 rounded-full bg-gradient-to-r from-[#fca5a5] via-[#ef4444] to-[#8b0000]" />
+              0 → 2h+
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />

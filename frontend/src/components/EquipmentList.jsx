@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   BatteryCharging,
   Building2,
   Camera,
@@ -37,6 +40,8 @@ import BajaModal from './BajaModal';
 import { generarFormatoBajaPDF, generarReportePDF } from '../utils/pdfGenerator';
 import Modal, { MODAL_BTN_PRIMARY, MODAL_BTN_SECONDARY, MODAL_PANEL, MODAL_SECTION_TITLE, ModalFooter, ModalHeader } from './ui/Modal';
 import { useDialog } from './ui/DialogProvider';
+import { nextSort, sortRows } from '../utils/tableSort';
+import { formatInventoryNumber } from '../utils/inventoryNumber';
 
 function getCategoryIcon(tipoNombre, tipoId) {
   const name = String(tipoNombre || '').toLowerCase();
@@ -86,6 +91,69 @@ function formatHardwareLines(eq) {
   };
 }
 
+// Columnas ordenables: cada una ordena por lo que se ve en la celda (de arriba hacia abajo).
+const ACTIVE_COLUMNS = {
+  numero: { label: 'No. inventario', values: eq => [eq.numero_inventario] },
+  equipo: { label: 'Equipo / Serial', values: eq => [eq.hostname, eq.serial] },
+  asignacion: { label: 'Asignación', values: eq => [eq.empleado_nombre || eq.personal_asignado, eq.ciudad] },
+  empresa: { label: 'Empresa / Área', values: eq => [eq.empresa, eq.area] },
+  marca: { label: 'Marca y modelo', values: eq => [eq.marca, eq.modelo] },
+  hardware: { label: 'Hardware', values: eq => { const hw = formatHardwareLines(eq); return [hw.cpu, hw.memory]; } },
+  estado: { label: 'Estado', values: eq => [getStatusMeta(eq).label, eq.estado_fisico || 'Excelente'] },
+};
+
+const BAJA_COLUMNS = {
+  numero: { label: 'No. inventario', values: b => [b.numero_inventario] },
+  fecha: { label: 'Fecha / Formato', values: b => [String(b.fecha_baja || '').split('T')[0], b.codigo_formato] },
+  equipo: { label: 'Equipo', values: b => [b.hostname, b.serial] },
+  marca: { label: 'Marca y modelo', values: b => [b.marca, b.modelo] },
+  motivo: { label: 'Motivo de baja', values: b => [b.motivo] },
+  empresa: { label: 'Empresa / Área', values: b => [b.empresa || 'ITZ OIL & GAS', b.area] },
+  solicito: { label: 'Solicitó / Autorizó', values: b => [b.solicitante_nombre || 'Soporte TI', b.autoriza_nombre || 'Jefe de TI'] },
+};
+
+function SortableHeaders({ columns, sort, onSort }) {
+  return Object.entries(columns).map(([key, column]) => {
+    const active = sort?.key === key;
+    const Icon = !active ? ArrowUpDown : sort.direction === 'asc' ? ArrowUp : ArrowDown;
+    return (
+      <th key={key} className="px-4 py-3" aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
+        <button
+          type="button"
+          onClick={() => onSort(key)}
+          title={`Ordenar por ${column.label}`}
+          className={`inline-flex cursor-pointer items-center gap-1 text-left font-semibold uppercase tracking-wider hover:text-stone-950 dark:hover:text-white ${active ? 'text-stone-950 dark:text-white' : ''}`}
+        >
+          {column.label}
+          <Icon className={`h-3 w-3 shrink-0 ${active ? '' : 'opacity-40'}`} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </th>
+    );
+  });
+}
+
+function SortSelect({ columns, sort, onChange }) {
+  return (
+    <select
+      aria-label="Ordenar por"
+      value={sort ? `${sort.key}:${sort.direction}` : ''}
+      onChange={(e) => {
+        const [key, direction] = e.target.value.split(':');
+        onChange(key ? { key, direction } : null);
+      }}
+      className="min-w-0 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-xs font-medium text-stone-700 dark:border-neutral-800 dark:bg-[#141416] dark:text-neutral-200"
+    >
+      <option value="">Orden original</option>
+      {Object.entries(columns).map(([key, column]) => (
+        <React.Fragment key={key}>
+          <option value={`${key}:asc`}>{column.label} (A→Z)</option>
+          <option value={`${key}:desc`}>{column.label} (Z→A)</option>
+        </React.Fragment>
+      ))}
+    </select>
+  );
+}
+
 export default function EquipmentList({
   token,
   currentUser,
@@ -116,6 +184,7 @@ export default function EquipmentList({
   const [statusFilter, setStatusFilter] = useState('activos'); // 'activos' | 'bajas'
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 20;
+  const [sort, setSort] = useState(null); // { key, direction } | null = orden del servidor
 
   // Filtros activos por catálogos
   const [filterTipoEquipo, setFilterTipoEquipo] = useState('');
@@ -239,6 +308,7 @@ export default function EquipmentList({
 
   const handleFilterChange = (filter) => {
     setStatusFilter(filter);
+    setSort(null);
     setSelectedIds([]);
     fetchEquipments(search, filter);
   };
@@ -252,7 +322,14 @@ export default function EquipmentList({
   };
 
   const totalPages = Math.ceil(equipments.length / pageSize) || 1;
-  const currentEquipments = equipments.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const columns = statusFilter === 'bajas' ? BAJA_COLUMNS : ACTIVE_COLUMNS;
+  const sortedEquipments = sortRows(equipments, columns, sort);
+  const changeSort = (next) => {
+    setSort(next);
+    setCurrentPage(1);
+  };
+  const handleSort = (key) => changeSort(nextSort(sort, key));
+  const currentEquipments = sortedEquipments.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const handleSelectAll = (e) => {
     if (e.target.checked) {
@@ -358,7 +435,7 @@ export default function EquipmentList({
   };
 
   const handlePrintSelected = () => {
-    const selectedList = equipments.filter(eq => selectedIds.includes(eq.id));
+    const selectedList = sortedEquipments.filter(eq => selectedIds.includes(eq.id));
     const validList = selectedList.filter(eq => validateQrEligibility(eq).valid);
     if (validList.length === 0) {
       dialog.alert(
@@ -587,7 +664,7 @@ export default function EquipmentList({
               type="text"
               value={search}
               onChange={handleSearchChange}
-              placeholder={statusFilter === 'bajas' ? 'Buscar por hostname, serial o motivo…' : 'Buscar por hostname, serial, persona, marca o área…'}
+              placeholder={statusFilter === 'bajas' ? 'Buscar por hostname, serial o motivo…' : equipments.some(eq => eq.numero_inventario) ? 'Buscar por número, serial, persona o marca…' : 'Buscar por hostname, serial, persona, marca o área…'}
               className="w-full rounded-md border border-stone-300 bg-white py-2 pl-9 pr-8 text-xs text-stone-950 outline-none transition-colors placeholder:text-stone-400 focus:border-stone-950 sm:text-sm dark:border-neutral-800 dark:bg-[#141416] dark:text-white dark:placeholder:text-neutral-500 dark:focus:border-[#FEC926]"
             />
             {search && (
@@ -752,6 +829,9 @@ export default function EquipmentList({
           /* HISTORIAL DE BAJAS (R3PTI1) */
           <>
             {/* Móvil y tablet (< lg) */}
+            <div className="flex justify-end border-b border-stone-200 bg-[#FAFAF8] px-4 py-2 lg:hidden dark:border-neutral-800 dark:bg-[#111113]">
+              <SortSelect columns={BAJA_COLUMNS} sort={sort} onChange={changeSort} />
+            </div>
             <div className="divide-y divide-stone-200 lg:hidden dark:divide-neutral-800">
               {currentEquipments.map((baja) => {
                 const fechaStr = baja.fecha_baja ? String(baja.fecha_baja).split('T')[0] : 'N/A';
@@ -856,12 +936,7 @@ export default function EquipmentList({
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-stone-200 bg-[#FAFAF8] text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:border-neutral-800 dark:bg-[#111113] dark:text-neutral-400">
                   <tr>
-                    <th className="px-4 py-3">Fecha / Formato</th>
-                    <th className="px-4 py-3">Equipo</th>
-                    <th className="px-4 py-3">Marca y modelo</th>
-                    <th className="px-4 py-3">Motivo de baja</th>
-                    <th className="px-4 py-3">Empresa / Área</th>
-                    <th className="px-4 py-3">Solicitó / Autorizó</th>
+                    <SortableHeaders columns={BAJA_COLUMNS} sort={sort} onSort={handleSort} />
                     <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -871,6 +946,9 @@ export default function EquipmentList({
 
                     return (
                       <tr key={baja.id} className="transition-colors hover:bg-stone-50/80 dark:hover:bg-white/[0.02]">
+                        <td className="whitespace-nowrap px-4 py-3.5 align-top font-mono text-xs font-semibold text-stone-950 dark:text-white">
+                          {formatInventoryNumber(baja.numero_inventario) || '—'}
+                        </td>
                         <td className="px-4 py-3.5 align-top">
                           <div className="font-mono text-xs font-semibold text-stone-950 dark:text-white">{fechaStr}</div>
                           <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] font-medium text-red-600 dark:text-red-400">
@@ -988,9 +1066,12 @@ export default function EquipmentList({
                 />
                 <span>Seleccionar todos ({equipments.length})</span>
               </label>
-              <span className="font-mono text-[11px] tabular-nums text-stone-500 dark:text-neutral-400">
-                Pág. {currentPage}/{totalPages}
-              </span>
+              <div className="flex min-w-0 items-center gap-2">
+                <SortSelect columns={ACTIVE_COLUMNS} sort={sort} onChange={changeSort} />
+                <span className="whitespace-nowrap font-mono text-[11px] tabular-nums text-stone-500 dark:text-neutral-400">
+                  Pág. {currentPage}/{totalPages}
+                </span>
+              </div>
             </div>
 
             {/* Vista móvil y tablet (< lg): tarjetas apiladas sin scroll horizontal */}
@@ -1035,6 +1116,9 @@ export default function EquipmentList({
                           <p className="truncate font-mono text-xs text-stone-500 dark:text-neutral-400">
                             S/N: {eq.serial || 'N/A'}
                           </p>
+                          {eq.numero_inventario && (
+                            <p className="font-mono text-xs font-semibold text-stone-700 dark:text-neutral-200">{formatInventoryNumber(eq.numero_inventario)}</p>
+                          )}
                         </div>
                       </div>
 
@@ -1172,12 +1256,7 @@ export default function EquipmentList({
                         className="h-4 w-4 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600"
                       />
                     </th>
-                    <th className="px-4 py-3">Equipo / Serial</th>
-                    <th className="px-4 py-3">Asignación</th>
-                    <th className="px-4 py-3">Empresa / Área</th>
-                    <th className="px-4 py-3">Marca y modelo</th>
-                    <th className="px-4 py-3">Hardware</th>
-                    <th className="px-4 py-3">Estado</th>
+                    <SortableHeaders columns={ACTIVE_COLUMNS} sort={sort} onSort={handleSort} />
                     <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -1206,6 +1285,9 @@ export default function EquipmentList({
                             aria-label={`Seleccionar ${eq.hostname || eq.serial || 'equipo'}`}
                             className="mt-1 h-4 w-4 rounded border-stone-300 accent-[#FEC926] dark:border-neutral-600"
                           />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 align-top font-mono text-xs font-semibold text-stone-950 dark:text-white">
+                          {formatInventoryNumber(eq.numero_inventario) || '—'}
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <div className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-medium text-stone-500 dark:text-neutral-400">
@@ -1365,7 +1447,7 @@ export default function EquipmentList({
               let extra = eq.especificaciones_extra || {};
               if (typeof extra === 'string') { try { extra = JSON.parse(extra); } catch { extra = {}; } }
               const sections = [
-                ['Identificación', [['Número de inventario', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['UUID de hardware', eq.uuid_hardware], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
+                ['Identificación', [['Número de inventario', formatInventoryNumber(eq.numero_inventario)], ['Ítem', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['UUID de hardware', eq.uuid_hardware], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
                 ['Asignación y ubicación', [['Personal asignado', eq.empleado_nombre || eq.personal_asignado], ['Número de empleado', eq.no_empleado], ['Empresa', eq.empresa], ['Base / ciudad', eq.ciudad], ['Área', eq.area]]],
                 ['Especificaciones', [['Sistema operativo', eq.so], ['Procesador', eq.cpu], ['Memoria RAM', eq.ram_capacidad], ['Almacenamiento', eq.disco_capacidad], ['Tipo de GPU', eq.gpu_tipo], ['Modelo de GPU', eq.gpu_modelo], ['MAC Wi-Fi', eq.mac_wifi], ['Uso recomendado', eq.uso_recomendado], ['Observaciones', eq.observaciones], ['BitLocker habilitado', eq.bitlocker_habilitado == null ? null : eq.bitlocker_habilitado ? 'Sí' : 'No'], ['Identificador BitLocker', eq.bitlocker_identificador]]],
                 ['Atributos de la categoría', Object.entries(eq.atributos_categoria || {}).map(([key, value]) => [category?.atributos?.find(item => item.clave === key)?.nombre || key.replace(/_/g, ' '), value])],
@@ -1399,7 +1481,7 @@ export default function EquipmentList({
           <ModalHeader
             title="Código QR del equipo"
             titleId="qr-preview-modal-title"
-            subtitle={`${String(qrModalEquipo.hostname || '').trim().toUpperCase()} · S/N: ${qrModalEquipo.serial || 'N/A'}`}
+            subtitle={`${String(qrModalEquipo.hostname || '').trim().toUpperCase()} · S/N: ${qrModalEquipo.serial || 'N/A'}${qrModalEquipo.numero_inventario ? ` · ${formatInventoryNumber(qrModalEquipo.numero_inventario)}` : ''}`}
             subtitleMono
             onClose={() => setQrModalEquipo(null)}
           />
