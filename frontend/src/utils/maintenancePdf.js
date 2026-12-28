@@ -434,64 +434,6 @@ export function generarReportePDF(mantenimiento, equipo) {
   doc.text(shown(mantenimiento.tecnico_nombre || 'Técnico de Soporte'), margin + 74, l.y + 4.3, { maxWidth: contentWidth - 76 });
   l.y += 8.5;
 
-  // --- FIRMAS DE CONFORMIDAD (2 Bloques Oficiales R2PTI1) ---
-  l.ensure(36);
-  l.section('Firmas de conformidad');
-  const firmaH = 30;
-  const colAreaW = contentWidth * 0.62;
-  const colTiW = contentWidth - colAreaW;
-  const subColW = colAreaW / 2;
-
-  doc.setDrawColor(...C.borderDark);
-  doc.rect(margin, l.y, contentWidth, firmaH);
-  doc.setFillColor(...C.headBg);
-  doc.rect(margin, l.y, contentWidth, 5.5, 'FD');
-  doc.line(margin + colAreaW, l.y, margin + colAreaW, l.y + firmaH);
-  doc.line(margin + subColW, l.y + 5.5, margin + subColW, l.y + firmaH);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(...C.ink);
-  doc.text('Por el área donde se encuentra el equipo', margin + colAreaW / 2, l.y + 3.8, { align: 'center' });
-  doc.text('Por el área de TI', margin + colAreaW + colTiW / 2, l.y + 3.8, { align: 'center' });
-
-  const firmaUsuario = mantenimiento.firma_responsable || mantenimiento.firma_usuario || mantenimiento.firma_cliente;
-  if (firmaUsuario) {
-    try {
-      doc.addImage(firmaUsuario, 'PNG', margin + subColW + (subColW - 44) / 2, l.y + 6.5, 44, 13.5);
-    } catch (error) {
-      console.error('No se pudo incluir la firma del usuario:', error);
-    }
-  }
-  if (mantenimiento.firma_tecnico) {
-    try {
-      doc.addImage(mantenimiento.firma_tecnico, 'PNG', margin + colAreaW + (colTiW - 48) / 2, l.y + 6.5, 48, 13.5);
-    } catch (error) {
-      console.error('No se pudo incluir la firma del técnico:', error);
-    }
-  }
-
-  doc.setDrawColor(...C.border);
-  doc.line(margin + 6, l.y + 21.5, margin + subColW - 6, l.y + 21.5);
-  doc.line(margin + subColW + 6, l.y + 21.5, margin + colAreaW - 6, l.y + 21.5);
-  doc.line(margin + colAreaW + 6, l.y + 21.5, margin + contentWidth - 6, l.y + 21.5);
-  doc.setDrawColor(...C.borderDark);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7);
-  doc.setTextColor(...C.ink);
-  doc.text('Responsable del área', margin + subColW / 2, l.y + 25.5, { align: 'center' });
-
-  doc.text(shown(mantenimiento.empleado_responsable || equipo.personal_asignado), margin + subColW + subColW / 2, l.y + 25, { align: 'center', maxWidth: subColW - 4 });
-  doc.setTextColor(...C.muted);
-  doc.text('Firma del usuario / conformidad', margin + subColW + subColW / 2, l.y + 28.3, { align: 'center' });
-
-  doc.setTextColor(...C.ink);
-  doc.text(shown(mantenimiento.tecnico_nombre || 'Técnico de TI'), margin + colAreaW + colTiW / 2, l.y + 25, { align: 'center', maxWidth: colTiW - 4 });
-  doc.setTextColor(...C.muted);
-  doc.text('Firma del técnico de TI', margin + colAreaW + colTiW / 2, l.y + 28.3, { align: 'center' });
-  l.y += firmaH + 3;
-
   // --- ESTADO FÍSICO DEL EQUIPO (si existe) ---
   const fisico = ['Teclado', 'Pantalla', 'Carcasa', 'Puertos', 'Batería'];
   if (fisico.some(key => checklist[key]) || checklist.observaciones_fisicas) {
@@ -562,7 +504,67 @@ export function generarReportePDF(mantenimiento, equipo) {
       }
       l.y += cardH + 4;
     }
+  } else {
+    l.y += 2;
   }
+
+  // --- FIRMAS DE CONFORMIDAD (2 Bloques Oficiales R2PTI1) ---
+  l.ensure(40);
+  l.section('Firmas de conformidad');
+  const firmaH = 30;
+  const colAreaW = contentWidth * 0.62;
+  const colTiW = contentWidth - colAreaW;
+  const subColW = colAreaW / 2;
+
+  doc.setDrawColor(...C.borderDark);
+  doc.rect(margin, l.y, contentWidth, firmaH);
+  doc.setFillColor(...C.headBg);
+  doc.rect(margin, l.y, contentWidth, 5.5, 'FD');
+  doc.line(margin + colAreaW, l.y, margin + colAreaW, l.y + firmaH);
+  doc.line(margin + subColW, l.y + 5.5, margin + subColW, l.y + firmaH);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(...C.ink);
+  doc.text('Por el área donde se encuentra el equipo', margin + colAreaW / 2, l.y + 3.8, { align: 'center' });
+  doc.text('Por el área de TI', margin + colAreaW + colTiW / 2, l.y + 3.8, { align: 'center' });
+
+  const firmaUsuario = mantenimiento.firma_responsable || mantenimiento.firma_usuario || mantenimiento.firma_cliente;
+  if (firmaUsuario) {
+    try {
+      doc.addImage(firmaUsuario, 'PNG', margin + subColW + (subColW - 44) / 2, l.y + 6.5, 44, 13.5);
+    } catch (error) {
+      console.error('No se pudo incluir la firma del usuario:', error);
+    }
+  }
+  if (mantenimiento.firma_tecnico) {
+    try {
+      doc.addImage(mantenimiento.firma_tecnico, 'PNG', margin + colAreaW + (colTiW - 48) / 2, l.y + 6.5, 48, 13.5);
+    } catch (error) {
+      console.error('No se pudo incluir la firma del técnico:', error);
+    }
+  }
+
+  doc.setDrawColor(...C.border);
+  doc.line(margin + 6, l.y + 21.5, margin + subColW - 6, l.y + 21.5);
+  doc.line(margin + subColW + 6, l.y + 21.5, margin + colAreaW - 6, l.y + 21.5);
+  doc.line(margin + colAreaW + 6, l.y + 21.5, margin + contentWidth - 6, l.y + 21.5);
+  doc.setDrawColor(...C.borderDark);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7);
+  doc.setTextColor(...C.ink);
+  doc.text('Responsable del área', margin + subColW / 2, l.y + 25.5, { align: 'center' });
+
+  doc.text(shown(mantenimiento.empleado_responsable || equipo.personal_asignado), margin + subColW + subColW / 2, l.y + 25, { align: 'center', maxWidth: subColW - 4 });
+  doc.setTextColor(...C.muted);
+  doc.text('Firma del usuario / conformidad', margin + subColW + subColW / 2, l.y + 28.3, { align: 'center' });
+
+  doc.setTextColor(...C.ink);
+  doc.text(shown(mantenimiento.tecnico_nombre || 'Técnico de TI'), margin + colAreaW + colTiW / 2, l.y + 25, { align: 'center', maxWidth: colTiW - 4 });
+  doc.setTextColor(...C.muted);
+  doc.text('Firma del técnico de TI', margin + colAreaW + colTiW / 2, l.y + 28.3, { align: 'center' });
+  l.y += firmaH + 3;
 
   const name = String(equipo.hostname || equipo.serial || 'equipo').replace(/[\\/:*?"<>|]/g, '_');
   l.finish(`Reporte_Mantenimiento_${name}.pdf`, {
