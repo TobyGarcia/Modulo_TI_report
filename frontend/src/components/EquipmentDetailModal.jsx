@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Modal, { MODAL_BTN_SECONDARY, MODAL_PANEL, MODAL_SECTION_TITLE, ModalFooter } from './ui/Modal';
+import { formatInventoryNumber } from '../utils/inventoryNumber';
 
 // Ficha de solo lectura de un equipo. El contenido es el mismo de
 // "Información del equipo" en EquipmentList; si cambia allá, actualizar aquí.
@@ -56,7 +57,7 @@ export default function EquipmentDetailModal({ equipmentId, token, onClose }) {
               let extra = eq.especificaciones_extra || {};
               if (typeof extra === 'string') { try { extra = JSON.parse(extra); } catch { extra = {}; } }
               const sections = [
-                ['Identificación', [['Número de inventario', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['UUID de hardware', eq.uuid_hardware], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
+                ['Identificación', [['Número de inventario', formatInventoryNumber(eq.numero_inventario)], ['Ítem', eq.item], ['Categoría', eq.tipo_equipo_nombre], ['Hostname', eq.hostname], ['Marca', eq.marca], ['Modelo', eq.modelo], ['Número de serie', eq.serial], ['UUID de hardware', eq.uuid_hardware], ['Estado', eq.estado_nombre], ['Estado físico', eq.estado_fisico]]],
                 ['Asignación y ubicación', [['Personal asignado', eq.empleado_nombre || eq.personal_asignado], ['Número de empleado', eq.no_empleado], ['Empresa', eq.empresa], ['Base / ciudad', eq.ciudad], ['Área', eq.area]]],
                 ['Especificaciones', [['Sistema operativo', eq.so], ['Procesador', eq.cpu], ['Memoria RAM', eq.ram_capacidad], ['Almacenamiento', eq.disco_capacidad], ['Tipo de GPU', eq.gpu_tipo], ['Modelo de GPU', eq.gpu_modelo], ['MAC Wi-Fi', eq.mac_wifi], ['Uso recomendado', eq.uso_recomendado], ['Observaciones', eq.observaciones], ['BitLocker habilitado', eq.bitlocker_habilitado == null ? null : eq.bitlocker_habilitado ? 'Sí' : 'No'], ['Identificador BitLocker', eq.bitlocker_identificador]]],
                 ['Atributos de la categoría', Object.entries(eq.atributos_categoria || {}).map(([key, value]) => [category?.atributos?.find(item => item.clave === key)?.nombre || key.replace(/_/g, ' '), value])],

@@ -229,7 +229,7 @@ router.get('/', async (req, res) => {
     await ensureTablesExist(pool);
     let query = `
       SELECT b.*,
-             eq.item, eq.personal_asignado, eq.empleado_id, eq.estado_id, eq.tipo_equipo_id,
+             eq.numero_inventario, eq.item, eq.personal_asignado, eq.empleado_id, eq.estado_id, eq.tipo_equipo_id,
              eq.ciudad AS equipo_ciudad, eq.hostname, eq.serial, eq.marca, eq.modelo,
              eq.so, eq.cpu, eq.ram_capacidad, eq.disco_capacidad, eq.gpu_tipo, eq.gpu_modelo,
              eq.estado_fisico, eq.mac_wifi, eq.uso_recomendado, eq.observaciones AS equipo_observaciones,

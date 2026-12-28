@@ -28,8 +28,11 @@ function buildWorksheet(headers, rows) {
   return worksheet;
 }
 
+const { formatInventoryNumber } = require('../utils/inventoryNumber');
+
 const GENERAL_EXPORT_COLUMNS = [
   { nombre: 'ID', clave: 'id' },
+  { nombre: 'No. de inventario', clave: 'numero_inventario' },
   { nombre: 'Personal asignado', clave: 'responsable' },
   { nombre: 'Empresa', clave: 'empresa' },
   { nombre: 'Base / Ciudad', clave: 'ciudad' },
@@ -52,6 +55,7 @@ function exportValue(row, key) {
   // Los atributos de categoría son la fuente más específica; los campos de la
   // tabla principal conservan compatibilidad con inventarios anteriores.
   const detailValue = row[`detail__${key}`];
+  if (key === 'numero_inventario') return formatInventoryNumber(row[key]);
   return excelValue(detailValue ?? row[key]);
 }
 

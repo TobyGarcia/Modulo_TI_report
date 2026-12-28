@@ -865,6 +865,8 @@ async function initDatabase() {
 
 async function start() {
   await initializeDatabaseForStartup(pool, initDatabase);
+  // En instalaciones existentes initDatabase no se ejecuta: la columna debe existir siempre.
+  await pool.query(fs.readFileSync(path.join(__dirname, '../migrations/20261228_numero_inventario.sql'), 'utf8'));
   await require('./services/ticket-workflow-migration.service').applyTicketWorkflowMigration(pool);
   const server = http.createServer(app);
   attachRemoteAgentWebSocket(server);
