@@ -153,7 +153,7 @@ async function cleanupDuplicateEmployees(client) {
   const hasEntraTable = Boolean(entraTableRes.rows[0]?.tbl);
 
   const selectFields = [
-    'e.id', 'e.nombre', 'e.email', 'e.no_empleado', 'e.empresa', 'e.area', 'e.puesto', 'e.estado',
+    'e.id', 'e.nombre', 'e.email', 'e.no_empleado', 'e.empresa', 'e.area', 'e.puesto', 'e.estado', 'e.identidad_provisional',
     hasEmpresaId ? 'e.empresa_id' : 'NULL::int AS empresa_id',
     hasBaseId ? 'e.base_id' : 'NULL::int AS base_id',
     '(SELECT COUNT(*)::int FROM usuarios u WHERE u.empleado_id = e.id) AS user_count',
@@ -165,6 +165,7 @@ async function cleanupDuplicateEmployees(client) {
   const rowsRes = await client.query(`SELECT ${selectFields.join(', ')} FROM empleados e ORDER BY e.id ASC`);
   const groups = new Map();
   for (const row of rowsRes.rows) {
+    if (row.identidad_provisional) continue;
     const key = normalizeKey(row.nombre);
     if (!key) continue;
     if (!groups.has(key)) groups.set(key, []);

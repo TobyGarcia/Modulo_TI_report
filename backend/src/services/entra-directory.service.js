@@ -87,7 +87,7 @@ async function searchPeopleDirectory(query, db = pool, fetchImpl = fetch) {
      FROM empleados e
      LEFT JOIN LATERAL (SELECT tenant_id,object_id FROM entra_identidades
        WHERE empleado_id=e.id ORDER BY es_principal DESC,object_id LIMIT 1) i ON TRUE
-     WHERE e.estado = 'activo'
+     WHERE e.estado = 'activo' AND COALESCE(e.identidad_provisional,FALSE)=FALSE
        AND (e.nombre ILIKE $1 OR COALESCE(e.email, '') ILIKE $1 OR EXISTS
          (SELECT 1 FROM empleados_correos ec WHERE ec.empleado_id=e.id AND ec.email ILIKE $1))
      ORDER BY e.nombre ASC
@@ -154,6 +154,7 @@ async function provisionPerson(profile, db, { login = false } = {}) {
   let { rows } = await db.query(`SELECT e.*,i.es_principal FROM entra_identidades i JOIN empleados e ON e.id=i.empleado_id WHERE i.tenant_id=$1 AND i.object_id=$2 FOR UPDATE OF e`, [profile.tenant_id, profile.object_id]);
   let employee = rows[0];
   let isPrimaryIdentity = !employee || employee.es_principal === true;
+  let provisional = false;
   if (employee && employee.estado !== 'activo') throw fail(403, 'La cuenta está desactivada en el sistema.');
   if (!employee) {
     if (profile.email) {
@@ -162,8 +163,9 @@ async function provisionPerson(profile, db, { login = false } = {}) {
       const candidate = await db.query(`SELECT e.* FROM empleados e WHERE lower(trim(COALESCE(e.email,'')))=$1
         OR EXISTS(SELECT 1 FROM empleados_correos c WHERE c.empleado_id=e.id AND lower(trim(c.email))=$1)
         ORDER BY e.id FOR UPDATE OF e`, [email]);
-      if (candidate.rows.length > 1) throw fail(409, 'Hay varias fichas con este correo. TI debe revisar la duplicidad.');
-      if (candidate.rows[0]) {
+      if (candidate.rows.some(row => row.estado !== 'activo')) throw fail(403, 'La cuenta está desactivada en el sistema.');
+      if (candidate.rows.length > 1) provisional = true;
+      if (candidate.rows.length === 1) {
         employee = candidate.rows[0];
         if (employee.estado !== 'activo') throw fail(403, 'La cuenta está desactivada en el sistema.');
         const oldAccount = await db.query('SELECT id FROM usuarios WHERE username=$1', [`entra_${profile.object_id}`]);
@@ -177,15 +179,17 @@ async function provisionPerson(profile, db, { login = false } = {}) {
       }
     }
     if (!employee) {
-      ({ rows } = await db.query(`INSERT INTO empleados(nombre,email,area,puesto,empresa,role,estado) VALUES($1,$2,$3,$4,$5,'cliente','activo') RETURNING *`, [profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]));
+      ({ rows } = await db.query(`INSERT INTO empleados(nombre,email,area,puesto,empresa,role,estado,identidad_provisional)
+        VALUES($1,$2,$3,$4,$5,'cliente','activo',$6) RETURNING *`,
+        [profile.nombre,provisional ? null : profile.email,profile.area,profile.puesto,profile.empresa,provisional]));
       employee = rows[0];
       await db.query('INSERT INTO entra_identidades(tenant_id,object_id,empleado_id) VALUES($1,$2,$3)', [profile.tenant_id, profile.object_id, employee.id]);
     }
-  } else if (isPrimaryIdentity) await db.query(`UPDATE empleados SET nombre=COALESCE(NULLIF($2,''),nombre),
+  } else if (isPrimaryIdentity && !employee.identidad_provisional) await db.query(`UPDATE empleados SET nombre=COALESCE(NULLIF($2,''),nombre),
     email=COALESCE(NULLIF($3,''),email),area=COALESCE(NULLIF($4,''),area),
     puesto=COALESCE(NULLIF($5,''),puesto),empresa=COALESCE(NULLIF($6,''),empresa) WHERE id=$1`,
     [employee.id, profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]);
-  if (profile.email) {
+  if (profile.email && !employee.identidad_provisional) {
     const email = profile.email.trim().toLowerCase();
     const existingEmail = await db.query('SELECT empleado_id FROM empleados_correos WHERE lower(trim(email))=$1 FOR UPDATE', [email]);
     if (existingEmail.rows[0] && Number(existingEmail.rows[0].empleado_id) !== Number(employee.id)) {

@@ -47,7 +47,7 @@ async function person(db, user) {
   const { rows } = await db.query('SELECT e.* FROM empleados e WHERE e.id=$1', [user.empleado_id]);
   const e = rows[0];
   if (!e || e.estado !== 'activo') throw fail(403, 'Cuenta inactiva.');
-  return { empleado_id: e.id, nombre: e.nombre, email: e.email, area: e.area, puesto: e.puesto, empresa: e.empresa, tenant_id: user.tenant_id, object_id: user.object_id };
+  return { empleado_id: e.id, nombre: e.nombre, email: e.email || (e.identidad_provisional ? user.email : null), area: e.area, puesto: e.puesto, empresa: e.empresa, tenant_id: user.tenant_id, object_id: user.object_id };
 }
 async function createTicket(user, input, key, dbPool = pool) {
   if (!UUID.test(key || '')) throw fail(400, 'Se requiere una clave de idempotencia UUID.');

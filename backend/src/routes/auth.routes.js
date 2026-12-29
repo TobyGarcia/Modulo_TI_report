@@ -91,7 +91,7 @@ router.get('/me', authenticateToken, async (req, res) => {
     const result = await pool.query(`
       SELECT u.id, u.username, u.empleado_id,
              e.role AS employee_role, e.nombre AS employee_nombre,
-             e.email, e.area, e.empresa, e.puesto, e.estado AS employee_estado
+             COALESCE(e.email,u.email) AS email, e.area, e.empresa, e.puesto, e.estado AS employee_estado
       FROM usuarios u
       JOIN empleados e ON e.id = u.empleado_id
       WHERE u.id = $1 AND e.estado = 'activo'

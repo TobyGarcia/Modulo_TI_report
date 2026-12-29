@@ -387,7 +387,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
                  u.id DESC
         LIMIT 1
       ) account ON TRUE
-      WHERE e.estado != 'inactivo'
+      WHERE e.estado != 'inactivo' AND COALESCE(e.identidad_provisional,FALSE)=FALSE
     `;
     let params = [];
 
@@ -419,7 +419,7 @@ router.get('/', authenticateToken, authorizeRoles('admin', 'supervisor', 'tecnic
 router.get('/export', authenticateToken, authorizeRoles('admin'), async (req, res) => {
   try {
     const params = [];
-    let where = "e.estado != 'inactivo'";
+    let where = "e.estado != 'inactivo' AND COALESCE(e.identidad_provisional,FALSE)=FALSE";
     const search = String(req.query.q || '').trim();
     if (search) {
       params.push(`%${search}%`);
@@ -896,7 +896,7 @@ router.post('/', authenticateToken, authorizeRoles('admin'), async (req, res) =>
     }
 
     const existingCheck = await pool.query(
-      'SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1)) AND estado != \'inactivo\'',
+      'SELECT id FROM empleados WHERE LOWER(TRIM(nombre)) = LOWER(TRIM($1)) AND estado != \'inactivo\' AND COALESCE(identidad_provisional,FALSE)=FALSE',
       [nombre.trim()]
     );
 

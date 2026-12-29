@@ -76,7 +76,7 @@ const wrap = fn => async (req, res) => {
 };
 router.get('/perfil', wrap(async (req,res) => {
   const { rows } = await pool.query('SELECT nombre,email,area,puesto,empresa FROM empleados WHERE id=$1', [req.user.empleado_id]);
-  res.json({ ...rows[0], tenant_id:req.user.tenant_id, object_id:req.user.object_id });
+  res.json({ ...rows[0], email:rows[0]?.email || req.user.email, tenant_id:req.user.tenant_id, object_id:req.user.object_id });
 }));
 router.get('/departamentos', wrap(async (_req,res) => res.json((await pool.query('SELECT id,nombre FROM catalogos_areas ORDER BY nombre')).rows)));
 router.get('/personas', createRateLimiter({ windowMs: 60000, max: 60, keyGenerator:req=>String(req.user.id), message: 'Espera un momento antes de buscar nuevamente.' }),
