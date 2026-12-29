@@ -88,6 +88,7 @@ export default function EmployeeManagement({ token, currentUser }) {
   });
 
   const [selectedEmployeeDetail, setSelectedEmployeeDetail] = useState(null);
+  const [selectedIdentityEmployee, setSelectedIdentityEmployee] = useState(null);
   const [entraObjectId, setEntraObjectId] = useState('');
   const [entraLinkError, setEntraLinkError] = useState('');
   const [selectedEquipmentId, setSelectedEquipmentId] = useState(null);
@@ -325,17 +326,27 @@ export default function EmployeeManagement({ token, currentUser }) {
     }
   };
 
-  const handleLinkEntraIdentity = async () => {
-    if (!selectedEmployeeDetail || !entraObjectId.trim()) return;
+  const handleViewIdentityEmployee = async (id) => {
+    setEntraObjectId('');
     setEntraLinkError('');
     try {
-      const res = await fetch(`/api/empleados/${selectedEmployeeDetail.id}/identidades-entra`, {
+      const res = await fetch(`/api/empleados/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) throw new Error('No fue posible consultar las cuentas Microsoft.');
+      setSelectedIdentityEmployee(await res.json());
+    } catch (error) { setEntraLinkError(error.message); }
+  };
+
+  const handleLinkEntraIdentity = async () => {
+    if (!selectedIdentityEmployee || !entraObjectId.trim()) return;
+    setEntraLinkError('');
+    try {
+      const res = await fetch(`/api/empleados/${selectedIdentityEmployee.id}/identidades-entra`, {
         method: 'POST', headers: {'Content-Type':'application/json',Authorization:`Bearer ${token}`},
         body: JSON.stringify({object_id:entraObjectId.trim()})
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'No fue posible vincular la cuenta.');
-      await handleViewEmployeeDetail(selectedEmployeeDetail.id);
+      await handleViewIdentityEmployee(selectedIdentityEmployee.id);
     } catch (error) { setEntraLinkError(error.message); }
   };
 
@@ -497,7 +508,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-stone-500 dark:text-neutral-400">
                           <Mail className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-neutral-500" strokeWidth={1.75} aria-hidden="true" />
                           <span className={`truncate font-mono ${emp.email ? 'text-stone-700 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}>
-                            {emp.email || 'Sin correo M365'}
+                            {emp.email || 'Sin correo de contacto'}
                           </span>
                           {Array.isArray(emp.correos) && emp.correos.length > 1 && (
                             <span
@@ -559,6 +570,12 @@ export default function EmployeeManagement({ token, currentUser }) {
                           >
                             <Laptop className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                             <span>Equipos</span>
+                          </button>
+                        )}
+                        {!isProtected && (
+                          <button type="button" onClick={() => handleViewIdentityEmployee(emp.id)}
+                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-neutral-700 dark:bg-transparent dark:text-neutral-200 dark:hover:bg-white/[0.06]">
+                            <UserCheck className="h-3.5 w-3.5" aria-hidden="true" /> Cuentas Microsoft
                           </button>
                         )}
                       </div>
@@ -631,7 +648,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                               title={Array.isArray(emp.correos) && emp.correos.length > 1 ? emp.correos.map((c) => c.email).join('\n') : (emp.email || undefined)}
                               className={`max-w-[230px] truncate font-mono text-[11px] ${emp.email ? 'text-stone-600 dark:text-neutral-300' : 'text-stone-400 dark:text-neutral-500'}`}
                             >
-                              {emp.email || 'Sin correo M365'}
+                              {emp.email || 'Sin correo de contacto'}
                             </span>
                             {Array.isArray(emp.correos) && emp.correos.length > 1 && (
                               <span
@@ -673,7 +690,7 @@ export default function EmployeeManagement({ token, currentUser }) {
                             <span>{roleMeta.label}</span>
                           </span>
                           <div className="mt-0.5 font-mono text-[11px] text-stone-500 dark:text-neutral-400">
-                            {emp.role === 'cliente' ? 'Microsoft Entra' : (emp.username ? `@${emp.username}` : 'Sin acceso')}
+                            {emp.role === 'cliente' ? 'Acceso con cuenta vinculada' : (emp.username ? `@${emp.username}` : 'Sin acceso')}
                           </div>
                         </td>
                         <td className="px-4 py-3.5 align-top whitespace-nowrap">
@@ -687,6 +704,13 @@ export default function EmployeeManagement({ token, currentUser }) {
                               >
                                 <Laptop className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                                 <span>Equipos</span>
+                              </button>
+                            )}
+                            {!isProtected && (
+                              <button type="button" onClick={() => handleViewIdentityEmployee(emp.id)}
+                                className={iconActionBtnClass} title="Cuentas Microsoft"
+                                aria-label={`Cuentas Microsoft de ${emp.nombre}`}>
+                                <UserCheck className="h-4 w-4" aria-hidden="true" />
                               </button>
                             )}
                             {isProtected ? (
@@ -775,7 +799,7 @@ export default function EmployeeManagement({ token, currentUser }) {
 
               <div>
                 <label className={MODAL_LABEL}>
-                  Correo principal (Microsoft Entra ID / Notificaciones){formData.role !== 'cliente' ? ' *' : ''}
+                  Correo principal de contacto y notificaciones{formData.role !== 'cliente' ? ' *' : ''}
                 </label>
                 <input
                   type="email"
@@ -859,7 +883,7 @@ export default function EmployeeManagement({ token, currentUser }) {
               <div>
                 <label className={MODAL_LABEL}>Rol de acceso *</label>
                 <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className={MODAL_FIELD}>
-                  <option value="cliente">Cliente — ingresa con Microsoft o PIN de 4 dígitos</option>
+                  <option value="cliente">Cliente — ingresa con Microsoft</option>
                   <option value="tecnico">Técnico — atiende tickets asignados</option>
                   <option value="supervisor">Supervisor — aprueba y asigna tickets</option>
                   <option value="admin">Administrador — menú y control completo</option>
@@ -868,12 +892,12 @@ export default function EmployeeManagement({ token, currentUser }) {
 
               {formData.role === 'cliente' ? (
                 <p className="border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
-                  El cliente accede con su cuenta corporativa de Microsoft Entra después de guardar.
+                  El acceso se vincula con la cuenta Microsoft en Cuentas Microsoft.
                 </p>
               ) : (
                 <div className="space-y-3">
                   <p className="border-l-2 border-[#FEC926] pl-3 text-xs text-stone-600 dark:text-neutral-400">
-                    El acceso web utiliza el <strong className="font-semibold text-stone-900 dark:text-white">correo corporativo</strong> vía Microsoft Entra ID. Usuario y contraseña locales son opcionales (solo respaldo / APK).
+                    El acceso web utiliza la cuenta vinculada de Microsoft Entra. El correo principal se usa para contacto y avisos.
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
@@ -956,21 +980,6 @@ export default function EmployeeManagement({ token, currentUser }) {
           />
 
           <div className="flex-1 space-y-3 overflow-y-auto p-5">
-            <div className="space-y-2 border-b border-stone-200 pb-4 dark:border-neutral-800">
-              <h4 className={MODAL_SECTION_TITLE}>Cuentas Microsoft Entra</h4>
-              {(selectedEmployeeDetail.identidades_entra || []).map(identity => (
-                <p key={identity.object_id} className="break-all font-mono text-xs text-stone-600 dark:text-neutral-300">
-                  {identity.object_id}{identity.es_principal ? ' · Principal' : ''}
-                </p>
-              ))}
-              <label htmlFor="employee-entra-object-id" className="block text-xs">Vincular otra cuenta por ID de objeto</label>
-              <div className="flex flex-wrap gap-2">
-                <input id="employee-entra-object-id" className={MODAL_FIELD} value={entraObjectId}
-                  onChange={event => setEntraObjectId(event.target.value)} placeholder="ID de objeto de Entra" />
-                <button type="button" className={MODAL_BTN_SECONDARY} onClick={handleLinkEntraIdentity}>Vincular</button>
-              </div>
-              {entraLinkError && <p role="alert" className="text-xs text-red-600">{entraLinkError}</p>}
-            </div>
             <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
               <h4 className={MODAL_SECTION_TITLE}>Equipos asignados</h4>
               <span className="font-mono text-xs tabular-nums text-stone-400">
@@ -1017,6 +1026,34 @@ export default function EmployeeManagement({ token, currentUser }) {
               Cerrar
             </button>
           </ModalFooter>
+        </Modal>
+      )}
+
+      {selectedIdentityEmployee && (
+        <Modal isOpen={Boolean(selectedIdentityEmployee)} onClose={() => setSelectedIdentityEmployee(null)}
+          titleId="employee-entra-modal-title" className={`${MODAL_PANEL} max-w-lg`}>
+          <ModalHeader title="Cuentas Microsoft" titleId="employee-entra-modal-title"
+            subtitle={selectedIdentityEmployee.nombre} icon={UserCheck}
+            onClose={() => setSelectedIdentityEmployee(null)} />
+          <div className="space-y-4 p-5">
+            {(selectedIdentityEmployee.identidades_entra || []).length ? (
+              <div className="space-y-2">
+                {(selectedIdentityEmployee.identidades_entra || []).map(identity => (
+                  <p key={identity.object_id} className="break-all rounded-md bg-stone-50 p-2 font-mono text-xs dark:bg-neutral-800">
+                    {identity.object_id}{identity.es_principal ? ' · Principal' : ''}
+                  </p>
+                ))}
+              </div>
+            ) : <p className="text-sm text-stone-600 dark:text-neutral-300">Aún no hay una cuenta vinculada.</p>}
+            <div className="space-y-2 border-t border-stone-200 pt-4 dark:border-neutral-800">
+              <label htmlFor="employee-entra-object-id" className={MODAL_LABEL}>Vincular otra cuenta por ID de objeto</label>
+              <input id="employee-entra-object-id" className={MODAL_FIELD} value={entraObjectId}
+                onChange={event => setEntraObjectId(event.target.value)} placeholder="ID de objeto de Entra" />
+              <button type="button" className={MODAL_BTN_SECONDARY} onClick={handleLinkEntraIdentity}>Vincular cuenta</button>
+              {entraLinkError && <p role="alert" className="text-xs text-red-600">{entraLinkError}</p>}
+            </div>
+          </div>
+          <ModalFooter><button type="button" onClick={() => setSelectedIdentityEmployee(null)} className={MODAL_BTN_SECONDARY}>Cerrar</button></ModalFooter>
         </Modal>
       )}
 

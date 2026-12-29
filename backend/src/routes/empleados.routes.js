@@ -37,6 +37,8 @@ router.post('/:id/identidades-entra', authenticateToken, authorizeRoles('admin')
     catch (error) { if (error.status !== 503) throw error; }
     client = await pool.connect();
     await client.query('BEGIN');
+    const protectedReason = await getProtectedEmployeeReason(client, employeeId, req.user);
+    if (protectedReason) throw Object.assign(new Error(protectedReason), { status: 403 });
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`entra:${entraConfig().tenantId}:${objectId}`]);
     const employee = await client.query('SELECT id,estado FROM empleados WHERE id=$1 FOR UPDATE', [employeeId]);
     if (!employee.rows[0] || employee.rows[0].estado !== 'activo') throw Object.assign(new Error('Empleado no encontrado o inactivo.'), { status: 404 });
