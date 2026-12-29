@@ -153,17 +153,34 @@ async function provisionPerson(profile, db, { login = false } = {}) {
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`entra:${profile.tenant_id}:${profile.object_id}`]);
   let { rows } = await db.query(`SELECT e.*,i.es_principal FROM entra_identidades i JOIN empleados e ON e.id=i.empleado_id WHERE i.tenant_id=$1 AND i.object_id=$2 FOR UPDATE OF e`, [profile.tenant_id, profile.object_id]);
   let employee = rows[0];
-  const isPrimaryIdentity = !employee || employee.es_principal === true;
+  let isPrimaryIdentity = !employee || employee.es_principal === true;
   if (employee && employee.estado !== 'activo') throw fail(403, 'La cuenta está desactivada en el sistema.');
   if (!employee) {
     if (profile.email) {
-      const collision = await db.query(`SELECT id FROM empleados WHERE estado='activo' AND lower(trim(email))=$1 LIMIT 1`,
-        [profile.email.trim().toLowerCase()]);
-      if (collision.rows[0]) throw fail(409, 'Ya existe una ficha con este correo. TI debe vincular la identidad de Entra antes de entrar.');
+      const email = profile.email.trim().toLowerCase();
+      await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`entra-email:${email}`]);
+      const candidate = await db.query(`SELECT e.* FROM empleados e WHERE lower(trim(COALESCE(e.email,'')))=$1
+        OR EXISTS(SELECT 1 FROM empleados_correos c WHERE c.empleado_id=e.id AND lower(trim(c.email))=$1)
+        ORDER BY e.id FOR UPDATE OF e`, [email]);
+      if (candidate.rows.length > 1) throw fail(409, 'Hay varias fichas con este correo. TI debe revisar la duplicidad.');
+      if (candidate.rows[0]) {
+        employee = candidate.rows[0];
+        if (employee.estado !== 'activo') throw fail(403, 'La cuenta está desactivada en el sistema.');
+        const oldAccount = await db.query('SELECT id FROM usuarios WHERE username=$1', [`entra_${profile.object_id}`]);
+        if (oldAccount.rows[0]) throw fail(403, 'Esta cuenta Microsoft fue desvinculada. Solicita revisión a TI.');
+        const bound = await db.query('SELECT 1 FROM entra_identidades WHERE empleado_id=$1 LIMIT 1', [employee.id]);
+        isPrimaryIdentity = !bound.rows[0];
+        await db.query(`INSERT INTO entra_identidades(tenant_id,object_id,empleado_id,es_principal)
+          VALUES($1,$2,$3,$4)`, [profile.tenant_id,profile.object_id,employee.id,isPrimaryIdentity]);
+        await db.query(`INSERT INTO entra_vinculos_auditoria(empleado_id,tenant_id,object_id,accion)
+          VALUES($1,$2,$3,'auto_correo_verificado')`, [employee.id,profile.tenant_id,profile.object_id]);
+      }
     }
-    ({ rows } = await db.query(`INSERT INTO empleados(nombre,email,area,puesto,empresa,role,estado) VALUES($1,$2,$3,$4,$5,'cliente','activo') RETURNING *`, [profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]));
-    employee = rows[0];
-    await db.query('INSERT INTO entra_identidades(tenant_id,object_id,empleado_id) VALUES($1,$2,$3)', [profile.tenant_id, profile.object_id, employee.id]);
+    if (!employee) {
+      ({ rows } = await db.query(`INSERT INTO empleados(nombre,email,area,puesto,empresa,role,estado) VALUES($1,$2,$3,$4,$5,'cliente','activo') RETURNING *`, [profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]));
+      employee = rows[0];
+      await db.query('INSERT INTO entra_identidades(tenant_id,object_id,empleado_id) VALUES($1,$2,$3)', [profile.tenant_id, profile.object_id, employee.id]);
+    }
   } else if (isPrimaryIdentity) await db.query(`UPDATE empleados SET nombre=COALESCE(NULLIF($2,''),nombre),
     email=COALESCE(NULLIF($3,''),email),area=COALESCE(NULLIF($4,''),area),
     puesto=COALESCE(NULLIF($5,''),puesto),empresa=COALESCE(NULLIF($6,''),empresa) WHERE id=$1`,

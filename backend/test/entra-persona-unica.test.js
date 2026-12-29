@@ -39,3 +39,52 @@ test('un cambio de correo conserva la persona, la cuenta y ambos correos', async
     for (const [key,value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key]=value;
   }
 });
+
+test('el primer acceso vincula una ficha única existente y conserva su cuenta e historial', async () => {
+  const old = Object.fromEntries(['AZURE_TENANT_ID','AZURE_CLIENT_ID','AZURE_CLIENT_SECRET','AZURE_REDIRECT_URI'].map(k => [k,process.env[k]]));
+  const tenant='11111111-1111-4111-8111-111111111111';
+  const oid='44444444-4444-4444-8444-444444444444';
+  Object.assign(process.env,{AZURE_TENANT_ID:tenant,AZURE_CLIENT_ID:'test-client',AZURE_CLIENT_SECRET:'test-secret',AZURE_REDIRECT_URI:'https://test.invalid/auth/callback'});
+  const employee={id:15,nombre:'Persona Existente',email:'persona@example.com',area:'TI',puesto:'Técnico',empresa:'ITZ',role:'tecnico',estado:'activo'};
+  const queries=[];
+  const db={async query(sql,params=[]) {
+    queries.push(sql);
+    if (sql.includes('FROM entra_identidades i JOIN empleados')) return {rows:[]};
+    if (sql.includes('SELECT e.* FROM empleados e WHERE')) return {rows:[employee]};
+    if (sql.includes('SELECT id FROM usuarios WHERE username')) return {rows:[]};
+    if (sql.includes('SELECT 1 FROM entra_identidades')) return {rows:[]};
+    if (sql.includes('SELECT empleado_id FROM empleados_correos')) return {rows:[{empleado_id:15}]};
+    if (sql.includes('SELECT * FROM usuarios')) return {rows:[{id:8,username:'tecnico',session_version:3}]};
+    return {rows:[]};
+  }};
+  try {
+    const result=await provisionPerson({tenant_id:tenant,object_id:oid,nombre:employee.nombre,email:employee.email,area:'TI',puesto:'Técnico',empresa:'ITZ'},db,{login:true});
+    assert.equal(result.user.empleado_id,15);
+    assert.equal(result.user.id,8);
+    assert.equal(result.user.role,'tecnico');
+    assert.equal(queries.filter(sql=>sql.includes('INSERT INTO empleados(')).length,0);
+    assert.equal(queries.filter(sql=>sql.includes('INSERT INTO entra_identidades')).length,1);
+    assert.equal(queries.filter(sql=>sql.includes('INSERT INTO entra_vinculos_auditoria')).length,1);
+  } finally {
+    for (const [key,value] of Object.entries(old)) value===undefined ? delete process.env[key] : process.env[key]=value;
+  }
+});
+
+test('una coincidencia de correo ambigua no vincula ninguna identidad', async () => {
+  const old=Object.fromEntries(['AZURE_TENANT_ID','AZURE_CLIENT_ID','AZURE_CLIENT_SECRET','AZURE_REDIRECT_URI'].map(k=>[k,process.env[k]]));
+  const tenant='11111111-1111-4111-8111-111111111111';
+  Object.assign(process.env,{AZURE_TENANT_ID:tenant,AZURE_CLIENT_ID:'test-client',AZURE_CLIENT_SECRET:'test-secret',AZURE_REDIRECT_URI:'https://test.invalid/auth/callback'});
+  let inserts=0;
+  const db={async query(sql) {
+    if (sql.includes('FROM entra_identidades i JOIN empleados')) return {rows:[]};
+    if (sql.includes('SELECT e.* FROM empleados e WHERE')) return {rows:[{id:1},{id:2}]};
+    if (sql.startsWith('INSERT')) inserts++;
+    return {rows:[]};
+  }};
+  try {
+    await assert.rejects(() => provisionPerson({tenant_id:tenant,object_id:'55555555-5555-4555-8555-555555555555',email:'igual@example.com'},db,{login:true}),{status:409});
+    assert.equal(inserts,0);
+  } finally {
+    for (const [key,value] of Object.entries(old)) value===undefined ? delete process.env[key] : process.env[key]=value;
+  }
+});
