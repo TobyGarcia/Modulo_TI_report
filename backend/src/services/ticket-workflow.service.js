@@ -44,10 +44,10 @@ async function load(db, id, lock = false) {
   if (!rows[0]) throw fail(404, 'Ticket no encontrado.'); return rows[0];
 }
 async function person(db, user) {
-  const { rows } = await db.query(`SELECT e.*,i.tenant_id,i.object_id FROM empleados e LEFT JOIN entra_identidades i ON i.empleado_id=e.id WHERE e.id=$1`, [user.empleado_id]);
+  const { rows } = await db.query('SELECT e.* FROM empleados e WHERE e.id=$1', [user.empleado_id]);
   const e = rows[0];
   if (!e || e.estado !== 'activo') throw fail(403, 'Cuenta inactiva.');
-  return { empleado_id: e.id, nombre: e.nombre, email: e.email, area: e.area, puesto: e.puesto, empresa: e.empresa, tenant_id: e.tenant_id, object_id: e.object_id };
+  return { empleado_id: e.id, nombre: e.nombre, email: e.email, area: e.area, puesto: e.puesto, empresa: e.empresa, tenant_id: user.tenant_id, object_id: user.object_id };
 }
 async function createTicket(user, input, key, dbPool = pool) {
   if (!UUID.test(key || '')) throw fail(400, 'Se requiere una clave de idempotencia UUID.');
@@ -82,7 +82,7 @@ async function createTicket(user, input, key, dbPool = pool) {
     return { ticket: await load(dbPool, previous.rows[0].ticket_id), repetido: true, posibles_duplicados: 0 };
   }
   const selected = hasOid ? await directoryPerson(normalized.beneficiario_oid) : null;
-  const actorProfile = user.auth_provider === 'entra' && user.object_id ? await directoryPerson(user.object_id) : null;
+  const actorProfile = null;
   return transaction(dbPool, async db => {
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`ticket-request:${user.id}:${key}`]);
     const again = await db.query('SELECT * FROM ticket_solicitudes WHERE actor_id=$1 AND clave=$2', [user.id, key]);

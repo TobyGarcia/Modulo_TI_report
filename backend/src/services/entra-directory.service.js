@@ -85,9 +85,11 @@ async function searchPeopleDirectory(query, db = pool, fetchImpl = fetch) {
             COALESCE(e.area, '') AS area, COALESCE(e.puesto, '') AS puesto,
             COALESCE(e.empresa, '') AS empresa, i.tenant_id, i.object_id
      FROM empleados e
-     LEFT JOIN entra_identidades i ON i.empleado_id = e.id
+     LEFT JOIN LATERAL (SELECT tenant_id,object_id FROM entra_identidades
+       WHERE empleado_id=e.id ORDER BY es_principal DESC,object_id LIMIT 1) i ON TRUE
      WHERE e.estado = 'activo'
-       AND (e.nombre ILIKE $1 OR COALESCE(e.email, '') ILIKE $1)
+       AND (e.nombre ILIKE $1 OR COALESCE(e.email, '') ILIKE $1 OR EXISTS
+         (SELECT 1 FROM empleados_correos ec WHERE ec.empleado_id=e.id AND ec.email ILIKE $1))
      ORDER BY e.nombre ASC
      LIMIT 15`,
     [likePattern]
@@ -102,27 +104,32 @@ async function searchPeopleDirectory(query, db = pool, fetchImpl = fetch) {
   }
 
   const merged = [];
-  const seenByEmail = new Set();
   const seenByOid = new Set();
-  const localByEmail = new Map(
-    localRows.filter((r) => r.email).map((r) => [r.email.trim().toLowerCase(), r])
-  );
-
+  const seenEmployees = new Set();
+  const graphOids = entraMatches.map(person => person.object_id).filter(Boolean);
+  const linkedRows = graphOids.length ? (await db.query(`SELECT i.object_id,i.empleado_id,
+    e.nombre,e.email,e.area,e.puesto,e.empresa,p.object_id AS principal_oid
+    FROM entra_identidades i JOIN empleados e ON e.id=i.empleado_id
+    JOIN LATERAL (SELECT object_id FROM entra_identidades WHERE empleado_id=e.id
+      ORDER BY es_principal DESC,object_id LIMIT 1) p ON TRUE
+    WHERE i.object_id=ANY($1::uuid[]) AND e.estado='activo'`, [graphOids])).rows : [];
+  const linkedByOid = new Map(linkedRows.map(row => [row.object_id,row]));
   for (const person of entraMatches) {
-    const emailKey = String(person.email || '').trim().toLowerCase();
-    const localMatch = emailKey ? localByEmail.get(emailKey) : null;
+    const linked = linkedByOid.get(person.object_id);
+    if (linked?.empleado_id && seenEmployees.has(linked.empleado_id)) continue;
     merged.push({
       ...person,
-      empleado_id: localMatch?.empleado_id || null,
+      ...(linked ? {object_id:linked.principal_oid,nombre:linked.nombre,email:linked.email,
+        area:linked.area,puesto:linked.puesto,empresa:linked.empresa} : {}),
+      empleado_id: linked?.empleado_id || null,
       source: 'entra'
     });
-    if (emailKey) seenByEmail.add(emailKey);
+    if (linked?.empleado_id) seenEmployees.add(linked.empleado_id);
     if (person.object_id) seenByOid.add(person.object_id);
   }
 
   for (const row of localRows) {
-    const emailKey = String(row.email || '').trim().toLowerCase();
-    if ((emailKey && seenByEmail.has(emailKey)) || (row.object_id && seenByOid.has(row.object_id))) {
+    if (seenEmployees.has(row.empleado_id) || (row.object_id && seenByOid.has(row.object_id))) {
       continue;
     }
     merged.push({
@@ -144,14 +151,38 @@ async function searchPeopleDirectory(query, db = pool, fetchImpl = fetch) {
 async function provisionPerson(profile, db, { login = false } = {}) {
   if (profile.tenant_id !== config().tenantId || !UUID.test(profile.object_id)) throw fail(403, 'Identidad ajena al tenant.');
   await db.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`entra:${profile.tenant_id}:${profile.object_id}`]);
-  let { rows } = await db.query(`SELECT e.* FROM entra_identidades i JOIN empleados e ON e.id=i.empleado_id WHERE i.tenant_id=$1 AND i.object_id=$2 FOR UPDATE OF e`, [profile.tenant_id, profile.object_id]);
+  let { rows } = await db.query(`SELECT e.*,i.es_principal FROM entra_identidades i JOIN empleados e ON e.id=i.empleado_id WHERE i.tenant_id=$1 AND i.object_id=$2 FOR UPDATE OF e`, [profile.tenant_id, profile.object_id]);
   let employee = rows[0];
+  const isPrimaryIdentity = !employee || employee.es_principal === true;
   if (employee && employee.estado !== 'activo') throw fail(403, 'La cuenta está desactivada en el sistema.');
   if (!employee) {
+    if (profile.email) {
+      const collision = await db.query(`SELECT id FROM empleados WHERE estado='activo' AND lower(trim(email))=$1 LIMIT 1`,
+        [profile.email.trim().toLowerCase()]);
+      if (collision.rows[0]) throw fail(409, 'Ya existe una ficha con este correo. TI debe vincular la identidad de Entra antes de entrar.');
+    }
     ({ rows } = await db.query(`INSERT INTO empleados(nombre,email,area,puesto,empresa,role,estado) VALUES($1,$2,$3,$4,$5,'cliente','activo') RETURNING *`, [profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]));
     employee = rows[0];
     await db.query('INSERT INTO entra_identidades(tenant_id,object_id,empleado_id) VALUES($1,$2,$3)', [profile.tenant_id, profile.object_id, employee.id]);
-  } else await db.query('UPDATE empleados SET nombre=$2,email=$3,area=$4,puesto=$5,empresa=$6 WHERE id=$1', [employee.id, profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]);
+  } else if (isPrimaryIdentity) await db.query(`UPDATE empleados SET nombre=COALESCE(NULLIF($2,''),nombre),
+    email=COALESCE(NULLIF($3,''),email),area=COALESCE(NULLIF($4,''),area),
+    puesto=COALESCE(NULLIF($5,''),puesto),empresa=COALESCE(NULLIF($6,''),empresa) WHERE id=$1`,
+    [employee.id, profile.nombre, profile.email, profile.area, profile.puesto, profile.empresa]);
+  if (profile.email) {
+    const email = profile.email.trim().toLowerCase();
+    const existingEmail = await db.query('SELECT empleado_id FROM empleados_correos WHERE lower(trim(email))=$1 FOR UPDATE', [email]);
+    if (existingEmail.rows[0] && Number(existingEmail.rows[0].empleado_id) !== Number(employee.id)) {
+      throw fail(409, 'Este correo está vinculado a otra persona. TI debe revisar la identidad; no se unificará automáticamente.');
+    }
+    if (isPrimaryIdentity) await db.query('UPDATE empleados_correos SET es_principal=FALSE,tipo=\'alias\' WHERE empleado_id=$1 AND es_principal=TRUE', [employee.id]);
+    if (existingEmail.rows[0]) await db.query(`UPDATE empleados_correos SET es_principal=$2,
+      tipo=CASE WHEN $2 THEN 'principal' ELSE tipo END,updated_at=now()
+      WHERE empleado_id=$1 AND lower(trim(email))=$3`, [employee.id,isPrimaryIdentity,email]);
+    else try { await db.query(`INSERT INTO empleados_correos(empleado_id,email,tipo,es_principal,origen)
+      VALUES($1,$2,$3,$4,'entra')`,
+      [employee.id,email,isPrimaryIdentity ? 'principal' : 'alias',isPrimaryIdentity]); }
+    catch (error) { if (error.code === '23505') throw fail(409, 'El correo fue vinculado a otra ficha. TI debe revisar la identidad.'); throw error; }
+  }
   if (!login) return { ...profile, empleado_id: employee.id };
   ({ rows } = await db.query('SELECT * FROM usuarios WHERE empleado_id=$1 ORDER BY id FOR UPDATE', [employee.id]));
   if (rows.length > 1) throw fail(409, 'La identidad tiene varias cuentas locales. TI debe revisar la vinculación.');
@@ -159,8 +190,8 @@ async function provisionPerson(profile, db, { login = false } = {}) {
   if (!account) {
     const previousBinding = await db.query('SELECT id FROM usuarios WHERE username=$1',[`entra_${profile.object_id}`]);
     if(previousBinding.rowCount)throw fail(403,'El vínculo de esta cuenta fue cambiado por TI. Solicita la revisión de su identidad.');
-    ({ rows } = await db.query(`INSERT INTO usuarios(nombre,username,email,password_hash,role,empleado_id) VALUES($1,$2,$3,$4,'cliente',$5) RETURNING *`,
-      [profile.nombre, `entra_${profile.object_id}`, profile.email, crypto.randomBytes(48).toString('base64url'), employee.id]));
+    ({ rows } = await db.query(`INSERT INTO usuarios(nombre,username,email,password_hash,role,empleado_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING *`,
+      [profile.nombre, `entra_${profile.object_id}`, profile.email, crypto.randomBytes(48).toString('base64url'), employee.role, employee.id]));
     account = rows[0];
   }
   const user = { id: account.id, username: account.username, role: employee.role, nombre: profile.nombre, empleado_id: employee.id,
@@ -168,7 +199,11 @@ async function provisionPerson(profile, db, { login = false } = {}) {
   return { user, token: issueAccessToken(user, account.session_version) };
 }
 async function resolveEntraSession(identity, dbPool = pool) {
-  const profile = await directoryPerson(identity.object_id), db = await dbPool.connect();
+  let profile = { ...identity, nombre: identity.nombre || identity.email || identity.object_id,
+    email: identity.email || '', area: '', puesto: '', empresa: '' };
+  try { profile = await directoryPerson(identity.object_id); }
+  catch (error) { if (error.status === 403) throw error; }
+  const db = await dbPool.connect();
   try { await db.query('BEGIN'); const result = await provisionPerson(profile, db, { login: true }); await db.query('COMMIT'); return result; }
   catch (error) { await db.query('ROLLBACK'); throw error; } finally { db.release(); }
 }
@@ -180,7 +215,8 @@ async function assertEntraSessionActive(user, account, db = pool) {
   if (Number(binding.rows[0]?.empleado_id) !== Number(account.empleado_id)) throw fail(403,'La identidad Microsoft fue desvinculada.');
   const key = `${c.tenantId}:${user.object_id}:${account.session_version}`;
   if (sessionChecks.get(key) > Date.now()) return;
-  await directoryPerson(user.object_id);
+  try { await directoryPerson(user.object_id); }
+  catch (error) { if (error.status !== 503) throw error; }
   const ttl = process.env.NODE_ENV === 'test' && process.env.ENTRA_TEST_PROVIDER_URL ? 0 : 60000;
   if(sessionChecks.size>5000)sessionChecks.clear();
   sessionChecks.set(key,Date.now()+ttl);

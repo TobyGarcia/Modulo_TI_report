@@ -1,8 +1,6 @@
 const crypto = require('node:crypto');
-const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const pool = require('../config/db');
-const { JWT_SECRET, issueAccessToken } = require('../middleware/auth.middleware');
+const { JWT_SECRET } = require('../middleware/auth.middleware');
 
 const OAUTH_BIND_COOKIE = 'entra_oauth_bind';
 
@@ -263,133 +261,13 @@ async function exchangeCodeForMicrosoftIdentity({ code, state, browserToken, fet
     nombre = nombre || profile.displayName || '';
   }
 
-  const normalizedEmail = validateAllowedTenantDomain(email, config.tenantDomain);
-  return { email: normalizedEmail, nombre, returnTo };
-}
-
-function buildAppUserPayload(row) {
-  if (row.employee_role === 'cliente') {
-    return {
-      id: row.id,
-      role: 'cliente',
-      nombre: row.employee_nombre,
-      empleado_id: row.empleado_id,
-      email: row.employee_email || row.user_email || null,
-      area: row.area,
-      empresa: row.empresa,
-      puesto: row.puesto,
-      auth_provider: 'entra'
-    };
+  // El tenant y el identificador estable autorizan el acceso; el dominio del correo puede variar.
+  const normalizedEmail = validateAllowedTenantDomain(email, '');
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(String(claims.oid || '')) || !uuid.test(String(claims.tid || ''))) {
+    throw createAuthError(401, 'Microsoft no devolvió una identidad de usuario válida.');
   }
-  return {
-    id: row.id,
-    username: row.username,
-    role: row.employee_role,
-    nombre: row.employee_nombre,
-    empleado_id: row.empleado_id,
-    auth_provider: 'entra'
-  };
-}
-
-async function resolveActiveUserByEmail(email, db = pool) {
-  const normalizedEmail = String(email || '').trim().toLowerCase();
-  if (!normalizedEmail) {
-    throw createAuthError(401, 'No se pudo determinar el correo del usuario.');
-  }
-
-  // Se prioriza empleados.email (fuente canónica) y sólo se usa usuarios.email
-  // cuando el empleado no tiene correo registrado, evitando desincronizaciones.
-  const existingResult = await db.query(
-    `SELECT u.id, u.username, u.empleado_id, u.session_version,
-            e.role AS employee_role, e.nombre AS employee_nombre,
-            e.email AS employee_email, u.email AS user_email,
-            e.area, e.empresa, e.puesto
-     FROM usuarios u
-     JOIN empleados e ON e.id = u.empleado_id
-     WHERE e.estado = 'activo'
-       AND LOWER(COALESCE(NULLIF(TRIM(e.email), ''), TRIM(COALESCE(u.email, '')))) = $1`,
-    [normalizedEmail]
-  );
-
-  if (existingResult.rows.length > 1) {
-    throw createAuthError(401, 'Existe más de una cuenta asociada a este correo corporativo. Contacta a TI.');
-  }
-
-  if (existingResult.rows.length === 1) {
-    const row = existingResult.rows[0];
-    const payload = buildAppUserPayload(row);
-    const token = issueAccessToken(payload, row.session_version);
-    return { token, user: payload };
-  }
-
-  // Si es empleado activo con rol cliente y aún no tiene fila en usuarios,
-  // se aprovisiona su cuenta ligada al empleado para conservar session_version.
-  const employeeResult = await db.query(
-    `SELECT id, nombre, email, area, empresa, puesto, role
-     FROM empleados
-     WHERE estado = 'activo'
-       AND LOWER(TRIM(COALESCE(email, ''))) = $1`,
-    [normalizedEmail]
-  );
-
-  if (employeeResult.rows.length > 1) {
-    throw createAuthError(401, 'Existe más de un empleado activo con este correo corporativo.');
-  }
-  if (employeeResult.rows.length === 0) {
-    throw createAuthError(403, `Tu cuenta de Microsoft (${normalizedEmail}) no está registrada o activa en el sistema. Solicita acceso a TI.`);
-  }
-
-  const employee = employeeResult.rows[0];
-  if (employee.role !== 'cliente') {
-    throw createAuthError(403, `Tu usuario de personal TI (${normalizedEmail}) aún no tiene cuenta habilitada en el sistema. Solicita activación a un administrador.`);
-  }
-
-  const findByEmployee = async () => {
-    const res = await db.query(
-      `SELECT id, username, empleado_id, session_version, email AS user_email
-       FROM usuarios
-       WHERE empleado_id = $1
-       LIMIT 1`,
-      [employee.id]
-    );
-    return res.rows[0];
-  };
-
-  let accountRow = await findByEmployee();
-  if (!accountRow) {
-    const randomHash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
-    try {
-      const inserted = await db.query(
-        `INSERT INTO usuarios (nombre, username, email, password_hash, role, empleado_id)
-         VALUES ($1, $2, $3, $4, 'cliente', $5)
-         RETURNING id, username, empleado_id, session_version, email AS user_email`,
-        [employee.nombre, `cliente_${employee.id}`, employee.email || normalizedEmail, randomHash, employee.id]
-      );
-      accountRow = inserted.rows[0];
-    } catch (err) {
-      if (err?.code === '23505') {
-        accountRow = await findByEmployee();
-      } else {
-        throw err;
-      }
-    }
-  }
-
-  if (!accountRow) {
-    throw createAuthError(500, 'No fue posible aprovisionar la cuenta de cliente.');
-  }
-
-  const payload = buildAppUserPayload({
-    ...accountRow,
-    employee_role: 'cliente',
-    employee_nombre: employee.nombre,
-    employee_email: employee.email || normalizedEmail,
-    area: employee.area,
-    empresa: employee.empresa,
-    puesto: employee.puesto
-  });
-  const token = issueAccessToken(payload, accountRow.session_version);
-  return { token, user: payload };
+  return { email: normalizedEmail, nombre, object_id: claims.oid.toLowerCase(), tenant_id: claims.tid.toLowerCase(), returnTo };
 }
 
 module.exports = {
@@ -400,7 +278,6 @@ module.exports = {
   isAzureAuthConfigured,
   isLocalLoginEnabled,
   parseCookies,
-  resolveActiveUserByEmail,
   sanitizeLoginHint,
   sanitizeReturnTo,
   validateAllowedTenantDomain,

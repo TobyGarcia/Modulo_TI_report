@@ -1,0 +1,41 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { provisionPerson } = require('../src/services/entra-directory.service');
+
+test('un cambio de correo conserva la persona, la cuenta y ambos correos', async () => {
+  const previous = Object.fromEntries(['AZURE_TENANT_ID','AZURE_CLIENT_ID','AZURE_CLIENT_SECRET','AZURE_REDIRECT_URI'].map(k => [k,process.env[k]]));
+  const tenant = '11111111-1111-4111-8111-111111111111';
+  const oid = '22222222-2222-4222-8222-222222222222';
+  Object.assign(process.env, {AZURE_TENANT_ID:tenant,AZURE_CLIENT_ID:'test-client',AZURE_CLIENT_SECRET:'test-secret',AZURE_REDIRECT_URI:'https://test.invalid/auth/callback'});
+  const state = { employee:null, binding:null, secondary:false, account:null, emails:new Map(), creates:0 };
+  const db = { async query(sql, params = []) {
+    if (sql.includes('FROM entra_identidades i JOIN empleados')) return {rows:state.binding ? [{...state.employee,es_principal:!state.secondary}] : []};
+    if (sql.includes('SELECT id FROM empleados WHERE estado')) return {rows:[]};
+    if (sql.includes('INSERT INTO empleados(')) {state.employee={id:10,nombre:params[0],email:params[1],area:params[2],puesto:params[3],empresa:params[4],role:'cliente',estado:'activo'};state.creates++;return {rows:[state.employee]};}
+    if (sql.includes('INSERT INTO entra_identidades')) {state.binding=params[1];return {rows:[]};}
+    if (sql.includes('UPDATE empleados SET')) {state.employee.email=params[2];return {rows:[]};}
+    if (sql.includes('SELECT empleado_id FROM empleados_correos')) return {rows:state.emails.has(params[0]) ? [{empleado_id:state.emails.get(params[0])}] : []};
+    if (sql.includes('INSERT INTO empleados_correos')) {state.emails.set(params[1],params[0]);return {rows:[]};}
+    if (sql.includes('SELECT * FROM usuarios')) return {rows:state.account ? [state.account] : []};
+    if (sql.includes('SELECT id FROM usuarios WHERE username')) return {rowCount:0,rows:[]};
+    if (sql.includes('INSERT INTO usuarios')) {state.account={id:20,username:params[1],session_version:1};return {rows:[state.account]};}
+    return {rows:[]};
+  }};
+  try {
+    const profile={tenant_id:tenant,object_id:oid,nombre:'Persona Uno',email:'anterior@example.com',area:'TI',puesto:'Analista',empresa:'ITZ'};
+    const first=await provisionPerson(profile,db,{login:true});
+    const second=await provisionPerson({...profile,email:'nuevo@example.com'},db,{login:true});
+    assert.equal(first.user.empleado_id,second.user.empleado_id);
+    assert.equal(first.user.id,second.user.id);
+    assert.equal(state.creates,1);
+    assert.deepEqual([...state.emails.keys()].sort(),['anterior@example.com','nuevo@example.com']);
+    state.secondary = true;
+    const linked = await provisionPerson({...profile,object_id:'33333333-3333-4333-8333-333333333333',email:'otra-cuenta@example.com'},db,{login:true});
+    assert.equal(linked.user.empleado_id,first.user.empleado_id);
+    assert.equal(linked.user.id,first.user.id);
+    assert.equal(state.employee.email,'nuevo@example.com');
+    assert.equal(state.creates,1);
+  } finally {
+    for (const [key,value] of Object.entries(previous)) value === undefined ? delete process.env[key] : process.env[key]=value;
+  }
+});

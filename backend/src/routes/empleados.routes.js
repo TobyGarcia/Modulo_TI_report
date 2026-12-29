@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const pool = require('../config/db');
 const { authenticateToken, authorizeRoles } = require('../middleware/auth.middleware');
+const { config: entraConfig, directoryPerson, UUID: ENTRA_UUID } = require('../services/entra-directory.service');
 const { buildEmployeesWorkbook } = require('../services/excel.service');
 const {
   COMPANY_ALIAS_FALLBACKS,
@@ -13,6 +14,54 @@ const {
 
 const router = express.Router();
 const ACCESS_ROLES = ['cliente', 'tecnico', 'supervisor', 'admin'];
+
+router.get('/:id/identidades-entra', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  const employeeId = Number(req.params.id);
+  if (!Number.isSafeInteger(employeeId) || employeeId <= 0) return res.status(400).json({ error: 'Empleado inválido.' });
+  try {
+    const { rows } = await pool.query(`SELECT i.object_id,i.es_principal,
+      array_remove(array_agg(c.email ORDER BY c.id),NULL) AS correos
+      FROM entra_identidades i LEFT JOIN empleados_correos c ON c.empleado_id=i.empleado_id
+      WHERE i.empleado_id=$1 GROUP BY i.object_id,i.es_principal ORDER BY i.es_principal DESC,i.object_id`, [employeeId]);
+    res.json(rows);
+  } catch { res.status(500).json({ error: 'No fue posible consultar las identidades.' }); }
+});
+
+router.post('/:id/identidades-entra', authenticateToken, authorizeRoles('admin'), async (req, res) => {
+  const employeeId = Number(req.params.id), objectId = String(req.body?.object_id || '').toLowerCase();
+  if (!Number.isSafeInteger(employeeId) || employeeId <= 0 || !ENTRA_UUID.test(objectId)) return res.status(400).json({ error: 'Empleado o identidad inválidos.' });
+  let client;
+  try {
+    let profile = null;
+    try { profile = await directoryPerson(objectId); }
+    catch (error) { if (error.status !== 503) throw error; }
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`entra:${entraConfig().tenantId}:${objectId}`]);
+    const employee = await client.query('SELECT id,estado FROM empleados WHERE id=$1 FOR UPDATE', [employeeId]);
+    if (!employee.rows[0] || employee.rows[0].estado !== 'activo') throw Object.assign(new Error('Empleado no encontrado o inactivo.'), { status: 404 });
+    const existing = await client.query('SELECT empleado_id FROM entra_identidades WHERE tenant_id=$1 AND object_id=$2 FOR UPDATE', [entraConfig().tenantId, objectId]);
+    if (existing.rows[0]) throw Object.assign(new Error(Number(existing.rows[0].empleado_id) === employeeId
+      ? 'Esta identidad ya está vinculada.' : 'La identidad ya pertenece a otra ficha. Es necesario conciliar su historial antes de unirlas.'), { status: 409 });
+    const previous = await client.query('SELECT 1 FROM entra_identidades WHERE empleado_id=$1 LIMIT 1', [employeeId]);
+    await client.query('INSERT INTO entra_identidades(tenant_id,object_id,empleado_id,es_principal) VALUES($1,$2,$3,$4)',
+      [entraConfig().tenantId, objectId, employeeId, previous.rowCount === 0]);
+    if (profile?.email) {
+      const collision = await client.query('SELECT empleado_id FROM empleados_correos WHERE lower(trim(email))=$1', [profile.email]);
+      if (collision.rows[0] && Number(collision.rows[0].empleado_id) !== employeeId) throw Object.assign(new Error('El correo pertenece a otra ficha; revisa el historial antes de vincular.'), { status: 409 });
+      if (!collision.rows[0]) await client.query(`INSERT INTO empleados_correos(empleado_id,email,tipo,es_principal,origen)
+        VALUES($1,$2,'alias',FALSE,'entra')`, [employeeId, profile.email]);
+    }
+    await client.query(`INSERT INTO entra_vinculos_auditoria(tenant_id,object_id,empleado_id,actor_usuario_id,accion)
+      VALUES($1,$2,$3,$4,$5)`, [entraConfig().tenantId,objectId,employeeId,req.user.id,profile ? 'vincular' : 'vincular_sin_graph']);
+    await client.query('COMMIT');
+    res.status(201).json({ object_id:objectId, empleado_id:employeeId, es_principal:previous.rowCount === 0 });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    res.status(error.status || (error.code === '23505' ? 409 : 500)).json({
+      error:error.status ? error.message : error.code === '23505' ? 'La identidad o el correo ya está vinculado a otra ficha.' : 'No fue posible vincular la identidad.' });
+  } finally { client?.release(); }
+});
 
 function accessRole(value) {
   return ACCESS_ROLES.includes(value) ? value : 'cliente';
@@ -106,7 +155,7 @@ async function syncEmployeeEmailsList(dbClient, employeeId, primaryEmail, extraE
   const desiredSet = new Set(allEmails);
 
   for (const row of existingRes.rows) {
-    if (!desiredSet.has(row.email)) {
+    if (!desiredSet.has(row.email) && row.origen !== 'entra') {
       await dbClient.query('DELETE FROM empleados_correos WHERE id = $1', [row.id]);
     }
   }
@@ -825,6 +874,8 @@ router.get('/:id', authenticateToken, authorizeRoles('admin'), async (req, res) 
     );
 
     empleado.equipos_asignados = eqResult.rows;
+    empleado.identidades_entra = (await pool.query(`SELECT object_id,es_principal
+      FROM entra_identidades WHERE empleado_id=$1 ORDER BY es_principal DESC,object_id`, [id])).rows;
 
     res.json(empleado);
   } catch (err) {

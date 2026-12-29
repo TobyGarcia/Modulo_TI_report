@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../config/db');
-const { authenticateToken, issueAccessToken } = require('../middleware/auth.middleware');
+const { authenticateToken } = require('../middleware/auth.middleware');
 const { createRateLimiter } = require('../middleware/security.middleware');
 const {
   OAUTH_BIND_COOKIE,
@@ -8,8 +8,7 @@ const {
   exchangeCodeForMicrosoftIdentity,
   isAzureAuthConfigured,
   isLocalLoginEnabled,
-  parseCookies,
-  resolveActiveUserByEmail
+  parseCookies
 } = require('../services/azure-auth.service');
 
 const router = express.Router();
@@ -68,7 +67,7 @@ router.post('/microsoft/exchange', microsoftExchangeRateLimit, async (req, res) 
       secure: Boolean(isSecure),
       path: '/api/auth/microsoft/exchange'
     });
-    const session = await resolveActiveUserByEmail(identity.email);
+    const session = await require('../services/entra-directory.service').resolveEntraSession(identity);
     return res.json({
       message: 'Inicio de sesión con Microsoft exitoso',
       token: session.token,

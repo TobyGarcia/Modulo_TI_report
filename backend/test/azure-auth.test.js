@@ -4,10 +4,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const express = require('express');
-const jwt = require('jsonwebtoken');
 
 const pool = require('../src/config/db');
-const { JWT_SECRET } = require('../src/middleware/auth.middleware');
 const {
   OAUTH_BIND_COOKIE,
   buildAzureAuthorizeUrl,
@@ -15,7 +13,6 @@ const {
   exchangeCodeForMicrosoftIdentity,
   isAzureAuthConfigured,
   isLocalLoginEnabled,
-  resolveActiveUserByEmail,
   sanitizeLoginHint,
   sanitizeReturnTo,
   verifySignedOAuthState
@@ -96,7 +93,7 @@ test('isAzureAuthConfigured y buildAzureAuthorizeUrl validan configuración, coo
   );
 });
 
-test('exchangeCodeForMicrosoftIdentity valida id_token, aud, tid, iss, nonce, exp y dominio', async () => {
+test('exchangeCodeForMicrosoftIdentity valida id_token, aud, tid, iss, nonce, exp y acepta dominios del tenant', async () => {
   await withAzureEnv(
     {
       AZURE_TENANT_ID: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
@@ -114,6 +111,7 @@ test('exchangeCodeForMicrosoftIdentity valida id_token, aud, tid, iss, nonce, ex
         nonce,
         exp: Math.floor(Date.now() / 1000) + 600,
         email: 'Usuario.TI@Itzamna.mx',
+        oid: '22222222-2222-4222-8222-222222222222',
         name: 'Usuario TI'
       });
 
@@ -130,6 +128,8 @@ test('exchangeCodeForMicrosoftIdentity valida id_token, aud, tid, iss, nonce, ex
       assert.deepEqual(identity, {
         email: 'usuario.ti@itzamna.mx',
         nombre: 'Usuario TI',
+        object_id: '22222222-2222-4222-8222-222222222222',
+        tenant_id: '5982731c-2eb6-4989-a0db-2a598ff16b3a',
         returnTo: '/tecnico'
       });
 
@@ -177,88 +177,18 @@ test('exchangeCodeForMicrosoftIdentity valida id_token, aud, tid, iss, nonce, ex
         iss: 'https://login.microsoftonline.com/5982731c-2eb6-4989-a0db-2a598ff16b3a/v2.0',
         nonce,
         exp: Math.floor(Date.now() / 1000) + 600,
-        email: 'externo@gmail.com'
+        email: 'persona@otro-dominio-del-tenant.mx',
+        oid: '33333333-3333-4333-8333-333333333333'
       });
-      await assert.rejects(
-        () =>
-          exchangeCodeForMicrosoftIdentity({
+      const otherTenantDomainIdentity = await exchangeCodeForMicrosoftIdentity({
             code: 'auth-code-123',
             state,
             browserToken: bindToken,
             fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id_token: wrongDomainToken }) })
-          }),
-        { status: 403 }
-      );
+          });
+      assert.equal(otherTenantDomainIdentity.email, 'persona@otro-dominio-del-tenant.mx');
     }
   );
-});
-
-test('resolveActiveUserByEmail emite JWT para cuentas activas y maneja race 23505 en cliente', async () => {
-  const adminDb = {
-    async query() {
-      return {
-        rows: [
-          {
-            id: 7,
-            username: 'jtovar',
-            empleado_id: 14,
-            session_version: 2,
-            employee_role: 'admin',
-            employee_nombre: 'Josué Tovar',
-            employee_email: 'jtovar@itzamna.mx',
-            user_email: 'jtovar@itzamna.mx'
-          }
-        ]
-      };
-    }
-  };
-  const adminSession = await resolveActiveUserByEmail('jtovar@itzamna.mx', adminDb);
-  const decodedAdmin = jwt.verify(adminSession.token, JWT_SECRET, {
-    algorithms: ['HS256'],
-    issuer: 'sistema-qr',
-    audience: 'sistema-qr-web'
-  });
-  assert.equal(decodedAdmin.id, 7);
-  assert.equal(decodedAdmin.role, 'admin');
-  assert.equal(decodedAdmin.session_version, 2);
-
-  let lookupCount = 0;
-  const raceClientDb = {
-    async query(sql) {
-      if (sql.includes('FROM usuarios u')) return { rows: [] };
-      if (sql.includes('FROM empleados')) {
-        return {
-          rows: [
-            {
-              id: 22,
-              nombre: 'Ana Empleada',
-              email: 'ana@itzamna.mx',
-              area: 'Operaciones',
-              empresa: 'ITZ OIL & GAS',
-              puesto: 'Analista',
-              role: 'cliente'
-            }
-          ]
-        };
-      }
-      if (sql.includes('WHERE empleado_id = $1')) {
-        lookupCount += 1;
-        return lookupCount === 1
-          ? { rows: [] }
-          : { rows: [{ id: 88, username: 'cliente_22', empleado_id: 22, session_version: 1, user_email: 'ana@itzamna.mx' }] };
-      }
-      if (sql.includes('INSERT INTO usuarios')) {
-        throw Object.assign(new Error('duplicate'), { code: '23505' });
-      }
-      throw new Error(`Consulta inesperada: ${sql}`);
-    }
-  };
-  const clientSession = await resolveActiveUserByEmail('ana@itzamna.mx', raceClientDb);
-  assert.equal(clientSession.user.role, 'cliente');
-  assert.equal(clientSession.user.empleado_id, 22);
-
-  const missingDb = { async query() { return { rows: [] }; } };
-  await assert.rejects(() => resolveActiveUserByEmail('nadie@itzamna.mx', missingDb), { status: 403 });
 });
 
 test('rutas /api/auth/microsoft/* establecen cookie de navegador, validan state y controlan login local', async () => {
@@ -310,7 +240,7 @@ test('rutas /api/auth/microsoft/* establecen cookie de navegador, validan state 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ username: 'admin', password: 'secret' })
       });
-      assert.equal(localDenied.status, 403);
+      assert.equal(localDenied.status, 404);
     });
   } finally {
     pool.query = originalQuery;

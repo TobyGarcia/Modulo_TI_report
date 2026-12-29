@@ -88,6 +88,8 @@ export default function EmployeeManagement({ token, currentUser }) {
   });
 
   const [selectedEmployeeDetail, setSelectedEmployeeDetail] = useState(null);
+  const [entraObjectId, setEntraObjectId] = useState('');
+  const [entraLinkError, setEntraLinkError] = useState('');
   const [selectedEquipmentId, setSelectedEquipmentId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
@@ -308,6 +310,8 @@ export default function EmployeeManagement({ token, currentUser }) {
   };
 
   const handleViewEmployeeDetail = async (id) => {
+    setEntraObjectId('');
+    setEntraLinkError('');
     try {
       const res = await fetch(`/api/empleados/${id}`, {
         headers: { Authorization: `Bearer ${token}` }
@@ -319,6 +323,20 @@ export default function EmployeeManagement({ token, currentUser }) {
     } catch (err) {
       console.error('Error al ver detalle de empleado:', err);
     }
+  };
+
+  const handleLinkEntraIdentity = async () => {
+    if (!selectedEmployeeDetail || !entraObjectId.trim()) return;
+    setEntraLinkError('');
+    try {
+      const res = await fetch(`/api/empleados/${selectedEmployeeDetail.id}/identidades-entra`, {
+        method: 'POST', headers: {'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+        body: JSON.stringify({object_id:entraObjectId.trim()})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No fue posible vincular la cuenta.');
+      await handleViewEmployeeDetail(selectedEmployeeDetail.id);
+    } catch (error) { setEntraLinkError(error.message); }
   };
 
   const handleCleanDuplicates = async () => {
@@ -938,6 +956,21 @@ export default function EmployeeManagement({ token, currentUser }) {
           />
 
           <div className="flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="space-y-2 border-b border-stone-200 pb-4 dark:border-neutral-800">
+              <h4 className={MODAL_SECTION_TITLE}>Cuentas Microsoft Entra</h4>
+              {(selectedEmployeeDetail.identidades_entra || []).map(identity => (
+                <p key={identity.object_id} className="break-all font-mono text-xs text-stone-600 dark:text-neutral-300">
+                  {identity.object_id}{identity.es_principal ? ' · Principal' : ''}
+                </p>
+              ))}
+              <label htmlFor="employee-entra-object-id" className="block text-xs">Vincular otra cuenta por ID de objeto</label>
+              <div className="flex flex-wrap gap-2">
+                <input id="employee-entra-object-id" className={MODAL_FIELD} value={entraObjectId}
+                  onChange={event => setEntraObjectId(event.target.value)} placeholder="ID de objeto de Entra" />
+                <button type="button" className={MODAL_BTN_SECONDARY} onClick={handleLinkEntraIdentity}>Vincular</button>
+              </div>
+              {entraLinkError && <p role="alert" className="text-xs text-red-600">{entraLinkError}</p>}
+            </div>
             <div className="flex items-center justify-between border-b border-stone-200 pb-2 dark:border-neutral-800">
               <h4 className={MODAL_SECTION_TITLE}>Equipos asignados</h4>
               <span className="font-mono text-xs tabular-nums text-stone-400">
